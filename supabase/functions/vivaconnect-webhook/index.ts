@@ -184,7 +184,9 @@ Deno.serve(async (req) => {
         // agentUserId NÃO bloqueia a triagem: no número oficial do Grupo o Z-PRO já vem com o
         // ticket atribuído a um atendente da Igreja (ticket.user), e o bloqueio antigo fazia o
         // contato pular a triagem e cair no comercial (achado 22/10: Dorivan, Emmanuel, Pr João Batista).
-        if (ch.hub_enabled && !m.fromMe && !aluno && !lead) {
+        // telefone que casa com aluno/ex-aluno do Sponte também passa pela triagem quando a mensagem é de Igreja
+        // (2026-11-29: "Vim através do culto online" recebeu o aviso do Portal e foi para a Faculdade)
+        if (ch.hub_enabled && !m.fromMe && (!aluno || ASSUNTO_IGREJA.test(String(m.body ?? ""))) && !lead) {
             const r = await hubRouteLocked(db, settings, ch, m, log?.id ?? 0);
             if (r.handled) return await done(r.outcome);
             hubBacklog = r.backlog;
@@ -402,6 +404,9 @@ Deno.serve(async (req) => {
         return await done(`error:${(e as Error).message}`.slice(0, 500));
     }
 });
+
+// Palavras que só fazem sentido para a Igreja (sem 'rematrícula', 'escola' etc., que alunos usam no suporte).
+const ASSUNTO_IGREJA = /\bcultos?\b|\bmembros?\b|\bmembresias?\b|\bbatismos?\b|\bc[eé]lulas?\b|\bpastor|\bigrejas?\b|\bdiz[íi]mo|minist[eé]rio|\bretiros?\b|\bora[çc][ãa]o\b/i;
 
 // Aluno reconhecido pelo conteúdo da conversa: etapa "Aluno" + link do Portal, e a IA para.
 async function tratarAlunoAtual(db: any, settings: any, leadId: number, channelId: number, num: string): Promise<string> {
