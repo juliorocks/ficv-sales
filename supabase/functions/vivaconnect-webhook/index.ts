@@ -186,7 +186,11 @@ Deno.serve(async (req) => {
         // contato pular a triagem e cair no comercial (achado 22/10: Dorivan, Emmanuel, Pr João Batista).
         // telefone que casa com aluno/ex-aluno do Sponte também passa pela triagem quando a mensagem é de Igreja
         // (2026-11-29: "Vim através do culto online" recebeu o aviso do Portal e foi para a Faculdade)
-        if (ch.hub_enabled && !m.fromMe && (!aluno || ASSUNTO_IGREJA.test(String(m.body ?? ""))) && !lead) {
+        // Palavra de Igreja (culto, membro...) encaminha SEMPRE, seja o telefone de aluno ou não, exista lead ou não;
+        // só não atravessa lead que um humano já está atendendo (dono definido ou Em Contato).
+        const falaDeIgreja = ASSUNTO_IGREJA.test(String(m.body ?? ""));
+        const humanoAtendendo = !!lead && (!!lead.assigned_to_id || lead.stage_id === 2);
+        if (ch.hub_enabled && !m.fromMe && ((!aluno && !lead) || (falaDeIgreja && !humanoAtendendo))) {
             const r = await hubRouteLocked(db, settings, ch, m, log?.id ?? 0);
             if (r.handled) return await done(r.outcome);
             hubBacklog = r.backlog;
