@@ -1,6 +1,6 @@
 /**
  * Acadêmico (menu "Acadêmico", admin): estrutura do "nosso Sponte" — turmas, disciplinas ofertadas,
- * professores, programas (cursos) e salas/turnos. Programas e turmas vêm do Sponte; ofertas e professores do AVA/Moodle.
+ * professores, cursos e salas/turnos. Cursos e turmas vêm do Sponte; ofertas e professores do AVA/Moodle.
  * Leitura: equipe (RLS is_staff); edição: admin (RLS is_admin).
  */
 import { useMemo, useState } from 'react'
@@ -11,6 +11,8 @@ import { withTimeout } from '@/utils/withTimeout'
 import { showError, showSuccess } from '@/utils/toast'
 import { Btn, CAMPO, Inp } from '../cpa/cpaUi'
 import { Modal, Rot } from '../ava-admin/ui'
+import { grupoDoCurso } from '@/utils/cursoNome'
+import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 
 type Nivel = 'graduacao' | 'pos'
 type Programa = { id: number; nome: string; nivel: Nivel; ativo: boolean }
@@ -22,23 +24,30 @@ type Oferta = { id: number; ava_curso_id: number | null; disciplina: string; sem
 type OfProf = { oferta_id: number; professor_id: number }
 
 const T = (p: PromiseLike<any>) => withTimeout(p, 20000, 'Consulta')
+/** O servidor corta em 1.000 linhas por consulta: lê em páginas. */
+async function pagina<R>(montar: (de: number, ate: number) => PromiseLike<any>): Promise<R[]> {
+  const out: R[] = []
+  for (let de = 0; de < 40000; de += 1000) { const r = await T(montar(de, de + 999)); if (r.error) throw r.error; out.push(...(r.data ?? [])); if ((r.data ?? []).length < 1000) break }
+  return out
+}
 const NIVEL: Record<Nivel, string> = { graduacao: 'Graduação', pos: 'Pós-graduação' }
 
 function useDados() {
   return useQuery({
     queryKey: ['academico'],
     queryFn: async () => {
-      const [pg, tn, sl, pf, tm, of, op] = await Promise.all([
+      const [pg, tn, sl, pf, tm, of, op, av] = await Promise.all([
         T(supabase.from('ac_programas').select('id,nome,nivel,ativo').order('nome')),
         T(supabase.from('ac_turnos').select('id,nome').order('id')),
         T(supabase.from('ac_salas').select('id,nome,polo,capacidade,ativo').order('nome')),
         T(supabase.from('ac_professores').select('id,nome,email,ativo').order('nome')),
         T(supabase.rpc('ac_turmas_listar')),
-        T(supabase.from('ac_ofertas').select('id,ava_curso_id,disciplina,semestre,periodo,nivel,programa_id,turma_id,turno_id,sala_id,ativo').order('semestre', { ascending: false }).limit(3000)),
-        T(supabase.from('ac_oferta_professores').select('oferta_id,professor_id').limit(10000)),
+        pagina<Oferta>((de, ate) => supabase.from('ac_ofertas').select('id,ava_curso_id,disciplina,semestre,periodo,nivel,programa_id,turma_id,turno_id,sala_id,ativo').order('id').range(de, ate)),
+        pagina<OfProf>((de, ate) => supabase.from('ac_oferta_professores').select('oferta_id,professor_id').order('oferta_id').range(de, ate)),
+        pagina<{ id: number; nome: string }>((de, ate) => supabase.from('ava_cursos').select('id,nome').order('id').range(de, ate)),
       ])
-      for (const r of [pg, tn, sl, pf, tm, of, op]) if (r.error) throw r.error
-      return { programas: pg.data as Programa[], turnos: tn.data as Turno[], salas: sl.data as Sala[], professores: pf.data as Professor[], turmas: tm.data as Turma[], ofertas: of.data as Oferta[], ofProf: op.data as OfProf[] }
+      for (const r of [pg, tn, sl, pf, tm]) if (r.error) throw r.error
+      return { programas: pg.data as Programa[], turnos: tn.data as Turno[], salas: sl.data as Sala[], professores: pf.data as Professor[], turmas: tm.data as Turma[], ofertas: of, ofProf: op, nomeAva: new Map(av.map(a => [a.id, a.nome])) }
     },
   })
 }
@@ -51,17 +60,17 @@ export function AcademicoGestao() {
   const [aba, setAba] = useState<Aba>('turmas')
   const sinc = useMutation({
     mutationFn: async () => { const { data, error } = await supabase.rpc('ac_sincronizar'); if (error) throw error; return data as Record<string, number> },
-    onSuccess: r => { showSuccess(`Sincronizado: ${r.programas} programas, ${r.turmas} turmas, ${r.professores} professores, ${r.ofertas} ofertas novas.`); qc.invalidateQueries({ queryKey: ['academico'] }) },
+    onSuccess: r => { showSuccess(`Sincronizado: ${r.programas} cursos, ${r.turmas} turmas, ${r.professores} professores, ${r.ofertas} ofertas novas.`); qc.invalidateQueries({ queryKey: ['academico'] }) },
     onError: (e: Error) => showError(e.message),
   })
-  const abas: [Aba, string, typeof Users][] = [['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['programas', 'Programas', Layers], ['locais', 'Salas e turnos', Building2]]
+  const abas: [Aba, string, typeof Users][] = [['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['programas', 'Cursos', Layers], ['locais', 'Salas e turnos', Building2]]
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="mb-2 flex items-center gap-2 text-primary"><Layers size={14} /><span className="text-[10px] font-bold uppercase tracking-widest">Estrutura acadêmica</span></div>
           <h2 className="text-3xl font-bold tracking-tight text-[var(--text-main)]">Acadêmico</h2>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--text-muted)]">Programas, turmas, disciplinas ofertadas, professores, salas e turnos. Turmas e programas vêm do Sponte; disciplinas e professores, do AVA/Moodle.</p>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--text-muted)]">Cursos, turmas, disciplinas ofertadas, professores, salas e turnos. Cursos e turmas vêm do Sponte; disciplinas e professores, do AVA/Moodle.</p>
         </div>
         <Btn onClick={() => sinc.mutate()} disabled={sinc.isPending}>{sinc.isPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Sincronizar agora</Btn>
       </div>
@@ -107,7 +116,7 @@ function useExcluir(tabela: string) {
 const Busca = ({ v, set, ph }: { v: string; set: (s: string) => void; ph: string }) => (
   <div className="relative flex-1 min-w-[200px]"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" /><Inp value={v} onChange={e => set(e.target.value)} placeholder={ph} className="pl-9" /></div>
 )
-const Sel = ({ v, set, children }: { v: string; set: (s: string) => void; children: React.ReactNode }) => <select value={v} onChange={e => set(e.target.value)} className={CAMPO + ' w-auto'}>{children}</select>
+const Sel = ({ v, set, children }: { v: string; set: (s: string) => void; children: React.ReactNode }) => <select value={v} onChange={e => set(e.target.value)} className={CAMPO + ' !w-auto'}>{children}</select>
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const Tabela = ({ cab, children }: { cab: string[]; children: React.ReactNode }) => (
   <div className="overflow-x-auto rounded-xl bg-[var(--bg-card)]">
@@ -119,34 +128,43 @@ const Vazio = ({ n }: { n: number }) => n === 0 ? <p className="py-10 text-cente
 const fmtData = (d: string | null) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—')
 
 // ── Turmas ──────────────────────────────────────────────────
+const Chip = ({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) => (
+  <button type="button" onClick={onClick} aria-pressed={ativo} className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${ativo ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{children}</button>
+)
+
 function Turmas({ d }: { d: D }) {
   const [busca, setBusca] = useState(''); const [nivel, setNivel] = useState('todos'); const [sem, setSem] = useState('todos'); const [soAtivas, setSoAtivas] = useState(true)
   const [edit, setEdit] = useState<Turma | null>(null)
   const semestres = useMemo(() => [...new Set(d.turmas.map(t => t.semestre).filter(Boolean) as string[])].sort().reverse(), [d.turmas])
   const lista = d.turmas.filter(t => (nivel === 'todos' || t.nivel === nivel || (nivel === 'pos' && t.modalidade === 'pos')) && (sem === 'todos' || t.semestre === sem) && (!soAtivas || t.vigentes > 0) && (!busca || norm(t.nome + (t.programa ?? '')).includes(norm(busca))))
+  const itens: ItemAgr<Turma>[] = lista.map(t => { const g = grupoDoCurso(t.nome); return { dado: t, curso: g.nome, semestre: t.semestre ?? g.semestre, aba: g.aba === 'Geral' ? (t.periodo ?? 'Sem período') : g.aba } })
+  const vigentes = lista.reduce((n, t) => n + t.vigentes, 0)
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2 items-center">
-        <Busca v={busca} set={setBusca} ph="Buscar turma ou curso" />
-        <Sel v={nivel} set={setNivel}><option value="todos">Todos os níveis</option><option value="graduacao">Graduação</option><option value="pos">Pós-graduação</option></Sel>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-[220px] flex-1 max-w-md"><Busca v={busca} set={setBusca} ph="Buscar turma ou curso" /></div>
+        <div className="flex flex-wrap gap-1.5">{([['todos', 'Todos'], ['graduacao', 'Graduação'], ['pos', 'Pós']] as const).map(([k, n]) => <Chip key={k} ativo={nivel === k} onClick={() => setNivel(k)}>{n}</Chip>)}</div>
         <Sel v={sem} set={setSem}><option value="todos">Todos os semestres</option>{semestres.map(s => <option key={s} value={s}>{s}</option>)}</Sel>
-        <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><input type="checkbox" checked={soAtivas} onChange={e => setSoAtivas(e.target.checked)} /> Só com alunos vigentes</label>
+        <Chip ativo={soAtivas} onClick={() => setSoAtivas(!soAtivas)}>Só com alunos vigentes</Chip>
       </div>
-      <p className="text-xs text-[var(--text-muted)]">{lista.length} turmas · {lista.reduce((n, t) => n + t.vigentes, 0)} alunos vigentes</p>
-      <Tabela cab={['Turma', 'Programa', 'Semestre', 'Período', 'Vigentes', 'Início', 'Término', 'Turno']}>
-        {lista.map(t => (
-          <tr key={t.id} onClick={() => setEdit(t)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
-            <td className="px-4 py-3 font-medium text-[var(--text-main)]">{t.nome}</td>
-            <td className="px-4 py-3 text-[var(--text-muted)]">{t.programa ?? '—'}</td>
-            <td className="px-4 py-3">{t.semestre ?? '—'}</td>
-            <td className="px-4 py-3">{t.periodo ?? '—'}</td>
-            <td className="px-4 py-3 tabular-nums">{t.vigentes}<span className="text-[var(--text-muted)]"> / {t.total}</span></td>
-            <td className="px-4 py-3">{fmtData(t.data_inicio)}</td><td className="px-4 py-3">{fmtData(t.data_termino)}</td>
-            <td className="px-4 py-3">{d.turnos.find(x => x.id === t.turno_id)?.nome ?? '—'}</td>
-          </tr>
-        ))}
-      </Tabela>
-      <Vazio n={lista.length} />
+      <p className="text-xs text-[var(--text-muted)]">{lista.length} turmas · {vigentes} alunos vigentes. Clique no curso para ver os períodos e as turmas.</p>
+      {lista.length === 0 ? <Vazio n={0} /> : (
+        <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
+          resumo={l => `${l.length} ${l.length === 1 ? 'turma' : 'turmas'} · ${l.reduce((n, i) => n + i.dado.vigentes, 0)} vigentes`}
+          renderAba={dados => (
+            <Tabela cab={['Turma', 'Semestre', 'Vigentes', 'Início', 'Término', 'Turno']}>
+              {[...dados].sort((a, b) => String(b.semestre ?? '').localeCompare(String(a.semestre ?? '')) || a.nome.localeCompare(b.nome)).map(t => (
+                <tr key={t.id} onClick={() => setEdit(t)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
+                  <td className="px-4 py-3 font-medium text-[var(--text-main)]">{t.nome}</td>
+                  <td className="px-4 py-3">{t.semestre ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{t.vigentes}<span className="text-[var(--text-muted)]"> / {t.total}</span></td>
+                  <td className="px-4 py-3">{fmtData(t.data_inicio)}</td><td className="px-4 py-3">{fmtData(t.data_termino)}</td>
+                  <td className="px-4 py-3">{d.turnos.find(x => x.id === t.turno_id)?.nome ?? '—'}</td>
+                </tr>
+              ))}
+            </Tabela>
+          )} />
+      )}
       {edit && <TurmaForm t={edit} d={d} onClose={() => setEdit(null)} />}
     </div>
   )
@@ -159,7 +177,7 @@ function TurmaForm({ t, d, onClose }: { t: Turma; d: D; onClose: () => void }) {
     <Modal titulo="Turma" onClose={onClose}>
       <Rot>Nome</Rot><Inp value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} />
       <div className="grid grid-cols-2 gap-3"><div><Rot>Semestre</Rot><Inp value={f.semestre} onChange={e => setF({ ...f, semestre: e.target.value })} placeholder="2026.2" /></div><div><Rot>Período</Rot><Inp value={f.periodo} onChange={e => setF({ ...f, periodo: e.target.value })} placeholder="P3, Modular" /></div></div>
-      <Rot>Programa (curso)</Rot><Sel v={f.programa_id} set={v => setF({ ...f, programa_id: v })}><option value="">—</option>{d.programas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</Sel>
+      <Rot>Curso</Rot><Sel v={f.programa_id} set={v => setF({ ...f, programa_id: v })}><option value="">—</option>{d.programas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</Sel>
       <Rot>Modalidade</Rot><Sel v={f.modalidade} set={v => setF({ ...f, modalidade: v })}><option value="periodo">Por período</option><option value="modular">Modular</option><option value="pos">Pós</option></Sel>
       <div className="grid grid-cols-2 gap-3"><div><Rot>Turno</Rot><Sel v={f.turno_id} set={v => setF({ ...f, turno_id: v })}><option value="">—</option>{d.turnos.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</Sel></div>
         <div><Rot>Sala</Rot><Sel v={f.sala_id} set={v => setF({ ...f, sala_id: v })}><option value="">—</option>{d.salas.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</Sel></div></div>
@@ -171,32 +189,42 @@ function TurmaForm({ t, d, onClose }: { t: Turma; d: D; onClose: () => void }) {
 }
 
 // ── Disciplinas ofertadas ────────────────────────────────────
+const FORA_DA_FACULDADE = new Set(['ficv-turmas', 'ebcv', 'outros'])
+
 function Ofertas({ d }: { d: D }) {
-  const [busca, setBusca] = useState(''); const [nivel, setNivel] = useState('todos'); const [sem, setSem] = useState('todos'); const [semProf, setSemProf] = useState(false)
+  const [busca, setBusca] = useState(''); const [sem, setSem] = useState('todos'); const [semProf, setSemProf] = useState(false); const [outros, setOutros] = useState(false)
   const [edit, setEdit] = useState<Oferta | null>(null)
   const semestres = useMemo(() => [...new Set(d.ofertas.map(o => o.semestre).filter(Boolean) as string[])].sort().reverse(), [d.ofertas])
   const profs = useMemo(() => { const m = new Map<number, string[]>(); for (const x of d.ofProf) m.set(x.oferta_id, [...(m.get(x.oferta_id) ?? []), d.professores.find(p => p.id === x.professor_id)?.nome ?? '?']); return m }, [d])
-  const lista = d.ofertas.filter(o => (nivel === 'todos' || o.nivel === nivel) && (sem === 'todos' || o.semestre === sem) && (!semProf || !profs.has(o.id)) && (!busca || norm(o.disciplina).includes(norm(busca)))).slice(0, 400)
+  const todas = useMemo(() => d.ofertas.map(o => { const g = grupoDoCurso((o.ava_curso_id && d.nomeAva.get(o.ava_curso_id)) || o.disciplina); return { o, g } }), [d])
+  const fora = todas.filter(x => FORA_DA_FACULDADE.has(x.g.chave)).length
+  const lista = todas.filter(({ o, g }) => (outros || !FORA_DA_FACULDADE.has(g.chave)) && (sem === 'todos' || o.semestre === sem) && (!semProf || !profs.has(o.id)) && (!busca || norm(o.disciplina + g.nome).includes(norm(busca))))
+  const itens: ItemAgr<Oferta>[] = lista.map(({ o, g }) => ({ dado: o, curso: g.nome, semestre: o.semestre ?? g.semestre, aba: g.aba === 'Geral' ? (o.periodo ?? 'Sem período') : g.aba }))
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2 items-center">
-        <Busca v={busca} set={setBusca} ph="Buscar disciplina" />
-        <Sel v={nivel} set={setNivel}><option value="todos">Todos os níveis</option><option value="graduacao">Graduação</option><option value="pos">Pós-graduação</option></Sel>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-[220px] flex-1 max-w-md"><Busca v={busca} set={setBusca} ph="Buscar disciplina ou curso" /></div>
         <Sel v={sem} set={setSem}><option value="todos">Todos os semestres</option>{semestres.map(s => <option key={s} value={s}>{s}</option>)}</Sel>
-        <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><input type="checkbox" checked={semProf} onChange={e => setSemProf(e.target.checked)} /> Sem professor</label>
+        <Chip ativo={semProf} onClick={() => setSemProf(!semProf)}>Sem professor</Chip>
+        <Chip ativo={outros} onClick={() => setOutros(!outros)}>Incluir escola, EBCV, testes e legado ({fora})</Chip>
       </div>
-      <p className="text-xs text-[var(--text-muted)]">{lista.length} de {d.ofertas.length} (mostra até 400; use os filtros)</p>
-      <Tabela cab={['Disciplina', 'Nível', 'Semestre', 'Período', 'Professor(es)', 'Turma']}>
-        {lista.map(o => (
-          <tr key={o.id} onClick={() => setEdit(o)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
-            <td className="px-4 py-3 font-medium text-[var(--text-main)]">{o.disciplina}</td>
-            <td className="px-4 py-3 text-[var(--text-muted)]">{NIVEL[o.nivel]}</td><td className="px-4 py-3">{o.semestre ?? '—'}</td><td className="px-4 py-3">{o.periodo ?? '—'}</td>
-            <td className="px-4 py-3">{profs.get(o.id)?.join(', ') ?? <span className="text-amber-500">sem professor</span>}</td>
-            <td className="px-4 py-3 text-[var(--text-muted)]">{d.turmas.find(t => t.id === o.turma_id)?.nome ?? '—'}</td>
-          </tr>
-        ))}
-      </Tabela>
-      <Vazio n={lista.length} />
+      <p className="text-xs text-[var(--text-muted)]">{lista.length} disciplinas ofertadas da Faculdade{outros ? ' (com escola, EBCV, testes e legado)' : ''}. Clique no curso para ver os períodos.</p>
+      {lista.length === 0 ? <Vazio n={0} /> : (
+        <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
+          resumo={l => `${l.length} ${l.length === 1 ? 'disciplina' : 'disciplinas'} · ${l.filter(i => !profs.has(i.dado.id)).length} sem professor`}
+          renderAba={dados => (
+            <Tabela cab={['Disciplina', 'Semestre', 'Professor(es)', 'Turma']}>
+              {[...dados].sort((a, b) => String(b.semestre ?? '').localeCompare(String(a.semestre ?? '')) || a.disciplina.localeCompare(b.disciplina)).map(o => (
+                <tr key={o.id} onClick={() => setEdit(o)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
+                  <td className="px-4 py-3 font-medium text-[var(--text-main)]">{o.disciplina}</td>
+                  <td className="px-4 py-3">{o.semestre ?? '—'}</td>
+                  <td className="px-4 py-3">{profs.get(o.id)?.join(', ') ?? <span className="text-amber-500">sem professor</span>}</td>
+                  <td className="px-4 py-3 text-[var(--text-muted)]">{d.turmas.find(t => t.id === o.turma_id)?.nome ?? '—'}</td>
+                </tr>
+              ))}
+            </Tabela>
+          )} />
+      )}
       {edit && <OfertaForm o={edit} d={d} atuais={d.ofProf.filter(x => x.oferta_id === edit.id).map(x => x.professor_id)} onClose={() => setEdit(null)} />}
     </div>
   )
@@ -222,7 +250,7 @@ function OfertaForm({ o, d, atuais, onClose }: { o: Oferta; d: D; atuais: number
     <Modal titulo="Disciplina ofertada" onClose={onClose}>
       <Rot>Disciplina</Rot><Inp value={f.disciplina} onChange={e => setF({ ...f, disciplina: e.target.value })} />
       <p className="mt-1 text-xs text-[var(--text-muted)]">{NIVEL[o.nivel]} · {o.semestre ?? 'sem semestre'} · {o.periodo ?? 'sem período'}</p>
-      <Rot>Programa</Rot><Sel v={f.programa_id} set={v => setF({ ...f, programa_id: v })}><option value="">—</option>{d.programas.filter(p => p.nivel === o.nivel).map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</Sel>
+      <Rot>Curso</Rot><Sel v={f.programa_id} set={v => setF({ ...f, programa_id: v })}><option value="">—</option>{d.programas.filter(p => p.nivel === o.nivel).map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</Sel>
       <Rot>Turma</Rot><Sel v={f.turma_id} set={v => setF({ ...f, turma_id: v })}><option value="">—</option>{turmasDoNivel.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</Sel>
       <div className="grid grid-cols-2 gap-3"><div><Rot>Turno</Rot><Sel v={f.turno_id} set={v => setF({ ...f, turno_id: v })}><option value="">—</option>{d.turnos.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</Sel></div>
         <div><Rot>Sala</Rot><Sel v={f.sala_id} set={v => setF({ ...f, sala_id: v })}><option value="">—</option>{d.salas.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</Sel></div></div>
@@ -260,24 +288,38 @@ function Professores({ d }: { d: D }) {
   )
 }
 
-// ── Programas ────────────────────────────────────────────────
+// ── Cursos (tabela ac_programas) ─────────────────────────────
 function Programas({ d }: { d: D }) {
   const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Programa> | null>(null); const [nivel, setNivel] = useState('todos')
   const qtd = useMemo(() => { const m = new Map<number, number>(); for (const t of d.turmas) if (t.programa_id) m.set(t.programa_id, (m.get(t.programa_id) ?? 0) + t.vigentes); return m }, [d.turmas])
   const lista = d.programas.filter(p => (nivel === 'todos' || p.nivel === nivel) && (!busca || norm(p.nome).includes(norm(busca))))
+  // o Sponte cadastra o mesmo curso uma vez por oferta, ex.: "Bacharelado Em Direito (Direito 2022.1)": o curso é o nome sem o parêntese
+  const itens: ItemAgr<Programa>[] = lista.map(p => {
+    const m = p.nome.match(/^(.*?)\s*\((.*)\)\s*$/)
+    return { dado: p, curso: (m ? m[1] : p.nome).trim(), semestre: null, aba: m ? m[2].trim() : 'Cadastro principal' }
+  })
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2"><Busca v={busca} set={setBusca} ph="Buscar programa" /><Sel v={nivel} set={setNivel}><option value="todos">Todos</option><option value="graduacao">Graduação</option><option value="pos">Pós-graduação</option></Sel><Btn onClick={() => setEdit({ nome: '', nivel: 'graduacao', ativo: true })}><Plus size={14} /> Novo</Btn></div>
-      <p className="text-xs text-[var(--text-muted)]">O Sponte tem vários cadastros do mesmo curso (por oferta). Ajuste o nível e desative os que não usa.</p>
-      <Tabela cab={['Programa', 'Nível', 'Alunos vigentes', 'Situação']}>
-        {lista.map(p => (
-          <tr key={p.id} onClick={() => setEdit(p)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
-            <td className="px-4 py-3 font-medium text-[var(--text-main)]">{p.nome}</td><td className="px-4 py-3">{NIVEL[p.nivel]}</td><td className="px-4 py-3 tabular-nums">{qtd.get(p.id) ?? 0}</td><td className="px-4 py-3">{p.ativo ? 'Ativo' : 'Inativo'}</td>
-          </tr>
-        ))}
-      </Tabela>
-      <Vazio n={lista.length} />
-      {edit && <SimplesForm titulo="Programa" tabela="ac_programas" inicial={edit} campos={[['nome', 'Nome']]} nivel onClose={() => setEdit(null)} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-[220px] flex-1 max-w-md"><Busca v={busca} set={setBusca} ph="Buscar curso" /></div>
+        <div className="flex flex-wrap gap-1.5">{([['todos', 'Todos'], ['graduacao', 'Graduação'], ['pos', 'Pós']] as const).map(([k, n]) => <Chip key={k} ativo={nivel === k} onClick={() => setNivel(k)}>{n}</Chip>)}</div>
+        <Btn onClick={() => setEdit({ nome: '', nivel: 'graduacao', ativo: true })}><Plus size={14} /> Novo curso</Btn>
+      </div>
+      <p className="text-xs text-[var(--text-muted)]">{lista.length} cadastros do Sponte, agrupados por curso (o Sponte cria um cadastro por oferta). Abra o curso, ajuste o nível e desative os cadastros que não usa.</p>
+      {lista.length === 0 ? <Vazio n={0} /> : (
+        <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
+          resumo={l => `${l.length} ${l.length === 1 ? 'cadastro' : 'cadastros'} · ${l.reduce((n, i) => n + (qtd.get(i.dado.id) ?? 0), 0)} alunos vigentes`}
+          renderAba={dados => (
+            <Tabela cab={['Cadastro', 'Nível', 'Alunos vigentes', 'Situação']}>
+              {dados.map(p => (
+                <tr key={p.id} onClick={() => setEdit(p)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
+                  <td className="px-4 py-3 font-medium text-[var(--text-main)]">{p.nome}</td><td className="px-4 py-3">{NIVEL[p.nivel]}</td><td className="px-4 py-3 tabular-nums">{qtd.get(p.id) ?? 0}</td><td className="px-4 py-3">{p.ativo ? 'Ativo' : 'Inativo'}</td>
+                </tr>
+              ))}
+            </Tabela>
+          )} />
+      )}
+      {edit && <SimplesForm titulo="Curso" tabela="ac_programas" inicial={edit} campos={[['nome', 'Nome']]} nivel onClose={() => setEdit(null)} />}
     </div>
   )
 }

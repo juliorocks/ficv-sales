@@ -5,12 +5,13 @@
  */
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, Loader2, Search, User } from 'lucide-react'
+import { Loader2, Search, User } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
-import { ordemAba, parteNome } from '@/utils/cursoNome'
+import { parteNome } from '@/utils/cursoNome'
+import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
 const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['ava', 'AVA'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
@@ -120,54 +121,6 @@ export function ProntuarioAluno() {
   )
 }
 
-
-type ItemAgr<T> = { dado: T; curso: string; semestre: string | null; aba: string }
-
-/** Um bloco por curso; dentro, abas dos períodos; clicar na aba abre as disciplinas daquele período. */
-function CursosEmAbas<T>({ itens, renderAba, rodape }: { itens: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[]) => React.ReactNode; rodape?: (curso: string) => React.ReactNode }) {
-  const cursos = new Map<string, ItemAgr<T>[]>()
-  itens.forEach((i) => { const k = i.curso.toLowerCase(); cursos.set(k, [...(cursos.get(k) ?? []), i]) })
-  return (
-    <div className="space-y-4">
-      {[...cursos.values()].map((lista) => <CursoBloco key={lista[0].curso.toLowerCase()} lista={lista} renderAba={renderAba} rodape={rodape} />)}
-    </div>
-  )
-}
-
-function CursoBloco<T>({ lista, renderAba, rodape }: { lista: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[]) => React.ReactNode; rodape?: (curso: string) => React.ReactNode }) {
-  const abas = [...new Set(lista.map((i) => i.aba))].sort((x, y) => ordemAba(x) - ordemAba(y) || x.localeCompare(y))
-  const recente = [...lista].sort((x, y) => (y.semestre ?? '').localeCompare(x.semestre ?? ''))[0]?.aba
-  const [aberto, setAberto] = useState(false)
-  const [aba, setAba] = useState<string>(recente && abas.includes(recente) ? recente : abas[0])
-  const doAba = lista.filter((i) => i.aba === aba)
-  return (
-    <div className="glass-card p-5 space-y-3">
-      <button type="button" onClick={() => setAberto((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">{lista[0].curso}</span>
-        <span className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-          {abas.length > 1 || abas[0] !== 'Geral' ? `${abas.length} ${abas.length === 1 ? 'período' : 'períodos'}` : `${lista.length} ${lista.length === 1 ? 'item' : 'itens'}`}
-          <ChevronDown className={`h-4 w-4 transition-transform ${aberto ? 'rotate-180' : ''}`} />
-        </span>
-      </button>
-      {aberto && (
-        <>
-          {abas.length > 1 || abas[0] !== 'Geral' ? (
-            <div className="flex flex-wrap gap-1.5">
-              {abas.map((a) => (
-                <button key={a} type="button" onClick={() => setAba(a)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>
-                  {a} <span className="opacity-70">({lista.filter((i) => i.aba === a).length})</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {renderAba(doAba.map((i) => i.dado), doAba.map((i) => i.semestre))}
-          {rodape?.(lista[0].curso)}
-        </>
-      )}
-    </div>
-  )
-}
 
 /** Curso (sem o termo entre parênteses e sem as variações de grafia) e aba (período, termo, reposição ou ano) de uma matrícula. */
 function grupoMatricula(m: any): { curso: string; aba: string } {
