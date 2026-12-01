@@ -3,7 +3,7 @@
  * lida do NOSSO banco (cadastro e histórico espelhados do Sponte, mais Portal, chamados, atendimento e CPA).
  * Dados pelas RPCs aluno_buscar e aluno_prontuario (SECURITY DEFINER, checam o papel).
  */
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, Search, User } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -119,6 +119,71 @@ export function ProntuarioAluno() {
   )
 }
 
+
+/** Separa "TEOLOGIA EAD - 2026.2 - P4 - Disciplina" em curso / semestre / aba (período) / resto. Pós: "PÓS EAD - POSECC/T7 - 02 Disciplina". */
+function parteNome(nome: string): { curso: string; semestre: string | null; aba: string; resto: string } {
+  const n = (nome ?? '').replace(/\s+/g, ' ').trim()
+  const a = n.match(/^(.*?)\s*-\s*(\d{4}\.\d)\s*-\s*(P\d+|Modular|Ciclo\s*\w+)\s*(?:-\s*(.*))?$/i)
+  if (a) return { curso: a[1].trim(), semestre: a[2], aba: /^p\d+$/i.test(a[3]) ? a[3].toUpperCase() : a[3].replace(/^./, (c) => c.toUpperCase()), resto: a[4]?.trim() ?? '' }
+  const b = n.match(/^(P[ÓO]S EAD\s*-\s*[A-Z]+)\s*\/\s*(T\d+|REP)\s*-\s*(.*)$/i)
+  if (b) return { curso: b[1].toUpperCase(), semestre: null, aba: b[2].toUpperCase(), resto: b[3].trim() }
+  return { curso: n, semestre: null, aba: 'Geral', resto: '' }
+}
+const ordemAba = (a: string) => { const m = a.match(/^P(\d+)$/); if (m) return Number(m[1]); const t = a.match(/^T(\d+)$/); if (t) return Number(t[1]); if (/^20\d\d$/.test(a)) return 50 + (Number(a) - 2000) / 100; return a === 'Geral' ? 0 : 100 }
+
+type ItemAgr<T> = { dado: T; curso: string; semestre: string | null; aba: string }
+
+/** Um bloco por curso; dentro, abas dos períodos; clicar na aba abre as disciplinas daquele período. */
+function CursosEmAbas<T>({ itens, renderAba, rodape }: { itens: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[]) => React.ReactNode; rodape?: (curso: string) => React.ReactNode }) {
+  const cursos = new Map<string, ItemAgr<T>[]>()
+  itens.forEach((i) => { const k = i.curso.toLowerCase(); cursos.set(k, [...(cursos.get(k) ?? []), i]) })
+  return (
+    <div className="space-y-4">
+      {[...cursos.values()].map((lista) => <CursoBloco key={lista[0].curso.toLowerCase()} lista={lista} renderAba={renderAba} rodape={rodape} />)}
+    </div>
+  )
+}
+
+function CursoBloco<T>({ lista, renderAba, rodape }: { lista: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[]) => React.ReactNode; rodape?: (curso: string) => React.ReactNode }) {
+  const abas = [...new Set(lista.map((i) => i.aba))].sort((x, y) => ordemAba(x) - ordemAba(y) || x.localeCompare(y))
+  const recente = [...lista].sort((x, y) => (y.semestre ?? '').localeCompare(x.semestre ?? ''))[0]?.aba
+  const [aba, setAba] = useState<string>(recente && abas.includes(recente) ? recente : abas[0])
+  const doAba = lista.filter((i) => i.aba === aba)
+  return (
+    <Bloco titulo={lista[0].curso}>
+      {abas.length > 1 || abas[0] !== 'Geral' ? (
+        <div className="flex flex-wrap gap-1.5">
+          {abas.map((a) => (
+            <button key={a} type="button" onClick={() => setAba(a)}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>
+              {a} <span className="opacity-70">({lista.filter((i) => i.aba === a).length})</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {renderAba(doAba.map((i) => i.dado), doAba.map((i) => i.semestre))}
+      {rodape?.(lista[0].curso)}
+    </Bloco>
+  )
+}
+
+/** Curso (sem o termo entre parênteses e sem as variações de grafia) e aba (período, termo, reposição ou ano) de uma matrícula. */
+function grupoMatricula(m: any): { curso: string; aba: string } {
+  const bruto = String(m.nome_curso ?? '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim()
+  const turma = String(m.nome_turma ?? '')
+  let curso = bruto.replace(/\s*-?\s*\d{4}\.\d\s*$/, '').replace(/^Bacharelado Em\s+/i, '').replace(/\s*-\s*Ead$/i, ' EAD').replace(/\s*-\s*EAD$/i, ' EAD')
+  if (/teologia.*ead/i.test(curso) || /teologia ead/i.test(turma)) curso = 'Teologia EAD'
+  const t = parteNome(turma)
+  let aba = t.aba !== 'Geral' ? t.aba : 'Geral'
+  if (aba === 'Geral') {
+    const termo = turma.match(/\/(T\d+)\b/i) ?? turma.match(/\b(T\d+)\b/)
+    if (/repos/i.test(turma)) aba = 'Reposição'
+    else if (termo) aba = termo[1].toUpperCase()
+    else aba = turma.match(/\b(20\d\d)\b/)?.[1] ?? 'Geral'
+  }
+  return { curso: curso || 'Sem curso', aba }
+}
+
 function Resumo({ d }: { d: any }) {
   const c = d.cadastro
   return (
@@ -146,24 +211,26 @@ function Resumo({ d }: { d: any }) {
         ) : <Vazio>Ainda não tem conta no Portal.</Vazio>}
       </Bloco>
       {c?.observacao && <Bloco titulo="Observação do cadastro"><p className="text-sm whitespace-pre-wrap text-[var(--text-main)]">{c.observacao}</p></Bloco>}
-      <div className="lg:col-span-2">
-        <Bloco titulo={`Matrículas (${d.matriculas.length})`}>
-          {d.matriculas.length === 0 ? <Vazio>Nenhuma matrícula.</Vazio> : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Curso</th><th className="pr-3">Turma</th><th className="pr-3">Situação</th><th className="pr-3">Matrícula</th><th>Contrato</th></tr></thead>
-                <tbody>
-                  {d.matriculas.map((m: any) => (
-                    <tr key={m.id} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                      <td className="py-1.5 pr-3">{m.nome_curso}</td><td className="pr-3">{m.nome_turma}</td><td className="pr-3">{m.situacao}</td>
-                      <td className="pr-3">{brData(m.data_matricula)}</td><td>{m.numero_contrato ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Bloco>
+      <div className="lg:col-span-2 space-y-2">
+        <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Matrículas ({d.matriculas.length})</p>
+        {d.matriculas.length === 0 ? <Bloco titulo="Matrículas"><Vazio>Nenhuma matrícula.</Vazio></Bloco> : (
+          <CursosEmAbas
+            itens={d.matriculas.map((m: any) => { const g = grupoMatricula(m); return { dado: m, curso: g.curso, semestre: null, aba: g.aba } })}
+            renderAba={(dados) => (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Turma</th><th className="pr-3">Situação</th><th className="pr-3">Matrícula</th><th>Contrato</th></tr></thead>
+                  <tbody>
+                    {dados.map((m: any) => (
+                      <tr key={m.id} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                        <td className="py-1.5 pr-3">{m.nome_turma}</td><td className="pr-3">{m.situacao}</td><td className="pr-3">{brData(m.data_matricula)}</td><td>{m.numero_contrato ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )} />
+        )}
       </div>
     </div>
   )
@@ -173,26 +240,34 @@ function Notas({ h }: { h: any[] }) {
   if (!h.length) return <Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco>
   const porTurma = new Map<string, any[]>()
   h.forEach((x) => porTurma.set(x.nome_turma ?? 'Sem turma', [...(porTurma.get(x.nome_turma ?? 'Sem turma') ?? []), x]))
+  const itens: ItemAgr<{ turma: string; semestre: string | null; ds: any[] }>[] = [...porTurma.entries()].map(([turma, ds]) => {
+    const t = parteNome(turma)
+    return { dado: { turma, semestre: t.semestre, ds }, curso: t.curso, semestre: t.semestre, aba: t.aba }
+  })
+  const num = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? '—' : v)
   return (
     <div className="space-y-4">
-      {[...porTurma.entries()].map(([turma, ds]) => (
-        <Bloco key={turma} titulo={turma}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Disciplina</th><th className="pr-3">Notas</th><th className="pr-3">Média</th><th className="pr-3">Exame</th><th className="pr-3">Faltas</th><th>Situação</th></tr></thead>
-              <tbody>
-                {ds.map((x) => (
-                  <tr key={x.disciplina_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                    <td className="py-1.5 pr-3">{x.disciplina}</td>
-                    <td className="pr-3">{[x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).join(' · ') || '—'}</td>
-                    <td className="pr-3">{x.media ?? '—'}</td><td className="pr-3">{x.exame_final ?? '—'}</td><td className="pr-3">{x.faltas ?? '—'}</td><td>{x.situacao ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Bloco>
-      ))}
+      <CursosEmAbas itens={itens} renderAba={(dados) => (
+        <div className="space-y-4">
+          {dados.map((t) => (
+            <div key={t.turma} className="overflow-x-auto">
+              {dados.length > 1 && <p className="mb-1 text-xs font-medium text-[var(--text-muted)]">{t.turma}</p>}
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Disciplina</th><th className="pr-3">Notas</th><th className="pr-3">Média</th><th className="pr-3">Exame</th><th className="pr-3">Faltas</th><th>Situação</th></tr></thead>
+                <tbody>
+                  {t.ds.map((x) => (
+                    <tr key={x.disciplina_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                      <td className="py-1.5 pr-3">{x.disciplina}</td>
+                      <td className="pr-3">{[x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).join(' · ') || '—'}</td>
+                      <td className="pr-3">{x.media ?? '—'}</td><td className="pr-3">{num(x.exame_final)}</td><td className="pr-3">{x.faltas ?? '—'}</td><td>{x.situacao ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+      )} />
       <p className="text-xs text-[var(--text-muted)]">Notas como consolidadas no Sponte (as do EAD detalhadas ficam no Moodle).</p>
     </div>
   )
@@ -269,24 +344,26 @@ function Moodle({ m }: { m: any }) {
           <Campo rotulo="Usuário" valor={u.usuario} /><Campo rotulo="Conta" valor={u.suspenso ? 'Suspensa' : 'Ativa'} />
         </div>
       </Bloco>
-      <Bloco titulo={`Cursos (${cursos.length})`}>
-        {cursos.length === 0 ? <Vazio>Sem inscrição em cursos.</Vazio> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Curso</th><th className="pr-3">Início</th><th className="pr-3">Progresso</th><th className="pr-3">Nota</th><th className="pr-3">Último acesso</th><th>Concluído</th></tr></thead>
-              <tbody>
-                {cursos.map((c) => (
-                  <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                    <td className="py-1.5 pr-3">{c.nome}</td><td className="pr-3">{brData(c.inicio)}</td>
-                    <td className="pr-3">{c.progresso == null ? '—' : `${Math.round(c.progresso)}%`}</td><td className="pr-3">{c.nota_final ?? '—'}</td>
-                    <td className="pr-3">{brData(c.ultimo_acesso)}</td><td>{c.concluido ? 'Sim' : 'Não'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Bloco>
+      {cursos.length === 0 ? <Bloco titulo="Cursos"><Vazio>Sem inscrição em cursos.</Vazio></Bloco> : (
+        <CursosEmAbas
+          itens={cursos.map((c) => { const t = parteNome(c.nome); const agrupou = t.aba !== 'Geral'; return { dado: { ...c, titulo: agrupou ? t.resto || c.nome : c.nome }, curso: agrupou ? t.curso : 'Outros cursos e atividades', semestre: t.semestre, aba: agrupou ? t.aba : 'Geral' } })}
+          renderAba={(dados) => (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Disciplina</th><th className="pr-3">Início</th><th className="pr-3">Progresso</th><th className="pr-3">Nota</th><th className="pr-3">Último acesso</th><th>Concluído</th></tr></thead>
+                <tbody>
+                  {dados.map((c: any) => (
+                    <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                      <td className="py-1.5 pr-3">{c.titulo}</td><td className="pr-3">{brData(c.inicio)}</td>
+                      <td className="pr-3">{c.progresso == null ? '—' : `${Math.round(c.progresso)}%`}</td><td className="pr-3">{c.nota_final ?? '—'}</td>
+                      <td className="pr-3">{brData(c.ultimo_acesso)}</td><td>{c.concluido ? 'Sim' : 'Não'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )} />
+      )}
       <p className="text-xs text-[var(--text-muted)]">Progresso e nota final como o Moodle informa. Tentativas de prova e envios de tarefa não estão liberados no acesso atual.</p>
     </div>
   )
