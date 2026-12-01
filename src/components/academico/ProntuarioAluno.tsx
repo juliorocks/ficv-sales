@@ -5,7 +5,7 @@
  */
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2, Search, User } from 'lucide-react'
+import { ChevronDown, Loader2, Search, User } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { useDebounce } from '@/hooks/use-debounce'
@@ -108,7 +108,7 @@ export function ProntuarioAluno() {
           </div>
 
           {aba === 'resumo' && <Resumo d={d} />}
-          {aba === 'notas' && <Notas h={d.historico} />}
+          {aba === 'notas' && <Notas h={d.historico} moodle={d.moodle?.cursos ?? []} />}
           {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'ava' && <Ava a={d.ava} />}
           {aba === 'financeiro' && <Financeiro p={d.parcelas} />}
@@ -126,7 +126,13 @@ function parteNome(nome: string): { curso: string; semestre: string | null; aba:
   const a = n.match(/^(.*?)\s*-\s*(\d{4}\.\d)\s*-\s*(P\d+|Modular|Ciclo\s*\w+)\s*(?:-\s*(.*))?$/i)
   if (a) return { curso: a[1].trim(), semestre: a[2], aba: /^p\d+$/i.test(a[3]) ? a[3].toUpperCase() : a[3].replace(/^./, (c) => c.toUpperCase()), resto: a[4]?.trim() ?? '' }
   const b = n.match(/^(P[ÓO]S EAD\s*-\s*[A-Z]+)\s*\/\s*(T\d+|REP)\s*-\s*(.*)$/i)
-  if (b) return { curso: b[1].toUpperCase(), semestre: null, aba: b[2].toUpperCase(), resto: b[3].trim() }
+  if (b) return { curso: `Pós · ${b[1].replace(/^P[ÓO]S EAD\s*-\s*/i, '').replace(/^POS/i, '').toUpperCase()}`, semestre: null, aba: b[2].toUpperCase() === 'REP' ? 'Reposição' : b[2].toUpperCase(), resto: b[3].trim() }
+  const c = n.match(/^P[ÓO]S EAD\s*-\s*([A-Z]+?)\s+(\d{4})\s*-\s*(REPOSI[ÇC][ÃA]O)$/i)
+  if (c) return { curso: `Pós · ${c[1].replace(/^POS/i, '').toUpperCase()}`, semestre: null, aba: 'Reposição', resto: '' }
+  const e = n.match(/^P[ÓO]S EAD\s*-\s*(\d{4}\.\d)\s*-\s*([A-Z]+)\/(T\d+)$/i)
+  if (e) return { curso: `Pós · ${e[2].replace(/^POS/i, '').toUpperCase()}`, semestre: e[1], aba: e[3].toUpperCase(), resto: '' }
+  const f = n.match(/^P[óo]s\s+([A-Za-z]+)\s*(?:-\s*)?(\d{4}|Reposi[çc][ãa]o)$/i)
+  if (f) return { curso: `Pós · ${f[1].toUpperCase()}`, semestre: null, aba: /^\d{4}$/.test(f[2]) ? f[2] : 'Reposição', resto: '' }
   return { curso: n, semestre: null, aba: 'Geral', resto: '' }
 }
 const ordemAba = (a: string) => { const m = a.match(/^P(\d+)$/); if (m) return Number(m[1]); const t = a.match(/^T(\d+)$/); if (t) return Number(t[1]); if (/^20\d\d$/.test(a)) return 50 + (Number(a) - 2000) / 100; return a === 'Geral' ? 0 : 100 }
@@ -147,23 +153,35 @@ function CursosEmAbas<T>({ itens, renderAba, rodape }: { itens: ItemAgr<T>[]; re
 function CursoBloco<T>({ lista, renderAba, rodape }: { lista: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[]) => React.ReactNode; rodape?: (curso: string) => React.ReactNode }) {
   const abas = [...new Set(lista.map((i) => i.aba))].sort((x, y) => ordemAba(x) - ordemAba(y) || x.localeCompare(y))
   const recente = [...lista].sort((x, y) => (y.semestre ?? '').localeCompare(x.semestre ?? ''))[0]?.aba
+  const [aberto, setAberto] = useState(false)
   const [aba, setAba] = useState<string>(recente && abas.includes(recente) ? recente : abas[0])
   const doAba = lista.filter((i) => i.aba === aba)
   return (
-    <Bloco titulo={lista[0].curso}>
-      {abas.length > 1 || abas[0] !== 'Geral' ? (
-        <div className="flex flex-wrap gap-1.5">
-          {abas.map((a) => (
-            <button key={a} type="button" onClick={() => setAba(a)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>
-              {a} <span className="opacity-70">({lista.filter((i) => i.aba === a).length})</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {renderAba(doAba.map((i) => i.dado), doAba.map((i) => i.semestre))}
-      {rodape?.(lista[0].curso)}
-    </Bloco>
+    <div className="glass-card p-5 space-y-3">
+      <button type="button" onClick={() => setAberto((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">{lista[0].curso}</span>
+        <span className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+          {abas.length > 1 || abas[0] !== 'Geral' ? `${abas.length} ${abas.length === 1 ? 'período' : 'períodos'}` : `${lista.length} ${lista.length === 1 ? 'item' : 'itens'}`}
+          <ChevronDown className={`h-4 w-4 transition-transform ${aberto ? 'rotate-180' : ''}`} />
+        </span>
+      </button>
+      {aberto && (
+        <>
+          {abas.length > 1 || abas[0] !== 'Geral' ? (
+            <div className="flex flex-wrap gap-1.5">
+              {abas.map((a) => (
+                <button key={a} type="button" onClick={() => setAba(a)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>
+                  {a} <span className="opacity-70">({lista.filter((i) => i.aba === a).length})</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {renderAba(doAba.map((i) => i.dado), doAba.map((i) => i.semestre))}
+          {rodape?.(lista[0].curso)}
+        </>
+      )}
+    </div>
   )
 }
 
@@ -236,15 +254,49 @@ function Resumo({ d }: { d: any }) {
   )
 }
 
-function Notas({ h }: { h: any[] }) {
-  if (!h.length) return <Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco>
+const semAcento = (t: string) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^\s*\d+\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim()
+type LinhaNota = { chave: string; disciplina: string; notas: string; media: string | null; exame: string | null; faltas: string | null; situacao: string | null; moodle: boolean }
+type TurmaNota = { turma: string; semestre: string | null; linhas: LinhaNota[] }
+
+/** Histórico do Sponte completado com o Moodle: período sem boletim no Sponte entra pelos cursos do Moodle, e disciplina sem nota no Sponte ganha a nota final do Moodle. */
+function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
+  const naoZero = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? null : v)
   const porTurma = new Map<string, any[]>()
   h.forEach((x) => porTurma.set(x.nome_turma ?? 'Sem turma', [...(porTurma.get(x.nome_turma ?? 'Sem turma') ?? []), x]))
-  const itens: ItemAgr<{ turma: string; semestre: string | null; ds: any[] }>[] = [...porTurma.entries()].map(([turma, ds]) => {
+  const mo = new Map<string, any>() // curso|aba|semestre|disciplina -> curso do Moodle
+  const moItens = moodle.map((c) => ({ c, t: parteNome(c.nome) })).filter((x) => x.t.aba !== 'Geral' && x.t.resto)
+  moItens.forEach(({ c, t }) => mo.set(`${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(t.resto)}`, c))
+  const usados = new Set<string>()
+  const tNota = (c: any) => (c?.nota_final ?? null)
+  const itens: ItemAgr<TurmaNota>[] = []
+  for (const [turma, ds] of porTurma) {
     const t = parteNome(turma)
-    return { dado: { turma, semestre: t.semestre, ds }, curso: t.curso, semestre: t.semestre, aba: t.aba }
-  })
-  const num = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? '—' : v)
+    const linhas = ds.map((x): LinhaNota => {
+      const k = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(x.disciplina)}`
+      const sponteNotas = [x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).join(' · ')
+      const c = mo.get(k); usados.add(k)
+      const usaMoodle = !sponteNotas && !x.media && tNota(c)
+      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media: usaMoodle ? tNota(c) : x.media, exame: naoZero(x.exame_final), faltas: x.faltas, situacao: usaMoodle ? 'Nota do Moodle' : x.situacao, moodle: !!usaMoodle }
+    })
+    itens.push({ dado: { turma, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
+  }
+  // períodos/disciplinas que o Sponte não tem: vêm do Moodle
+  const extras = new Map<string, { t: ReturnType<typeof parteNome>; linhas: LinhaNota[] }>()
+  for (const { c, t } of moItens) {
+    const k = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(t.resto)}`
+    if (usados.has(k)) continue
+    const g = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}`
+    const e = extras.get(g) ?? { t, linhas: [] }
+    e.linhas.push({ chave: `m${c.curso_id}`, disciplina: t.resto, notas: '', media: tNota(c), exame: null, faltas: null, situacao: c.concluido ? 'Concluído (Moodle)' : c.progresso != null ? `Moodle · ${Math.round(c.progresso)}%` : 'Moodle', moodle: true })
+    extras.set(g, e)
+  }
+  // período que já existe no Sponte (mesmo curso/aba/semestre) recebe as disciplinas extras na turma dele; senão vira turma do Moodle
+  for (const { t, linhas } of extras.values()) {
+    const existente = itens.find((i) => i.curso.toLowerCase() === t.curso.toLowerCase() && i.aba === t.aba && (i.semestre ?? '') === (t.semestre ?? ''))
+    if (existente) existente.dado.linhas.push(...linhas)
+    else itens.push({ dado: { turma: `${t.curso}${t.semestre ? ` - ${t.semestre}` : ''} - ${t.aba} (Moodle)`, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
+  }
+  if (!itens.length) return <Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco>
   return (
     <div className="space-y-4">
       <CursosEmAbas itens={itens} renderAba={(dados) => (
@@ -255,11 +307,12 @@ function Notas({ h }: { h: any[] }) {
               <table className="w-full text-sm">
                 <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Disciplina</th><th className="pr-3">Notas</th><th className="pr-3">Média</th><th className="pr-3">Exame</th><th className="pr-3">Faltas</th><th>Situação</th></tr></thead>
                 <tbody>
-                  {t.ds.map((x) => (
-                    <tr key={x.disciplina_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                  {t.linhas.map((x) => (
+                    <tr key={x.chave} className="border-t border-[var(--border)] text-[var(--text-main)]">
                       <td className="py-1.5 pr-3">{x.disciplina}</td>
-                      <td className="pr-3">{[x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).join(' · ') || '—'}</td>
-                      <td className="pr-3">{x.media ?? '—'}</td><td className="pr-3">{num(x.exame_final)}</td><td className="pr-3">{x.faltas ?? '—'}</td><td>{x.situacao ?? '—'}</td>
+                      <td className="pr-3">{x.notas || '—'}</td>
+                      <td className="pr-3">{x.media ?? '—'}</td><td className="pr-3">{x.exame ?? '—'}</td><td className="pr-3">{x.faltas ?? '—'}</td>
+                      <td className={x.moodle ? 'text-[var(--text-muted)]' : ''}>{x.situacao ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -268,7 +321,7 @@ function Notas({ h }: { h: any[] }) {
           ))}
         </div>
       )} />
-      <p className="text-xs text-[var(--text-muted)]">Notas como consolidadas no Sponte (as do EAD detalhadas ficam no Moodle).</p>
+      <p className="text-xs text-[var(--text-muted)]">Notas do Sponte; onde o Sponte não tem lançamento aparece a nota final do Moodle (escala 0–10, em cinza). Pode haver diferença entre os dois sistemas.</p>
     </div>
   )
 }
