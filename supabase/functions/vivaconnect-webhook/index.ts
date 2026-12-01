@@ -105,6 +105,17 @@ Deno.serve(async (req) => {
         if (ticketQueueId != null) {
             const outrasFilas = await loadDestinations(db);
             if (outrasFilas.some((d) => !d.is_self && d.zpro_queue_id === Number(ticketQueueId))) {
+                // Se o contato já era lead nosso com IA ativa (follow-up automático), a IA sai
+                // agora: senão o cron seguia mandando mensagem da Vivi dentro do ticket da Igreja.
+                const numero = payload?.ticket?.contact?.number ?? payload?.contact?.number ?? null;
+                const ld = await findLeadByPhone(db, numero);
+                if (ld) {
+                    const { data: sess } = await db.from("ai_lead_sessions").select("status").eq("lead_id", ld.id).maybeSingle();
+                    if (sess?.status === "active") {
+                        await markAiHandedOff(db, ld.id, "Ticket movido para a fila de outra empresa do grupo no Z-PRO");
+                        await db.from("lead_notes").insert({ lead_id: ld.id, created_at: new Date().toISOString(), note: "🔒 IA encerrada: o ticket está na fila de outra empresa do grupo (ex.: Igreja) no Z-PRO." });
+                    }
+                }
                 return await done("ignored:fila de outra empresa do grupo no Z-PRO");
             }
         }
