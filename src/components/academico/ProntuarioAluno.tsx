@@ -12,7 +12,7 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
-const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
+const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['ava', 'AVA'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
 
 const brData = (s?: string | null) => (s ? new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('pt-BR') : '—')
 const brMoeda = (v?: number | null) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
@@ -110,6 +110,7 @@ export function ProntuarioAluno() {
           {aba === 'resumo' && <Resumo d={d} />}
           {aba === 'notas' && <Notas h={d.historico} />}
           {aba === 'moodle' && <Moodle m={d.moodle} />}
+          {aba === 'ava' && <Ava a={d.ava} />}
           {aba === 'financeiro' && <Financeiro p={d.parcelas} />}
           {aba === 'atendimento' && <Atendimento d={d} />}
         </>
@@ -287,6 +288,42 @@ function Moodle({ m }: { m: any }) {
         )}
       </Bloco>
       <p className="text-xs text-[var(--text-muted)]">Progresso e nota final como o Moodle informa. Tentativas de prova e envios de tarefa não estão liberados no acesso atual.</p>
+    </div>
+  )
+}
+
+const hm = (seg: number) => (seg >= 3600 ? `${Math.floor(seg / 3600)}h${String(Math.floor((seg % 3600) / 60)).padStart(2, '0')}` : `${Math.floor(seg / 60)} min`)
+
+function Ava({ a }: { a: any }) {
+  if (!a) return <Bloco titulo="AVA"><Vazio>Este aluno ainda não tem conta no Portal, então não há uso do AVA.</Vazio></Bloco>
+  const cursos: any[] = a.cursos ?? []
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="glass-card p-4"><Campo rotulo="Acesso ao AVA" valor={a.liberado ? 'Liberado' : 'Pela inscrição no Moodle'} /></div>
+        <div className="glass-card p-4"><Campo rotulo="Dúvidas feitas" valor={a.perguntas} /></div>
+        <div className="glass-card p-4"><Campo rotulo="Anotações" valor={a.anotacoes} /></div>
+        <div className="glass-card p-4"><Campo rotulo="Perguntas ao assistente" valor={a.assistente} /></div>
+      </div>
+      <Bloco titulo={`Disciplinas no AVA (${cursos.length})`}>
+        {cursos.length === 0 ? <Vazio>O aluno ainda não abriu nenhuma aula.</Vazio> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Disciplina</th><th className="pr-3">Período</th><th className="pr-3">Vídeos concluídos</th><th className="pr-3">Assistido no AVA</th><th>Última atividade</th></tr></thead>
+              <tbody>
+                {cursos.map((c) => (
+                  <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                    <td className="py-1.5 pr-3">{c.titulo}</td><td className="pr-3">{[c.periodo, c.semestre].filter(Boolean).join(' · ') || '—'}</td>
+                    <td className="pr-3">{c.aulas ? `${c.concluidas}/${c.aulas} (${Math.round((c.concluidas / c.aulas) * 100)}%)` : '—'}</td>
+                    <td className="pr-3">{c.assistidas_seg ? hm(c.assistidas_seg) : '—'}</td><td>{brData(c.ultimo)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Bloco>
+      <p className="text-xs text-[var(--text-muted)]">Vídeos concluídos incluem os importados do histórico do Moodle; "assistido no AVA" conta só o que o aluno viu aqui.</p>
     </div>
   )
 }
