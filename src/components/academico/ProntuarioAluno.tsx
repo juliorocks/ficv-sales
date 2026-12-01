@@ -12,7 +12,7 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
-const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
+const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
 
 const brData = (s?: string | null) => (s ? new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('pt-BR') : '—')
 const brMoeda = (v?: number | null) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
@@ -109,6 +109,7 @@ export function ProntuarioAluno() {
 
           {aba === 'resumo' && <Resumo d={d} />}
           {aba === 'notas' && <Notas h={d.historico} />}
+          {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'financeiro' && <Financeiro p={d.parcelas} />}
           {aba === 'atendimento' && <Atendimento d={d} />}
         </>
@@ -248,6 +249,44 @@ function Atendimento({ d }: { d: any }) {
           <p key={i} className="text-sm text-[var(--text-main)]">{a.contexto || 'Avaliação geral'} · {brData(a.em)}</p>
         ))}
       </Bloco>
+    </div>
+  )
+}
+
+const brDataHora = (s?: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
+
+function Moodle({ m }: { m: any }) {
+  if (!m) return <Bloco titulo="Moodle"><Vazio>Ainda não consultado no Moodle.</Vazio></Bloco>
+  const u = m.usuario
+  if (!u.encontrado) return <Bloco titulo="Moodle"><Vazio>Nenhum usuário do Moodle com o e-mail deste aluno.</Vazio></Bloco>
+  const cursos: any[] = m.cursos ?? []
+  return (
+    <div className="space-y-4">
+      <Bloco titulo="Acesso ao Moodle">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Campo rotulo="Primeiro acesso" valor={brDataHora(u.primeiro_acesso)} /><Campo rotulo="Último acesso" valor={brDataHora(u.ultimo_acesso)} />
+          <Campo rotulo="Usuário" valor={u.usuario} /><Campo rotulo="Conta" valor={u.suspenso ? 'Suspensa' : 'Ativa'} />
+        </div>
+      </Bloco>
+      <Bloco titulo={`Cursos (${cursos.length})`}>
+        {cursos.length === 0 ? <Vazio>Sem inscrição em cursos.</Vazio> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Curso</th><th className="pr-3">Início</th><th className="pr-3">Progresso</th><th className="pr-3">Nota</th><th className="pr-3">Último acesso</th><th>Concluído</th></tr></thead>
+              <tbody>
+                {cursos.map((c) => (
+                  <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                    <td className="py-1.5 pr-3">{c.nome}</td><td className="pr-3">{brData(c.inicio)}</td>
+                    <td className="pr-3">{c.progresso == null ? '—' : `${Math.round(c.progresso)}%`}</td><td className="pr-3">{c.nota_final ?? '—'}</td>
+                    <td className="pr-3">{brData(c.ultimo_acesso)}</td><td>{c.concluido ? 'Sim' : 'Não'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Bloco>
+      <p className="text-xs text-[var(--text-muted)]">Progresso e nota final como o Moodle informa. Tentativas de prova e envios de tarefa não estão liberados no acesso atual.</p>
     </div>
   )
 }

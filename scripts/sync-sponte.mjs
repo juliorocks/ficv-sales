@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sync Sponte CRM → Supabase (Postgres via PostgREST)
-// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos|alunos|historico] [start_date] [end_date]
+// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos|alunos|historico|moodle] [start_date] [end_date]
 
 import { pgUpsert, pgEnabled, pgRpc } from './lib/pg-mirror.mjs';
 
@@ -348,6 +348,51 @@ async function syncHistorico(limite = 400) {
     console.log(`  ✓ ${n} linhas de disciplina gravadas`);
 }
 
+
+// ─── Moodle no prontuário: acessos, progresso e nota final por curso ─────────────
+// Lê MOODLE_URL/MOODLE_TOKEN do cofre da produção (MOODLE_VAULT_URL/MOODLE_VAULT_KEY) ou do ambiente. Só leitura.
+async function syncMoodle(limite = 500) {
+    const vUrl = process.env.MOODLE_VAULT_URL || process.env.SUPABASE_URL, vKey = process.env.MOODLE_VAULT_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const sec = async (k) => (await (await fetch(`${vUrl}/rest/v1/rpc/integ_get_secret`, { method: 'POST', headers: { apikey: vKey, Authorization: `Bearer ${vKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_key: k }) })).json());
+    const base = String(await sec('MOODLE_URL')).replace(/\/+$/, ''), tok = await sec('MOODLE_TOKEN');
+    if (!base || !tok) throw new Error('MOODLE_URL/MOODLE_TOKEN não encontrados');
+    const call = async (fn, p = {}) => { const b = new URLSearchParams({ wstoken: tok, wsfunction: fn, moodlewsrestformat: 'json' }); for (const [k, v] of Object.entries(p)) b.append(k, v); return (await fetch(`${base}/webservice/rest/server.php`, { method: 'POST', body: b, signal: AbortSignal.timeout(30000) })).json(); };
+    const H = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` };
+    const get = async (q) => (await fetch(`${process.env.SUPABASE_URL}/rest/v1/${q}`, { headers: H })).json();
+    const todos = [];
+    for (let off = 0; ; off += 1000) {
+        const r = await get(`ac_alunos?select=aluno_id,email&email=not.is.null&limit=1000&offset=${off}&order=aluno_id`);
+        todos.push(...r); if (r.length < 1000) break;
+    }
+    const feitos = new Map();
+    for (let off = 0; ; off += 1000) {
+        const r = await get(`ac_moodle_usuarios?select=aluno_id,sincronizado_em&limit=1000&offset=${off}&order=aluno_id`);
+        r.forEach(x => feitos.set(x.aluno_id, Date.parse(x.sincronizado_em))); if (r.length < 1000) break;
+    }
+    const velho = Date.now() - 3 * 864e5;
+    const fila = todos.filter(a => !feitos.has(a.aluno_id)).concat(todos.filter(a => feitos.has(a.aluno_id) && feitos.get(a.aluno_id) < velho)).slice(0, limite);
+    console.log(`  ${todos.length} alunos com e-mail, ${fila.length} a ler agora`);
+    const ts = (v) => (v ? new Date(v * 1000).toISOString() : null);
+    let us = [], cs = [], n = 0;
+    const grava = async () => { n += us.length; await pgUpsert('ac_moodle_usuarios', us, 'aluno_id'); await pgUpsert('ac_moodle_cursos', cs, 'aluno_id,curso_id'); us = []; cs = []; };
+    for (const a of fila) {
+        try {
+            const u = (await call('core_user_get_users_by_field', { field: 'email', 'values[0]': a.email.trim() }))?.[0];
+            const agora = new Date().toISOString();
+            if (!u?.id) { us.push({ aluno_id: a.aluno_id, moodle_user_id: null, usuario: null, primeiro_acesso: null, ultimo_acesso: null, suspenso: null, encontrado: false, sincronizado_em: agora }); }
+            else {
+                const [cursos, notas] = await Promise.all([call('core_enrol_get_users_courses', { userid: u.id }), call('gradereport_overview_get_course_grades', { userid: u.id })]);
+                const nota = new Map((notas?.grades ?? []).map(g => [g.courseid, g.grade]));
+                us.push({ aluno_id: a.aluno_id, moodle_user_id: u.id, usuario: u.username ?? null, primeiro_acesso: ts(u.firstaccess), ultimo_acesso: ts(u.lastaccess), suspenso: !!u.suspended, encontrado: true, sincronizado_em: agora });
+                for (const c of Array.isArray(cursos) ? cursos : []) cs.push({ aluno_id: a.aluno_id, curso_id: c.id, nome: c.fullname, inicio: ts(c.startdate), fim: ts(c.enddate), progresso: c.progress ?? null, concluido: !!c.completed, ultimo_acesso: ts(c.lastaccess), nota_final: (nota.get(c.id) && nota.get(c.id) !== '-') ? nota.get(c.id) : null, sincronizado_em: agora });
+            }
+        } catch (e) { console.error(`  aluno ${a.aluno_id}: ${e.message}`); }
+        if (us.length >= 50) await grava();
+    }
+    await grava();
+    console.log(`  ✓ ${n} alunos lidos no Moodle`);
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 if (!pgEnabled) throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não definidos');
@@ -362,7 +407,8 @@ if (mode === 'abertas'    || mode === 'full') {
     await syncAbertas(); if (!ESCOLA) await syncInpc();
 }
 if (mode === 'contatos') await syncContatos(Number(process.argv[3]) || 600);
-if ((mode === 'alunos' || mode === 'historico') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
+if ((mode === 'alunos' || mode === 'historico' || mode === 'moodle') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
+if (mode === 'moodle') await syncMoodle(Number(process.argv[3]) || 500);
 if (mode === 'alunos') await syncAlunos(Number(process.argv[3]) || 800);
 if (mode === 'historico') await syncHistorico(Number(process.argv[3]) || 400);
 
