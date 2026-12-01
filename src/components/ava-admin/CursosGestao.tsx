@@ -4,8 +4,9 @@
  * O curso é calculado pelo nome da disciplina no Moodle (utils/cursoNome.ts); capa, nome e ativo/inativo ficam em ava_programas.
  */
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ImagePlus, LayoutGrid, List, Loader2, Pencil, Search } from 'lucide-react'
+import { ChevronLeft, ImagePlus, LayoutGrid, List, Loader2, Pencil, Plus, Search } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { showError, showSuccess } from '@/utils/toast'
 import { grupoDoCurso, ordemAba } from '@/utils/cursoNome'
@@ -25,14 +26,18 @@ function montarCards(cursos: CursoLinha[], metas: ProgramaMeta[]): Card[] {
   const grupos = new Map<string, { nome: string; discs: Disc[] }>()
   for (const c of cursos) {
     const g = grupoDoCurso(c.nome ?? c.titulo)
-    const d: Disc = { ...c, chave: g.chave, aba: g.aba, sem: g.semestre ?? c.semestre }
-    const e = grupos.get(g.chave) ?? { nome: g.nome, discs: [] }
-    e.discs.push(d); grupos.set(g.chave, e)
+    const chave = c.programa_chave || g.chave
+    const aba = c.programa_chave ? (c.periodo || 'Geral') : g.aba
+    const d: Disc = { ...c, chave, aba, sem: (c.programa_chave ? c.semestre : g.semestre) ?? c.semestre }
+    const e = grupos.get(chave) ?? { nome: c.programa_chave ? (meta.get(chave)?.nome ?? chave) : g.nome, discs: [] }
+    e.discs.push(d); grupos.set(chave, e)
   }
+  // curso criado pela equipe que ainda não tem disciplina
+  for (const m of metas) if (!grupos.has(m.chave) && m.nome) grupos.set(m.chave, { nome: m.nome, discs: [] })
   const sems = [...new Set(cursos.map((c) => c.semestre).filter((x): x is string => !!x && /^\d{4}\.\d$/.test(x)))].sort().reverse().slice(0, 2)
   const cards = [...grupos.entries()].map(([chave, g]): Card => {
     const m = meta.get(chave)
-    const auto = g.discs.some((d) => d.sem && sems.includes(d.sem))
+    const auto = g.discs.length === 0 ? true : g.discs.some((d) => d.sem && sems.includes(d.sem))
     const ultimo = [...new Set(g.discs.map((d) => d.sem).filter(Boolean) as string[])].sort().reverse()[0] ?? null
     return {
       chave, nome: m?.nome || g.nome, capa: m?.capa_url ?? null, ativoManual: m?.ativo ?? null, ativo: m?.ativo ?? auto, discs: g.discs, turma: ultimo,
@@ -45,6 +50,7 @@ function montarCards(cursos: CursoLinha[], metas: ProgramaMeta[]): Card[] {
 export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSel: string | null; onSel: (c: string | null) => void; onAbrir: (id: number) => void }) {
   const q = useQuery({ queryKey: ['ava-gestao-cursos'], queryFn: () => gestaoCall<{ cursos: CursoLinha[]; programas: ProgramaMeta[] }>('cursos_listar') })
   const [busca, setBusca] = useState('')
+  const [novo, setNovo] = useState(false)
   const [modo, setModoState] = useState<'cards' | 'lista'>(() => { try { return localStorage.getItem('ava_cursos_modo') === 'lista' ? 'lista' : 'cards' } catch { return 'cards' } })
   const setModo = (m: 'cards' | 'lista') => { setModoState(m); try { localStorage.setItem('ava_cursos_modo', m) } catch { /* sem armazenamento: segue só nesta sessão */ } }
   const cards = useMemo(() => montarCards(q.data?.cursos ?? [], q.data?.programas ?? []), [q.data])
@@ -114,6 +120,10 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
           )}
         </>
       )}
+      {eu.gestor && createPortal(
+        <button type="button" aria-label="Novo curso" title="Novo curso" onClick={() => setNovo(true)}
+          className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-transform hover:scale-105"><Plus size={26} /></button>, document.body)}
+      {novo && <EditarCurso card={null} existentes={cards.map((c) => c.chave)} onClose={() => setNovo(false)} onCriado={(chave) => { setNovo(false); onSel(chave) }} />}
     </div>
   )
 }
@@ -121,7 +131,8 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
 function CursoPagina({ card, eu, onVoltar, onAbrir }: { card: Card; eu: Eu; onVoltar: () => void; onAbrir: (id: number) => void }) {
   const abas = useMemo(() => [...new Set(card.discs.map((d) => d.aba))].sort((x, y) => ordemAba(x) - ordemAba(y) || x.localeCompare(y)), [card])
   const recente = [...card.discs].sort((x, y) => String(y.sem ?? '').localeCompare(String(x.sem ?? '')))[0]?.aba
-  const [aba, setAba] = useState<string>(recente && abas.includes(recente) ? recente : abas[0])
+  const [aba, setAba] = useState<string>(recente && abas.includes(recente) ? recente : abas[0] ?? 'Geral')
+  const [nova, setNova] = useState(false)
   const semestres = useMemo(() => [...new Set(card.discs.filter((d) => d.aba === aba).map((d) => d.sem).filter(Boolean) as string[])].sort().reverse(), [card, aba])
   const [sem, setSem] = useState('todos')
   const [situacao, setSituacao] = useState<'todas' | 'publicada' | 'rascunho' | 'duvidas'>('todas')
@@ -140,6 +151,7 @@ function CursoPagina({ card, eu, onVoltar, onAbrir }: { card: Card; eu: Eu; onVo
             <p className="text-xs text-[var(--text-muted)]">{card.turma ? `Turma mais recente: ${card.turma} · ` : ''}{card.discs.length} disciplinas · {card.publicadas} publicadas · {card.videos} vídeos</p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={card.ativo ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(120,120,120,.2)', color: 'var(--text-muted)' }}>{card.ativo ? 'Ativo' : 'Inativo'}</span>
+          {eu.gestor && <Btn size="sm" onClick={() => setNova(true)}><Plus size={14} className="mr-1.5" /> Nova disciplina</Btn>}
           {eu.gestor && <Btn variant="outline" size="sm" onClick={() => setEditar(true)}><Pencil size={14} className="mr-1.5" /> Editar curso</Btn>}
         </div>
       </div>
@@ -169,16 +181,20 @@ function CursoPagina({ card, eu, onVoltar, onAbrir }: { card: Card; eu: Eu; onVo
           </button>
         ))}
       </div>
-      {editar && <EditarCurso card={card} onClose={() => setEditar(false)} />}
+      {card.discs.length === 0 && <p className="text-sm text-center text-[var(--text-muted)]">Este curso ainda não tem disciplinas. Use "Nova disciplina" para começar.</p>}
+      {editar && <EditarCurso card={card} existentes={[]} onClose={() => setEditar(false)} />}
+      {nova && <NovaDisciplina card={card} abas={abas.filter((a) => a !== 'Geral')} onClose={() => setNova(false)} onCriada={(id) => { setNova(false); onAbrir(id) }} />}
     </div>
   )
 }
 
-function EditarCurso({ card, onClose }: { card: Card; onClose: () => void }) {
+const slug = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
+
+function EditarCurso({ card, existentes, onClose, onCriado }: { card: Card | null; existentes: string[]; onClose: () => void; onCriado?: (chave: string) => void }) {
   const qc = useQueryClient()
-  const [nome, setNome] = useState(card.nome)
-  const [capa, setCapa] = useState<string | null>(card.capa)
-  const [ativo, setAtivo] = useState<'auto' | 'sim' | 'nao'>(card.ativoManual === null ? 'auto' : card.ativoManual ? 'sim' : 'nao')
+  const [nome, setNome] = useState(card?.nome ?? '')
+  const [capa, setCapa] = useState<string | null>(card?.capa ?? null)
+  const [ativo, setAtivo] = useState<'auto' | 'sim' | 'nao'>(!card ? 'sim' : card.ativoManual === null ? 'auto' : card.ativoManual ? 'sim' : 'nao')
   const [enviando, setEnviando] = useState(false)
   async function enviar(f: File | undefined) {
     if (!f) return
@@ -187,18 +203,24 @@ function EditarCurso({ card, onClose }: { card: Card; onClose: () => void }) {
     try {
       await supabase.auth.getSession()
       const ext = f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg'
-      const caminho = `${card.chave}-${Date.now()}.${ext}`
+      const caminho = `${card?.chave ?? (slug(nome) || 'curso')}-${Date.now()}.${ext}`
       const { error } = await supabase.storage.from('ava-capas').upload(caminho, f, { contentType: f.type, upsert: true })
       if (error) throw error
       setCapa(supabase.storage.from('ava-capas').getPublicUrl(caminho).data.publicUrl)
     } catch (e) { showError((e as Error).message || 'Não foi possível enviar a imagem.') } finally { setEnviando(false) }
   }
   const salvar = useMutation({
-    mutationFn: () => gestaoCall('programa_salvar', { chave: card.chave, nome: nome.trim(), capa_url: capa ?? '', ativo: ativo === 'auto' ? null : ativo === 'sim' }),
-    onSuccess: () => { showSuccess('Curso salvo.'); qc.invalidateQueries({ queryKey: ['ava-gestao-cursos'] }); onClose() }, onError: (e) => showError((e as Error).message),
+    mutationFn: async () => {
+      const chave = card?.chave ?? slug(nome)
+      if (!chave) throw new Error('Informe o nome do curso.')
+      if (!card && existentes.includes(chave)) throw new Error('Já existe um curso com esse nome.')
+      await gestaoCall('programa_salvar', { chave, nome: nome.trim(), capa_url: capa ?? '', ativo: ativo === 'auto' ? null : ativo === 'sim' })
+      return chave
+    },
+    onSuccess: (chave) => { showSuccess(card ? 'Curso salvo.' : 'Curso criado.'); qc.invalidateQueries({ queryKey: ['ava-gestao-cursos'] }); if (card) onClose(); else onCriado?.(chave) }, onError: (e) => showError((e as Error).message),
   })
   return (
-    <Modal titulo="Editar curso" onClose={onClose}>
+    <Modal titulo={card ? 'Editar curso' : 'Novo curso'} onClose={onClose}>
       <Rot>Nome do curso</Rot><Inp value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} />
       <Rot>Capa (imagem 16:9, até 3 MB)</Rot>
       <div className="flex items-center gap-3">
@@ -212,7 +234,29 @@ function EditarCurso({ card, onClose }: { card: Card; onClose: () => void }) {
         <option value="auto">Automática (ativo se tem disciplina nos 2 semestres mais recentes)</option>
         <option value="sim">Ativo</option><option value="nao">Inativo</option>
       </select>
-      <div className="mt-5 flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn disabled={salvar.isPending || enviando || !nome.trim()} onClick={() => salvar.mutate()}>Salvar</Btn></div>
+      <div className="mt-5 flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn disabled={salvar.isPending || enviando || !nome.trim()} onClick={() => salvar.mutate()}>{card ? 'Salvar' : 'Criar curso'}</Btn></div>
+    </Modal>
+  )
+}
+
+function NovaDisciplina({ card, abas, onClose, onCriada }: { card: Card; abas: string[]; onClose: () => void; onCriada: (id: number) => void }) {
+  const qc = useQueryClient()
+  const [titulo, setTitulo] = useState('')
+  const [periodo, setPeriodo] = useState(abas[0] ?? '')
+  const [semestre, setSemestre] = useState(card.turma ?? '')
+  const criar = useMutation({
+    mutationFn: () => gestaoCall<{ id: number }>('curso_criar', { programa_chave: card.chave, curso_nome: card.nome, titulo: titulo.trim(), periodo: periodo.trim(), semestre: semestre.trim() }),
+    onSuccess: (r) => { showSuccess('Disciplina criada como rascunho.'); qc.invalidateQueries({ queryKey: ['ava-gestao-cursos'] }); onCriada(r.id) }, onError: (e) => showError((e as Error).message),
+  })
+  return (
+    <Modal titulo={`Nova disciplina em ${card.nome}`} onClose={onClose}>
+      <Rot>Título da disciplina</Rot><Inp value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200} autoFocus />
+      <Rot>Período (P1, P2, T1, Modular…)</Rot>
+      <Inp value={periodo} onChange={(e) => setPeriodo(e.target.value)} maxLength={30} list="ava-periodos" placeholder="Ex.: P1" />
+      <datalist id="ava-periodos">{abas.map((a) => <option key={a} value={a} />)}</datalist>
+      <Rot>Semestre (AAAA.S)</Rot><Inp value={semestre} onChange={(e) => setSemestre(e.target.value)} maxLength={6} placeholder="Ex.: 2027.1" />
+      <p className="mt-3 text-xs text-[var(--text-muted)]">A disciplina nasce como rascunho. Depois de criar, você adiciona módulos e aulas no editor.</p>
+      <div className="mt-5 flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn disabled={criar.isPending || titulo.trim().length < 2} onClick={() => criar.mutate()}>Criar disciplina</Btn></div>
     </Modal>
   )
 }

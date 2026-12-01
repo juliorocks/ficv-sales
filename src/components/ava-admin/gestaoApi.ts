@@ -13,7 +13,7 @@ export async function gestaoCall<T = any>(action: string, payload: Record<string
 export type Eu = { papel: string; nome: string; gestor: boolean; admin: boolean; professor: boolean; tutor: boolean }
 export type ProgramaMeta = { chave: string; nome: string | null; capa_url: string | null; ativo: boolean | null }
 export type CursoLinha = {
-  id: number; titulo: string; nome?: string; curso_area: string | null; periodo: string | null; semestre: string | null; professor: string | null
+  id: number; titulo: string; nome?: string; programa_chave?: string | null; curso_area: string | null; periodo: string | null; semestre: string | null; professor: string | null
   publicado: boolean; videos: number; itens: number; abertas: number
 }
 export type Secao = { id: number; nome: string; ordem: number; oculto: boolean }

@@ -3,7 +3,7 @@
 //   professor           : só as disciplinas vinculadas (ava_curso_professores): conteúdo, avisos e dúvidas delas
 //   tutor               : só responde dúvidas (todas as disciplinas)
 //
-//   eu | cursos_listar | programa_salvar | curso_ler | curso_salvar | professores_candidatos | curso_professores_salvar
+//   eu | cursos_listar | programa_salvar | curso_criar | curso_ler | curso_salvar | professores_candidatos | curso_professores_salvar
 //   secao_salvar | secao_excluir | aula_salvar | aula_excluir | reordenar
 //   duvidas_listar | resposta_criar | pergunta_resolver
 //   avisos_listar | aviso_salvar | aviso_excluir
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
                 return out;
             };
             const cursos = await todas<any>((de, ate) => {
-                let q = db.from("ava_cursos").select("id, titulo, nome, curso_area, periodo, semestre, professor, publicado").order("id").range(de, ate);
+                let q = db.from("ava_cursos").select("id, titulo, nome, curso_area, periodo, semestre, professor, publicado, programa_chave").order("id").range(de, ate);
                 if (mine) q = q.in("id", mine.length ? mine : [-1]);
                 return q;
             });
@@ -107,6 +107,23 @@ Deno.serve(async (req) => {
             const { error } = await db.from("ava_programas").upsert(patch, { onConflict: "chave" });
             if (error) throw error;
             return j({ ok: true });
+        }
+
+        if (action === "curso_criar") {
+            const e = exigeGestor(); if (e) return e;
+            const chave = String(body.programa_chave ?? "").trim().slice(0, 80);
+            const titulo = String(body.titulo ?? "").trim().slice(0, 200);
+            const periodo = String(body.periodo ?? "").trim().slice(0, 30) || null;
+            const semestre = /^\d{4}\.\d$/.test(String(body.semestre ?? "")) ? String(body.semestre) : null;
+            if (!/^[a-z0-9-]+$/.test(chave) || titulo.length < 2) return j({ error: "Informe o curso e o título da disciplina." }, 400);
+            const { data: prog } = await db.from("ava_programas").select("nome").eq("chave", chave).maybeSingle();
+            const nomeCurso = String(body.curso_nome ?? prog?.nome ?? chave).slice(0, 120);
+            const { data, error } = await db.from("ava_cursos").insert({
+                titulo, nome: [nomeCurso, semestre, periodo, titulo].filter(Boolean).join(" - "), curso_area: nomeCurso, periodo, semestre,
+                publicado: false, editado: true, programa_chave: chave,
+            }).select("id").single();
+            if (error) throw error;
+            return j({ ok: true, id: data.id });
         }
 
         if (action === "curso_ler") {
