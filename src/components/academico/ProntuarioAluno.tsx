@@ -108,7 +108,7 @@ export function ProntuarioAluno() {
           </div>
 
           {aba === 'resumo' && <Resumo d={d} />}
-          {aba === 'notas' && <Notas h={d.historico} moodle={d.moodle?.cursos ?? []} />}
+          {aba === 'notas' && <Notas h={d.historico} moodle={d.moodle?.cursos ?? []} matriculas={d.matriculas} />}
           {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'ava' && <Ava a={d.ava} />}
           {aba === 'financeiro' && <Financeiro p={d.parcelas} />}
@@ -262,11 +262,22 @@ const escala10 = (v: any): string | null => {
   if (!Number.isFinite(n)) return String(v)
   return (n > 10 ? n / 10 : n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
 }
-type LinhaNota = { chave: string; disciplina: string; notas: string; media: string | null; exame: string | null; faltas: string | null; situacao: string | null; moodle: boolean }
+type LinhaNota = { calculada?: boolean; chave: string; disciplina: string; notas: string; media: string | null; exame: string | null; faltas: string | null; situacao: string | null; moodle: boolean }
 type TurmaNota = { turma: string; semestre: string | null; linhas: LinhaNota[] }
 
 /** Histórico do Sponte completado com o Moodle: período sem boletim no Sponte entra pelos cursos do Moodle, e disciplina sem nota no Sponte ganha a nota final do Moodle. */
-function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
+const MEDIA_APROVACAO = 7
+const numNota = (v: string | null) => { if (v == null) return null; const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : null }
+/** Situação calculada pela média (7,0), só para período encerrado ou curso do Moodle concluído; fora disso fica sem situação. */
+const situacaoCalculada = (media: string | null, fechado: boolean) => {
+  const n = numNota(media)
+  if (!fechado || n == null) return null
+  return n >= MEDIA_APROVACAO ? 'Aprovado' : 'Reprovado'
+}
+
+function Notas({ h, moodle, matriculas }: { h: any[]; moodle: any[]; matriculas: any[] }) {
+  const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
+  const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
   const naoZero = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? null : v)
   const porTurma = new Map<string, any[]>()
   h.forEach((x) => porTurma.set(x.nome_turma ?? 'Sem turma', [...(porTurma.get(x.nome_turma ?? 'Sem turma') ?? []), x]))
@@ -283,7 +294,10 @@ function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
       const sponteNotas = [x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).map(escala10).join(' · ')
       const c = mo.get(k); usados.add(k)
       const usaMoodle = !sponteNotas && !x.media && tNota(c)
-      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media: escala10(usaMoodle ? tNota(c) : x.media), exame: escala10(naoZero(x.exame_final)), faltas: x.faltas, situacao: usaMoodle ? 'Nota do Moodle' : x.situacao, moodle: !!usaMoodle }
+      const media = escala10(usaMoodle ? tNota(c) : x.media)
+      const fechado = encerradaPorTurma.has(x.turma_id) || (usaMoodle && !!c?.concluido)
+      const calc = !x.situacao ? situacaoCalculada(media, fechado) : null
+      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media, exame: escala10(naoZero(x.exame_final)), faltas: x.faltas, situacao: x.situacao ?? calc ?? (usaMoodle ? 'Nota do Moodle' : null), calculada: !!calc, moodle: !!usaMoodle && !calc }
     })
     itens.push({ dado: { turma, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }
@@ -294,7 +308,10 @@ function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
     if (usados.has(k)) continue
     const g = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}`
     const e = extras.get(g) ?? { t, linhas: [] }
-    e.linhas.push({ chave: `m${c.curso_id}`, disciplina: t.resto, notas: '', media: escala10(tNota(c)), exame: null, faltas: null, situacao: c.concluido ? 'Concluído (Moodle)' : c.progresso != null ? `Moodle · ${Math.round(c.progresso)}%` : 'Moodle', moodle: true })
+    const media = escala10(tNota(c))
+    const fechado = !!c.concluido || encerradaPorPeriodo.has(g)
+    const calc = situacaoCalculada(media, fechado)
+    e.linhas.push({ chave: `m${c.curso_id}`, disciplina: t.resto, notas: '', media, exame: null, faltas: null, situacao: calc ?? (c.concluido ? 'Concluído (Moodle)' : c.progresso != null ? `Moodle · ${Math.round(c.progresso)}%` : 'Moodle'), calculada: !!calc, moodle: !calc })
     extras.set(g, e)
   }
   // período que já existe no Sponte (mesmo curso/aba/semestre) recebe as disciplinas extras na turma dele; senão vira turma do Moodle
@@ -319,7 +336,9 @@ function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
                       <td className="py-1.5 pr-3">{x.disciplina}</td>
                       <td className="pr-3">{x.notas || '—'}</td>
                       <td className="pr-3">{x.media ?? '—'}</td><td className="pr-3">{x.exame ?? '—'}</td><td className="pr-3">{x.faltas ?? '—'}</td>
-                      <td className={x.moodle ? 'text-[var(--text-muted)]' : ''}>{x.situacao ?? '—'}</td>
+                      <td className={x.moodle ? 'text-[var(--text-muted)]' : /^aprovado/i.test(x.situacao ?? '') ? 'text-emerald-600' : /^reprovado/i.test(x.situacao ?? '') ? 'text-red-500' : ''}>
+                        {x.situacao ?? '—'}{x.calculada && <span className="ml-1 text-[11px] text-[var(--text-muted)]">· calculado</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -328,7 +347,7 @@ function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
           ))}
         </div>
       )} />
-      <p className="text-xs text-[var(--text-muted)]">Todas as notas estão na escala de 0 a 10. Vêm do Sponte; onde o Sponte não tem lançamento aparece a nota final do Moodle (em cinza). Pode haver diferença entre os dois sistemas.</p>
+      <p className="text-xs text-[var(--text-muted)]">Todas as notas estão na escala de 0 a 10. "Calculado" = média 7,0, só em período encerrado ou curso concluído no Moodle (a situação oficial é a do Sponte). Notas vêm do Sponte; onde o Sponte não tem lançamento aparece a nota final do Moodle (em cinza). Pode haver diferença entre os dois sistemas.</p>
     </div>
   )
 }
