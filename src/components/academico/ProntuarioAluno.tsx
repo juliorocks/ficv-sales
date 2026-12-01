@@ -255,6 +255,13 @@ function Resumo({ d }: { d: any }) {
 }
 
 const semAcento = (t: string) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^\s*\d+\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim()
+/** Sponte guarda 0–100 em parte dos lançamentos e o Moodle 0–10: tudo aparece de 0 a 10 (mesma regra do Portal: acima de 10 divide por 10). */
+const escala10 = (v: any): string | null => {
+  if (v == null || String(v).trim() === '') return null
+  const n = Number(String(v).replace(/\./g, '').replace(',', '.'))
+  if (!Number.isFinite(n)) return String(v)
+  return (n > 10 ? n / 10 : n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+}
 type LinhaNota = { chave: string; disciplina: string; notas: string; media: string | null; exame: string | null; faltas: string | null; situacao: string | null; moodle: boolean }
 type TurmaNota = { turma: string; semestre: string | null; linhas: LinhaNota[] }
 
@@ -273,10 +280,10 @@ function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
     const t = parteNome(turma)
     const linhas = ds.map((x): LinhaNota => {
       const k = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(x.disciplina)}`
-      const sponteNotas = [x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).join(' · ')
+      const sponteNotas = [x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).map(escala10).join(' · ')
       const c = mo.get(k); usados.add(k)
       const usaMoodle = !sponteNotas && !x.media && tNota(c)
-      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media: usaMoodle ? tNota(c) : x.media, exame: naoZero(x.exame_final), faltas: x.faltas, situacao: usaMoodle ? 'Nota do Moodle' : x.situacao, moodle: !!usaMoodle }
+      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media: escala10(usaMoodle ? tNota(c) : x.media), exame: escala10(naoZero(x.exame_final)), faltas: x.faltas, situacao: usaMoodle ? 'Nota do Moodle' : x.situacao, moodle: !!usaMoodle }
     })
     itens.push({ dado: { turma, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }
@@ -287,7 +294,7 @@ function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
     if (usados.has(k)) continue
     const g = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}`
     const e = extras.get(g) ?? { t, linhas: [] }
-    e.linhas.push({ chave: `m${c.curso_id}`, disciplina: t.resto, notas: '', media: tNota(c), exame: null, faltas: null, situacao: c.concluido ? 'Concluído (Moodle)' : c.progresso != null ? `Moodle · ${Math.round(c.progresso)}%` : 'Moodle', moodle: true })
+    e.linhas.push({ chave: `m${c.curso_id}`, disciplina: t.resto, notas: '', media: escala10(tNota(c)), exame: null, faltas: null, situacao: c.concluido ? 'Concluído (Moodle)' : c.progresso != null ? `Moodle · ${Math.round(c.progresso)}%` : 'Moodle', moodle: true })
     extras.set(g, e)
   }
   // período que já existe no Sponte (mesmo curso/aba/semestre) recebe as disciplinas extras na turma dele; senão vira turma do Moodle
@@ -321,7 +328,7 @@ function Notas({ h, moodle }: { h: any[]; moodle: any[] }) {
           ))}
         </div>
       )} />
-      <p className="text-xs text-[var(--text-muted)]">Notas do Sponte; onde o Sponte não tem lançamento aparece a nota final do Moodle (escala 0–10, em cinza). Pode haver diferença entre os dois sistemas.</p>
+      <p className="text-xs text-[var(--text-muted)]">Todas as notas estão na escala de 0 a 10. Vêm do Sponte; onde o Sponte não tem lançamento aparece a nota final do Moodle (em cinza). Pode haver diferença entre os dois sistemas.</p>
     </div>
   )
 }
