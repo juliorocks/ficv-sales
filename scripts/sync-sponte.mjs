@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sync Sponte CRM → Supabase (Postgres via PostgREST)
-// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos] [start_date] [end_date]
+// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos|alunos|historico] [start_date] [end_date]
 
 import { pgUpsert, pgEnabled, pgRpc } from './lib/pg-mirror.mjs';
 
@@ -262,6 +262,92 @@ async function syncContatos(limite = 600) {
     console.log(`  ✓ contatos lidos; ${n} matrículas ganharam celular`);
 }
 
+
+// ─── Prontuário (Acadêmico): cadastro completo e histórico de notas ──────────────
+// GetAlunos devolve SenhaPortal/LoginPortal: nunca gravar nem imprimir. Só a Faculdade (a Escola entra depois).
+const campo = (xml, t) => { const v = (extractFirst(xml, t) || '').trim(); return v === '' ? null : v; };
+const dataBr = (s) => { const d = parseBrDate(s); return d || null; };
+
+async function syncAlunos(limite = 800) {
+    const H = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` };
+    const get = async (q) => (await fetch(`${process.env.SUPABASE_URL}/rest/v1/${q}`, { headers: H })).json();
+    const ids = new Set();
+    for (let off = 0; ; off += 1000) {
+        const r = await get(`sponte_matriculas?select=aluno_id&limit=1000&offset=${off}&order=id`);
+        r.forEach(x => x.aluno_id && ids.add(x.aluno_id)); if (r.length < 1000) break;
+    }
+    const feitos = new Map();
+    for (let off = 0; ; off += 1000) {
+        const r = await get(`ac_alunos?select=aluno_id,synced_at&limit=1000&offset=${off}&order=aluno_id`);
+        r.forEach(x => feitos.set(x.aluno_id, Date.parse(x.synced_at))); if (r.length < 1000) break;
+    }
+    const velho = Date.now() - 14 * 864e5;
+    const fila = [...ids].filter(i => !feitos.has(i)).concat([...ids].filter(i => feitos.has(i) && feitos.get(i) < velho)).slice(0, limite);
+    console.log(`  ${ids.size} alunos com matrícula, ${fila.length} a ler agora`);
+    let rows = [], n = 0;
+    for (const id of fila) {
+        try {
+            const xml = await soapCall('GetAlunos', `<sParametrosBusca>AlunoID=${id}</sParametrosBusca>`);
+            if (!xml.includes('<wsAluno>')) continue;
+            const a = xml.replace(/<ws(Responsavel|Responsaveis)[A-Za-z]*>[\s\S]*?<\/ws[A-Za-z]+>/g, '');
+            rows.push({
+                aluno_id: id, nome: campo(a, 'Nome'), cpf: campo(a, 'CPF'), rg: campo(a, 'RG'), data_nascimento: dataBr(campo(a, 'DataNascimento')),
+                sexo: campo(a, 'Sexo'), email: campo(a, 'Email'), telefone: campo(a, 'Telefone'), celular: campo(a, 'Celular'),
+                cep: campo(a, 'CEP'), endereco: campo(a, 'Endereco'), numero_endereco: campo(a, 'NumeroEndereco'), bairro: campo(a, 'Bairro'),
+                cidade: campo(a, 'Cidade'), cidade_natal: campo(a, 'CidadeNatal'), ra: campo(a, 'RA'), situacao: campo(a, 'Situacao'),
+                origem: campo(a, 'Origem'), observacao: campo(a, 'Observacao'), data_cadastro: dataBr(campo(a, 'DataCadastro')),
+                inadimplente_sponte: /^sim$/i.test(campo(a, 'Inadimplente') ?? ''),
+                responsavel_financeiro_id: Number(campo(a, 'ResponsavelFinanceiroID')) || null,
+                responsavel_didatico_id: Number(campo(a, 'ResponsavelDidaticoID')) || null,
+                synced_at: new Date().toISOString(),
+            });
+        } catch (e) { console.error(`  aluno ${id}: ${e.message}`); }
+        if (rows.length >= 100) { n += rows.length; await pgUpsert('ac_alunos', rows, 'aluno_id'); rows = []; }
+    }
+    n += rows.length; await pgUpsert('ac_alunos', rows, 'aluno_id');
+    console.log(`  ✓ ${n} cadastros gravados`);
+}
+
+// Histórico: GetBoletim por aluno × turma (uma chamada devolve todas as disciplinas da turma). Turma já lida e encerrada não volta;
+// turma de matrícula Vigente/Pré é relida a cada 3 dias (a nota muda).
+async function syncHistorico(limite = 400) {
+    const H = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` };
+    const get = async (q) => (await fetch(`${process.env.SUPABASE_URL}/rest/v1/${q}`, { headers: H })).json();
+    const pares = new Map();
+    for (let off = 0; ; off += 1000) {
+        const r = await get(`sponte_matriculas?select=aluno_id,turma_id,nome_turma,situacao_id&turma_id=not.is.null&limit=1000&offset=${off}&order=id`);
+        r.forEach(x => { if (x.aluno_id) { const k = `${x.aluno_id}:${x.turma_id}`; const p = pares.get(k); pares.set(k, { ...x, ativo: (p?.ativo) || [1, 6].includes(x.situacao_id) }); } });
+        if (r.length < 1000) break;
+    }
+    const lidos = new Map();
+    for (let off = 0; ; off += 1000) {
+        const r = await get(`ac_historico_lido?select=aluno_id,turma_id,lido_em&limit=1000&offset=${off}&order=aluno_id,turma_id`);
+        r.forEach(x => lidos.set(`${x.aluno_id}:${x.turma_id}`, Date.parse(x.lido_em))); if (r.length < 1000) break;
+    }
+    const venceu = Date.now() - 3 * 864e5;
+    const todos = [...pares.entries()].map(([k, v]) => ({ k, ...v }));
+    const fila = todos.filter(p => !lidos.has(p.k)).concat(todos.filter(p => lidos.has(p.k) && p.ativo && lidos.get(p.k) < venceu)).slice(0, limite);
+    console.log(`  ${todos.length} aluno×turma, ${fila.length} a ler agora`);
+    let rows = [], marc = [], n = 0;
+    const grava = async () => { n += rows.length; await pgUpsert('ac_historico', rows, 'aluno_id,turma_id,disciplina_id'); await pgUpsert('ac_historico_lido', marc, 'aluno_id,turma_id'); rows = []; marc = []; };
+    for (const p of fila) {
+        try {
+            const xml = await soapCall('GetBoletim', `<nAlunoID>${p.aluno_id}</nAlunoID><nTurmaID>${p.turma_id}</nTurmaID><nDisciplinaID>0</nDisciplinaID><nModulo>0</nModulo>`);
+            for (const b of extractAll(xml, 'NotasBoletim')) {
+                const did = Number(campo(b, 'DisciplinaID')); if (!did) continue;
+                rows.push({ aluno_id: p.aluno_id, turma_id: p.turma_id, disciplina_id: did, nome_turma: p.nome_turma, disciplina: campo(b, 'Disciplina'),
+                    modulo: Number(campo(b, 'Modulo')) || null, nota1: campo(b, 'Nota1'), nota2: campo(b, 'Nota2'), nota3: campo(b, 'Nota3'), nota4: campo(b, 'Nota4'),
+                    media: campo(b, 'MediaFinal') ?? campo(b, 'Media'), exame_final: /^sim$/i.test(campo(b, 'TemExame') ?? '') ? campo(b, 'ExameFinal') : null,
+                    faltas: campo(b, 'TotalFaltas'), situacao: campo(b, 'SituacaoDidatica'), synced_at: new Date().toISOString() });
+            }
+            marc.push({ aluno_id: p.aluno_id, turma_id: p.turma_id, lido_em: new Date().toISOString() });
+        } catch (e) { console.error(`  ${p.k}: ${e.message}`); }
+        if (marc.length >= 100) await grava();
+    }
+    await grava();
+    console.log(`  ✓ ${n} linhas de disciplina gravadas`);
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 if (!pgEnabled) throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não definidos');
@@ -276,5 +362,8 @@ if (mode === 'abertas'    || mode === 'full') {
     await syncAbertas(); if (!ESCOLA) await syncInpc();
 }
 if (mode === 'contatos') await syncContatos(Number(process.argv[3]) || 600);
+if ((mode === 'alunos' || mode === 'historico') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
+if (mode === 'alunos') await syncAlunos(Number(process.argv[3]) || 800);
+if (mode === 'historico') await syncHistorico(Number(process.argv[3]) || 400);
 
 console.log('\n✅ Sync concluído!');

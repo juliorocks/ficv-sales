@@ -101,6 +101,7 @@ import { CpaAdmin } from './components/cpa/CpaAdmin';
 import { PortalBannersAdmin } from './components/admin/PortalBannersAdmin';
 import { AvaGestao } from './components/ava-admin/AvaGestao';
 import { AcademicoGestao } from './components/academico/AcademicoGestao';
+import { ProntuarioAluno } from './components/academico/ProntuarioAluno';
 import { ProjetoPainel } from './components/projeto/ProjetoPainel';
 import { FinanceiroPainel } from './components/financeiro/FinanceiroPainel';
 
@@ -222,11 +223,12 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
     const podeAva = ['admin', 'coordenador', 'professor', 'tutor'].includes(String(profile?.role ?? ''));
     const ehProfessor = String(profile?.role ?? '') === 'professor';
     const podeInadimplencia = ['admin', 'agent', 'secretaria', 'coordenador'].includes(String(profile?.role ?? ''));
+    const podeProntuario = podeInadimplencia;
     // admin/agent, ou papel principal de chamados com 'agent' como extra (ex.: secretaria que também atende o Comercial)
     const ehComercial = temPapel(profile, 'admin', 'agent');
     useEffect(() => {
-        if (isTicketRole && !ehComercial && !(activeTab === 'tickets' && !ehProfessor) && !(activeTab === 'inadimplencia' && podeInadimplencia) && !(activeTab === 'ava-gestao' && podeAva)) setActiveTab(ehProfessor ? 'ava-gestao' : 'tickets');
-    }, [isTicketRole, ehComercial, activeTab, podeInadimplencia, podeAva, ehProfessor]);
+        if (isTicketRole && !ehComercial && !(activeTab === 'tickets' && !ehProfessor) && !(activeTab === 'inadimplencia' && podeInadimplencia) && !(activeTab === 'prontuario' && podeProntuario) && !(activeTab === 'ava-gestao' && podeAva)) setActiveTab(ehProfessor ? 'ava-gestao' : 'tickets');
+    }, [isTicketRole, ehComercial, activeTab, podeInadimplencia, podeProntuario, podeAva, ehProfessor]);
 
     // Load team selection — always validate against DB to flush corrupted localStorage values
     useEffect(() => {
@@ -1000,6 +1002,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                         <nav className="space-y-1">
                             {!ehProfessor && <NavItem collapsed={sidebarCollapsed} icon={TicketIcon} label="Chamados" active={activeTab === 'tickets'} onClick={() => setActiveTab('tickets')} />}
                             {podeAva && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="AVA" active={activeTab === 'ava-gestao'} onClick={() => setActiveTab('ava-gestao')} />}
+                            {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Prontuário" active={activeTab === 'prontuario'} onClick={() => setActiveTab('prontuario')} />}
                             {podeInadimplencia && <NavItem collapsed={sidebarCollapsed} icon={DollarSign} label="Inadimplência" active={activeTab === 'inadimplencia'} onClick={() => setActiveTab('inadimplencia')} />}
                         </nav>
                         </>) : (<>
@@ -1087,6 +1090,9 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                             )}
                             {ehComercial && (
                                 <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Matrículas" active={activeTab === 'matriculas'} onClick={() => setActiveTab('matriculas')} />
+                            )}
+                            {podeProntuario && (
+                                <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Prontuário" active={activeTab === 'prontuario'} onClick={() => setActiveTab('prontuario')} />
                             )}
                             {(ehComercial || podeInadimplencia) && (
                                 <NavItem collapsed={sidebarCollapsed} icon={DollarSign} label="Inadimplência" active={activeTab === 'inadimplencia'} onClick={() => setActiveTab('inadimplencia')} />
@@ -2145,6 +2151,12 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                 {activeTab === 'matriculas' && ehComercial && (
                     <div className="animate-fade-in">
                         <SponteDashboard isAdmin={profile?.role === 'admin'} />
+                    </div>
+                )}
+
+                {activeTab === 'prontuario' && podeProntuario && (
+                    <div className="animate-fade-in">
+                        <ProntuarioAluno />
                     </div>
                 )}
 
