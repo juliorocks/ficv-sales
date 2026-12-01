@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ImagePlus, Loader2, Pencil, Search } from 'lucide-react'
+import { ChevronLeft, ImagePlus, LayoutGrid, List, Loader2, Pencil, Search } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { showError, showSuccess } from '@/utils/toast'
 import { grupoDoCurso, ordemAba } from '@/utils/cursoNome'
@@ -45,6 +45,8 @@ function montarCards(cursos: CursoLinha[], metas: ProgramaMeta[]): Card[] {
 export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSel: string | null; onSel: (c: string | null) => void; onAbrir: (id: number) => void }) {
   const q = useQuery({ queryKey: ['ava-gestao-cursos'], queryFn: () => gestaoCall<{ cursos: CursoLinha[]; programas: ProgramaMeta[] }>('cursos_listar') })
   const [busca, setBusca] = useState('')
+  const [modo, setModoState] = useState<'cards' | 'lista'>(() => { try { return localStorage.getItem('ava_cursos_modo') === 'lista' ? 'lista' : 'cards' } catch { return 'cards' } })
+  const setModo = (m: 'cards' | 'lista') => { setModoState(m); try { localStorage.setItem('ava_cursos_modo', m) } catch { /* sem armazenamento: segue só nesta sessão */ } }
   const cards = useMemo(() => montarCards(q.data?.cursos ?? [], q.data?.programas ?? []), [q.data])
   if (q.isLoading) return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
   if (q.isError) return <p className="py-10 text-sm text-[var(--danger)]">{(q.error as Error).message}</p>
@@ -55,7 +57,14 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
   const achadas = busca.trim() ? cards.flatMap((c) => c.discs.filter((d) => norm(`${d.titulo} ${d.professor ?? ''} ${c.nome}`).includes(norm(busca))).map((d) => ({ d, c }))) : []
   return (
     <div className="space-y-4">
-      <div className="relative max-w-sm"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" /><Inp placeholder="Buscar curso, disciplina ou professor" value={busca} onChange={(e) => setBusca(e.target.value)} className="!pl-9" /></div>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-sm"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" /><Inp placeholder="Buscar curso, disciplina ou professor" value={busca} onChange={(e) => setBusca(e.target.value)} className="!pl-9" /></div>
+        <div className="flex rounded-lg bg-[var(--bg-card-hover)] p-0.5" role="group" aria-label="Modo de visualização">
+          {([['cards', 'Cards', LayoutGrid], ['lista', 'Lista', List]] as const).map(([k, nome, I]) => (
+            <button key={k} type="button" onClick={() => setModo(k)} aria-pressed={modo === k} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${modo === k ? 'bg-primary text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}><I size={14} />{nome}</button>
+          ))}
+        </div>
+      </div>
       {busca.trim() ? (
         <div className="glass-card divide-y divide-[var(--border)] overflow-hidden">
           {achadas.length === 0 && <p className="p-6 text-sm text-center text-[var(--text-muted)]">Nada encontrado.</p>}
@@ -69,6 +78,24 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
       ) : (
         <>
           <p className="text-xs text-[var(--text-muted)]">{cards.length} {cards.length === 1 ? 'curso' : 'cursos'} · {cards.reduce((s, c) => s + c.discs.length, 0)} disciplinas</p>
+          {modo === 'lista' ? (
+            <div className="glass-card divide-y divide-[var(--border)] overflow-hidden">
+              {cards.map((c) => (
+                <button key={c.chave} onClick={() => onSel(c.chave)} className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-[var(--bg-card-hover)]" style={!c.ativo ? { opacity: 0.7 } : undefined}>
+                  <div className="h-10 w-16 shrink-0 rounded-md" style={c.capa ? { background: `center / cover no-repeat url(${c.capa})` } : { background: gradiente(c.chave) }} />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">{c.nome}</p>
+                    <p className="text-xs text-[var(--text-muted)] truncate">{c.turma ? `Turma mais recente: ${c.turma}` : 'Sem turma identificada'}</p>
+                  </div>
+                  <span className="text-xs text-[var(--text-muted)] hidden md:block w-28 text-right">{c.discs.length} disciplinas</span>
+                  <span className="text-xs text-[var(--text-muted)] hidden lg:block w-28 text-right">{c.publicadas} publicadas</span>
+                  <span className="text-xs text-[var(--text-muted)] hidden lg:block w-24 text-right">{c.videos} vídeos</span>
+                  {c.duvidas > 0 && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">{c.duvidas} {c.duvidas === 1 ? 'dúvida' : 'dúvidas'}</span>}
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={c.ativo ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(120,120,120,.2)', color: 'var(--text-muted)' }}>{c.ativo ? 'Ativo' : 'Inativo'}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {cards.map((c) => (
               <button key={c.chave} onClick={() => onSel(c.chave)} className="glass-card overflow-hidden text-left transition-transform hover:-translate-y-0.5" style={!c.ativo ? { opacity: 0.7 } : undefined}>
@@ -84,6 +111,7 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
               </button>
             ))}
           </div>
+          )}
         </>
       )}
     </div>
