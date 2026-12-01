@@ -3,7 +3,7 @@
 //   professor           : só as disciplinas vinculadas (ava_curso_professores): conteúdo, avisos e dúvidas delas
 //   tutor               : só responde dúvidas (todas as disciplinas)
 //
-//   eu | cursos_listar | curso_ler | curso_salvar | professores_candidatos | curso_professores_salvar
+//   eu | cursos_listar | programa_salvar | curso_ler | curso_salvar | professores_candidatos | curso_professores_salvar
 //   secao_salvar | secao_excluir | aula_salvar | aula_excluir | reordenar
 //   duvidas_listar | resposta_criar | pergunta_resolver
 //   avisos_listar | aviso_salvar | aviso_excluir
@@ -65,22 +65,48 @@ Deno.serve(async (req) => {
 
         // ── disciplinas ────────────────────────────────────────
         if (action === "cursos_listar") {
-            if (ehTutor) return j({ cursos: [] });
-            let q = db.from("ava_cursos").select("id, titulo, curso_area, periodo, semestre, professor, publicado, atualizado_em").order("semestre", { ascending: false }).order("periodo").order("titulo").limit(500);
-            if (mine) q = q.in("id", mine.length ? mine : [-1]);
-            const { data: cursos } = await q;
-            const ids = (cursos ?? []).map((c) => c.id);
-            if (!ids.length) return j({ cursos: [] });
-            const [{ data: aulas }, { data: perg }, { data: resp }] = await Promise.all([
-                db.from("ava_aulas").select("curso_id, tipo, oculto").in("curso_id", ids).limit(30000),
-                db.from("ava_perguntas").select("id, curso_id, resolvida").in("curso_id", ids).limit(20000),
+            if (ehTutor) return j({ cursos: [], programas: [] });
+            // pagina: o PostgREST corta em 1000 linhas por consulta e há ~1.900 disciplinas
+            const todas = async <T>(montar: (de: number, ate: number) => PromiseLike<{ data: T[] | null }>): Promise<T[]> => {
+                const out: T[] = [];
+                for (let de = 0; de < 60000; de += 1000) { const { data } = await montar(de, de + 999); out.push(...(data ?? [])); if ((data ?? []).length < 1000) break; }
+                return out;
+            };
+            const cursos = await todas<any>((de, ate) => {
+                let q = db.from("ava_cursos").select("id, titulo, nome, curso_area, periodo, semestre, professor, publicado").order("id").range(de, ate);
+                if (mine) q = q.in("id", mine.length ? mine : [-1]);
+                return q;
+            });
+            if (!cursos.length) return j({ cursos: [], programas: [] });
+            const [aulas, perg, { data: resp }, { data: programas }] = await Promise.all([
+                todas<any>((de, ate) => db.from("ava_aulas").select("id, curso_id, tipo, oculto").order("id").range(de, ate)),
+                todas<any>((de, ate) => db.from("ava_perguntas").select("id, curso_id, resolvida").order("id").range(de, ate)),
                 db.from("ava_respostas").select("pergunta_id, autor_tipo").in("autor_tipo", ["professor", "equipe"]).limit(20000),
+                db.from("ava_programas").select("chave, nome, capa_url, ativo"),
             ]);
             const respondidas = new Set((resp ?? []).map((r) => r.pergunta_id));
+            const meus = new Set(cursos.map((c) => c.id));
             const cont: Record<number, { videos: number; itens: number; abertas: number }> = {};
-            for (const a of aulas ?? []) { const c = (cont[a.curso_id] ??= { videos: 0, itens: 0, abertas: 0 }); c.itens++; if (a.tipo === "video" && !a.oculto) c.videos++; }
-            for (const p of perg ?? []) { const c = (cont[p.curso_id] ??= { videos: 0, itens: 0, abertas: 0 }); if (!p.resolvida && !respondidas.has(p.id)) c.abertas++; }
-            return j({ cursos: (cursos ?? []).map((c) => ({ ...c, ...(cont[c.id] ?? { videos: 0, itens: 0, abertas: 0 }) })) });
+            for (const a of aulas) { if (!meus.has(a.curso_id)) continue; const c = (cont[a.curso_id] ??= { videos: 0, itens: 0, abertas: 0 }); c.itens++; if (a.tipo === "video" && !a.oculto) c.videos++; }
+            for (const p of perg) { if (!meus.has(p.curso_id)) continue; const c = (cont[p.curso_id] ??= { videos: 0, itens: 0, abertas: 0 }); if (!p.resolvida && !respondidas.has(p.id)) c.abertas++; }
+            return j({ cursos: cursos.map((c) => ({ ...c, ...(cont[c.id] ?? { videos: 0, itens: 0, abertas: 0 }) })), programas: programas ?? [] });
+        }
+
+        if (action === "programa_salvar") {
+            const e = exigeGestor(); if (e) return e;
+            const chave = String(body.chave ?? "").trim().slice(0, 80);
+            if (!/^[a-z0-9-]+$/.test(chave)) return j({ error: "Curso inválido." }, 400);
+            const patch: Record<string, unknown> = { chave, atualizado_em: new Date().toISOString() };
+            if (typeof body.nome === "string") patch.nome = body.nome.trim().slice(0, 120) || null;
+            if (body.ativo === null || typeof body.ativo === "boolean") patch.ativo = body.ativo;
+            if (typeof body.capa_url === "string") {
+                const u = body.capa_url.trim();
+                if (u && !/^https:\/\//.test(u)) return j({ error: "Endereço da capa inválido." }, 400);
+                patch.capa_url = u || null;
+            }
+            const { error } = await db.from("ava_programas").upsert(patch, { onConflict: "chave" });
+            if (error) throw error;
+            return j({ ok: true });
         }
 
         if (action === "curso_ler") {

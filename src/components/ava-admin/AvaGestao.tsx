@@ -3,13 +3,14 @@
  * Admin e coordenação veem tudo; professor só as disciplinas vinculadas; tutor só as dúvidas.
  * Tudo passa pela edge function ava-gestao (que confere o papel).
  */
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, GraduationCap, Loader2, Megaphone, MessageCircleQuestion, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react'
 import { showError, showSuccess } from '@/utils/toast'
 import { Btn, CAMPO, Inp } from '../cpa/cpaUi'
 import { gestaoCall, type AvisoAdmin, type CursoLinha, type Duvida, type Eu } from './gestaoApi'
 import { DisciplinaEditor } from './DisciplinaEditor'
+import { CursosGestao } from './CursosGestao'
 import { Modal, Rot, haQuanto } from './ui'
 
 type Aba = 'disciplinas' | 'duvidas' | 'avisos' | 'acesso'
@@ -18,6 +19,7 @@ export function AvaGestao() {
   const eu = useQuery({ queryKey: ['ava-gestao-eu'], queryFn: () => gestaoCall<Eu>('eu') })
   const [aba, setAba] = useState<Aba | null>(null)
   const [aberta, setAberta] = useState<number | null>(null)
+  const [cursoSel, setCursoSel] = useState<string | null>(null)
   if (eu.isLoading) return <div className="py-24 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
   if (eu.isError || !eu.data) return <p className="p-8 text-sm text-[var(--danger)]">{(eu.error as Error)?.message ?? 'Sem acesso.'}</p>
   const e = eu.data
@@ -40,54 +42,14 @@ export function AvaGestao() {
       </div>
       <div className="flex flex-wrap gap-1 border-b border-[var(--border)]">
         {abas.map(([k, t, I]) => (
-          <button key={k} onClick={() => { setAba(k); setAberta(null) }} className="px-4 py-2.5 -mb-px border-b-2 text-sm font-medium flex items-center gap-2"
+          <button key={k} onClick={() => { setAba(k); setAberta(null); setCursoSel(null) }} className="px-4 py-2.5 -mb-px border-b-2 text-sm font-medium flex items-center gap-2"
             style={atual === k ? { borderColor: 'var(--primary)', color: 'var(--text-main)' } : { borderColor: 'transparent', color: 'var(--text-muted)' }}><I size={15} />{t}</button>
         ))}
       </div>
-      {atual === 'disciplinas' && (aberta ? <DisciplinaEditor cursoId={aberta} eu={e} onVoltar={() => setAberta(null)} /> : <Disciplinas onAbrir={setAberta} />)}
+      {atual === 'disciplinas' && (aberta ? <DisciplinaEditor cursoId={aberta} eu={e} onVoltar={() => setAberta(null)} /> : <CursosGestao eu={e} cursoSel={cursoSel} onSel={setCursoSel} onAbrir={setAberta} />)}
       {atual === 'duvidas' && <Duvidas />}
       {atual === 'avisos' && <Avisos eu={e} />}
       {atual === 'acesso' && e.admin && <Acesso />}
-    </div>
-  )
-}
-
-// ── Disciplinas ──────────────────────────────────────────────
-function Disciplinas({ onAbrir }: { onAbrir: (id: number) => void }) {
-  const q = useQuery({ queryKey: ['ava-gestao-cursos'], queryFn: () => gestaoCall<{ cursos: CursoLinha[] }>('cursos_listar') })
-  const [busca, setBusca] = useState('')
-  const [semestre, setSemestre] = useState('todos')
-  const [situacao, setSituacao] = useState<'todas' | 'publicada' | 'rascunho' | 'duvidas'>('todas')
-  const cursos = q.data?.cursos ?? []
-  const semestres = useMemo(() => [...new Set(cursos.map(c => c.semestre).filter(Boolean) as string[])].sort().reverse(), [cursos])
-  const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-  const lista = cursos.filter(c =>
-    (!busca || norm(`${c.titulo} ${c.professor ?? ''} ${c.curso_area ?? ''}`).includes(norm(busca))) &&
-    (semestre === 'todos' || c.semestre === semestre) &&
-    (situacao === 'todas' || (situacao === 'publicada' ? c.publicado : situacao === 'rascunho' ? !c.publicado : c.abertas > 0)))
-  if (q.isLoading) return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
-  if (!cursos.length) return <p className="py-16 text-center text-sm text-[var(--text-muted)]">Nenhuma disciplina disponível para você. Peça à coordenação para vincular suas disciplinas.</p>
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-[220px] max-w-sm"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" /><Inp placeholder="Buscar disciplina ou professor" value={busca} onChange={e => setBusca(e.target.value)} className="!pl-9" /></div>
-        <select value={semestre} onChange={e => setSemestre(e.target.value)} className={`${CAMPO} !w-auto`}><option value="todos">Todos os semestres</option>{semestres.map(s => <option key={s}>{s}</option>)}</select>
-        <select value={situacao} onChange={e => setSituacao(e.target.value as typeof situacao)} className={`${CAMPO} !w-auto`}><option value="todas">Todas</option><option value="publicada">Publicadas</option><option value="rascunho">Rascunhos</option><option value="duvidas">Com dúvidas abertas</option></select>
-      </div>
-      <p className="text-xs text-[var(--text-muted)]">{lista.length} {lista.length === 1 ? 'disciplina' : 'disciplinas'}</p>
-      <div className="glass-card divide-y divide-[var(--border)] overflow-hidden">
-        {lista.map(c => (
-          <button key={c.id} onClick={() => onAbrir(c.id)} className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-[var(--bg-card-hover)]">
-            <div className="flex-1 min-w-0">
-              <p className="font-medium truncate">{c.titulo}</p>
-              <p className="text-xs text-[var(--text-muted)] truncate">{[c.curso_area, c.periodo, c.semestre].filter(Boolean).join(' · ')}{c.professor ? ` · Prof. ${c.professor}` : ' · sem professor'}</p>
-            </div>
-            <span className="text-xs text-[var(--text-muted)] hidden sm:block">{c.videos} vídeos</span>
-            {c.abertas > 0 && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">{c.abertas} {c.abertas === 1 ? 'dúvida' : 'dúvidas'}</span>}
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={c.publicado ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(180,83,9,.15)', color: 'var(--warning)' }}>{c.publicado ? 'Publicada' : 'Rascunho'}</span>
-          </button>
-        ))}
-      </div>
     </div>
   )
 }

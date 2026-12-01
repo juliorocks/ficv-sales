@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
+import { ordemAba, parteNome } from '@/utils/cursoNome'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
 const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['ava', 'AVA'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
@@ -119,23 +120,6 @@ export function ProntuarioAluno() {
   )
 }
 
-
-/** Separa "TEOLOGIA EAD - 2026.2 - P4 - Disciplina" em curso / semestre / aba (período) / resto. Pós: "PÓS EAD - POSECC/T7 - 02 Disciplina". */
-function parteNome(nome: string): { curso: string; semestre: string | null; aba: string; resto: string } {
-  const n = (nome ?? '').replace(/\s+/g, ' ').trim()
-  const a = n.match(/^(.*?)\s*-\s*(\d{4}\.\d)\s*-\s*(P\d+|Modular|Ciclo\s*\w+)\s*(?:-\s*(.*))?$/i)
-  if (a) return { curso: a[1].trim(), semestre: a[2], aba: /^p\d+$/i.test(a[3]) ? a[3].toUpperCase() : a[3].replace(/^./, (c) => c.toUpperCase()), resto: a[4]?.trim() ?? '' }
-  const b = n.match(/^(P[ÓO]S EAD\s*-\s*[A-Z]+)\s*\/\s*(T\d+|REP)\s*-\s*(.*)$/i)
-  if (b) return { curso: `Pós · ${b[1].replace(/^P[ÓO]S EAD\s*-\s*/i, '').replace(/^POS/i, '').toUpperCase()}`, semestre: null, aba: b[2].toUpperCase() === 'REP' ? 'Reposição' : b[2].toUpperCase(), resto: b[3].trim() }
-  const c = n.match(/^P[ÓO]S EAD\s*-\s*([A-Z]+?)\s+(\d{4})\s*-\s*(REPOSI[ÇC][ÃA]O)$/i)
-  if (c) return { curso: `Pós · ${c[1].replace(/^POS/i, '').toUpperCase()}`, semestre: null, aba: 'Reposição', resto: '' }
-  const e = n.match(/^P[ÓO]S EAD\s*-\s*(\d{4}\.\d)\s*-\s*([A-Z]+)\/(T\d+)(?:\s*-\s*(.*))?$/i)
-  if (e) return { curso: `Pós · ${e[2].replace(/^POS/i, '').toUpperCase()}`, semestre: e[1], aba: e[3].toUpperCase(), resto: e[4]?.trim() ?? '' }
-  const f = n.match(/^P[óo]s\s+([A-Za-z]+)\s*(?:-\s*)?(\d{4}|Reposi[çc][ãa]o)$/i)
-  if (f) return { curso: `Pós · ${f[1].toUpperCase()}`, semestre: null, aba: /^\d{4}$/.test(f[2]) ? f[2] : 'Reposição', resto: '' }
-  return { curso: n, semestre: null, aba: 'Geral', resto: '' }
-}
-const ordemAba = (a: string) => { const m = a.match(/^P(\d+)$/); if (m) return Number(m[1]); const t = a.match(/^T(\d+)$/); if (t) return Number(t[1]); if (/^20\d\d$/.test(a)) return 50 + (Number(a) - 2000) / 100; return a === 'Geral' ? 0 : 100 }
 
 type ItemAgr<T> = { dado: T; curso: string; semestre: string | null; aba: string }
 
