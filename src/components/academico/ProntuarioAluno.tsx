@@ -129,8 +129,8 @@ function parteNome(nome: string): { curso: string; semestre: string | null; aba:
   if (b) return { curso: `Pós · ${b[1].replace(/^P[ÓO]S EAD\s*-\s*/i, '').replace(/^POS/i, '').toUpperCase()}`, semestre: null, aba: b[2].toUpperCase() === 'REP' ? 'Reposição' : b[2].toUpperCase(), resto: b[3].trim() }
   const c = n.match(/^P[ÓO]S EAD\s*-\s*([A-Z]+?)\s+(\d{4})\s*-\s*(REPOSI[ÇC][ÃA]O)$/i)
   if (c) return { curso: `Pós · ${c[1].replace(/^POS/i, '').toUpperCase()}`, semestre: null, aba: 'Reposição', resto: '' }
-  const e = n.match(/^P[ÓO]S EAD\s*-\s*(\d{4}\.\d)\s*-\s*([A-Z]+)\/(T\d+)$/i)
-  if (e) return { curso: `Pós · ${e[2].replace(/^POS/i, '').toUpperCase()}`, semestre: e[1], aba: e[3].toUpperCase(), resto: '' }
+  const e = n.match(/^P[ÓO]S EAD\s*-\s*(\d{4}\.\d)\s*-\s*([A-Z]+)\/(T\d+)(?:\s*-\s*(.*))?$/i)
+  if (e) return { curso: `Pós · ${e[2].replace(/^POS/i, '').toUpperCase()}`, semestre: e[1], aba: e[3].toUpperCase(), resto: e[4]?.trim() ?? '' }
   const f = n.match(/^P[óo]s\s+([A-Za-z]+)\s*(?:-\s*)?(\d{4}|Reposi[çc][ãa]o)$/i)
   if (f) return { curso: `Pós · ${f[1].toUpperCase()}`, semestre: null, aba: /^\d{4}$/.test(f[2]) ? f[2] : 'Reposição', resto: '' }
   return { curso: n, semestre: null, aba: 'Geral', resto: '' }
@@ -461,24 +461,31 @@ function Ava({ a }: { a: any }) {
         <div className="glass-card p-4"><Campo rotulo="Anotações" valor={a.anotacoes} /></div>
         <div className="glass-card p-4"><Campo rotulo="Perguntas ao assistente" valor={a.assistente} /></div>
       </div>
-      <Bloco titulo={`Disciplinas no AVA (${cursos.length})`}>
-        {cursos.length === 0 ? <Vazio>O aluno ainda não abriu nenhuma aula.</Vazio> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Disciplina</th><th className="pr-3">Período</th><th className="pr-3">Vídeos concluídos</th><th className="pr-3">Assistido no AVA</th><th>Última atividade</th></tr></thead>
-              <tbody>
-                {cursos.map((c) => (
-                  <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                    <td className="py-1.5 pr-3">{c.titulo}</td><td className="pr-3">{[c.periodo, c.semestre].filter(Boolean).join(' · ') || '—'}</td>
-                    <td className="pr-3">{c.aulas ? `${c.concluidas}/${c.aulas} (${Math.round((c.concluidas / c.aulas) * 100)}%)` : '—'}</td>
-                    <td className="pr-3">{c.assistidas_seg ? hm(c.assistidas_seg) : '—'}</td><td>{brData(c.ultimo)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Bloco>
+      {cursos.length === 0 ? <Bloco titulo="Disciplinas no AVA"><Vazio>O aluno ainda não abriu nenhuma aula.</Vazio></Bloco> : (
+        <CursosEmAbas
+          itens={cursos.map((c) => {
+            const t = parteNome(c.nome ?? c.titulo)
+            const agrupou = t.aba !== 'Geral'
+            const solto = /semin[áa]rio vocacional|curso livre/i.test(c.nome ?? '') ? 'Seminários e cursos livres' : 'Outros cursos'
+            return { dado: c, curso: agrupou ? t.curso : solto, semestre: t.semestre ?? c.semestre, aba: agrupou ? t.aba : 'Geral' }
+          })}
+          renderAba={(dados) => (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Disciplina</th><th className="pr-3">Semestre</th><th className="pr-3">Vídeos concluídos</th><th className="pr-3">Assistido no AVA</th><th>Última atividade</th></tr></thead>
+                <tbody>
+                  {[...dados].sort((x: any, y: any) => String(y.semestre ?? '').localeCompare(String(x.semestre ?? '')) || String(x.titulo).localeCompare(String(y.titulo))).map((c: any) => (
+                    <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                      <td className="py-1.5 pr-3">{c.titulo}</td><td className="pr-3">{c.semestre ?? '—'}</td>
+                      <td className="pr-3">{c.aulas ? `${c.concluidas}/${c.aulas} (${Math.round((c.concluidas / c.aulas) * 100)}%)` : '—'}</td>
+                      <td className="pr-3">{c.assistidas_seg ? hm(c.assistidas_seg) : '—'}</td><td>{brData(c.ultimo)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )} />
+      )}
       <p className="text-xs text-[var(--text-muted)]">Vídeos concluídos incluem os importados do histórico do Moodle; "assistido no AVA" conta só o que o aluno viu aqui.</p>
     </div>
   )
