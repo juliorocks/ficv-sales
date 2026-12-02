@@ -4,6 +4,7 @@ import { AlertCircle, ChevronDown, ChevronRight, Download, KanbanSquare, Loader2
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { NewTicketDialog, type NewTicketPrefill } from "./tickets/NewTicketDialog"
 import { LeadDialogById } from "./kanban/LeadDialogById"
+import { RecuperadoCard } from "./inadimplencia/RecuperadoCard"
 import { supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -321,6 +322,8 @@ export function InadimplenciaDashboard() {
                     <p className="mt-1 text-xs text-[var(--text-muted)]">{totalValor ? Math.round((faixas[3].valor / totalValor) * 100) : 0}% do valor em atraso</p>
                 </div>
             </div>
+
+            <RecuperadoCard de={de} ate={ate} todos={todos} emAbertoValor={totalValor} emAbertoParcelas={base.reduce((s, a) => s + a.parcelas, 0)} />
 
             <div className="glass-card space-y-4 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
