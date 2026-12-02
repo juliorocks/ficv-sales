@@ -101,7 +101,8 @@ import { CpaAdmin } from './components/cpa/CpaAdmin';
 import { PortalBannersAdmin } from './components/admin/PortalBannersAdmin';
 import { AvaGestao } from './components/ava-admin/AvaGestao';
 import { AcademicoGestao } from './components/academico/AcademicoGestao';
-import { ProntuarioAluno } from './components/academico/ProntuarioAluno';
+import { ProntuarioAluno, type AlvoProntuario } from './components/academico/ProntuarioAluno';
+import { BuscaAlunoGlobal } from './components/academico/BuscaAlunoGlobal';
 import { ProjetoPainel } from './components/projeto/ProjetoPainel';
 import { FinanceiroPainel } from './components/financeiro/FinanceiroPainel';
 
@@ -224,6 +225,14 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
     const ehProfessor = String(profile?.role ?? '') === 'professor';
     const podeInadimplencia = ['admin', 'agent', 'secretaria', 'coordenador'].includes(String(profile?.role ?? ''));
     const podeProntuario = podeInadimplencia;
+    const [buscaAlunoAberta, setBuscaAlunoAberta] = useState(false);
+    const [alvoProntuario, setAlvoProntuario] = useState<AlvoProntuario | null>(null);
+    useEffect(() => {
+        if (!podeProntuario) return;
+        const atalho = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscaAlunoAberta(true); } };
+        window.addEventListener('keydown', atalho);
+        return () => window.removeEventListener('keydown', atalho);
+    }, [podeProntuario]);
     // admin/agent, ou papel principal de chamados com 'agent' como extra (ex.: secretaria que também atende o Comercial)
     const ehComercial = temPapel(profile, 'admin', 'agent');
     useEffect(() => {
@@ -1002,6 +1011,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                         <nav className="space-y-1">
                             {!ehProfessor && <NavItem collapsed={sidebarCollapsed} icon={TicketIcon} label="Chamados" active={activeTab === 'tickets'} onClick={() => setActiveTab('tickets')} />}
                             {podeAva && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="AVA" active={activeTab === 'ava-gestao'} onClick={() => setActiveTab('ava-gestao')} />}
+                            {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={Search} label="Buscar aluno" active={false} onClick={() => setBuscaAlunoAberta(true)} />}
                             {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Prontuário" active={activeTab === 'prontuario'} onClick={() => setActiveTab('prontuario')} />}
                             {podeInadimplencia && <NavItem collapsed={sidebarCollapsed} icon={DollarSign} label="Inadimplência" active={activeTab === 'inadimplencia'} onClick={() => setActiveTab('inadimplencia')} />}
                         </nav>
@@ -1090,6 +1100,9 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                             )}
                             {ehComercial && (
                                 <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Matrículas" active={activeTab === 'matriculas'} onClick={() => setActiveTab('matriculas')} />
+                            )}
+                            {podeProntuario && (
+                                <NavItem collapsed={sidebarCollapsed} icon={Search} label="Buscar aluno" active={false} onClick={() => setBuscaAlunoAberta(true)} />
                             )}
                             {podeProntuario && (
                                 <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Prontuário" active={activeTab === 'prontuario'} onClick={() => setActiveTab('prontuario')} />
@@ -2156,7 +2169,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
 
                 {activeTab === 'prontuario' && podeProntuario && (
                     <div className="animate-fade-in">
-                        <ProntuarioAluno />
+                        <ProntuarioAluno alvo={alvoProntuario} />
                     </div>
                 )}
 
@@ -2206,6 +2219,10 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                 )}
 
             </main>
+            {podeProntuario && (
+                <BuscaAlunoGlobal aberta={buscaAlunoAberta} onFechar={() => setBuscaAlunoAberta(false)}
+                    onAbrir={(id, aba) => { setAlvoProntuario({ id, aba, n: Date.now() }); setActiveTab('prontuario'); }} />
+            )}
             {/* FAB fora do <main> e do wrapper .animate-fade-in — esse wrapper tem transform
                 (animação), o que quebra position:fixed (o botão ficava ancorado no fim do
                 conteúdo, fora da tela). */}

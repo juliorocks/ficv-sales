@@ -3,7 +3,7 @@
  * lida do NOSSO banco (cadastro e histórico espelhados do Sponte, mais Portal, chamados, atendimento e CPA).
  * Dados pelas RPCs aluno_buscar e aluno_prontuario (SECURITY DEFINER, checam o papel).
  */
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, Search, User } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -14,6 +14,7 @@ import { parteNome } from '@/utils/cursoNome'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
+export type AbaProntuario = 'resumo' | 'notas' | 'moodle' | 'ava' | 'financeiro' | 'atendimento'
 const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['ava', 'AVA'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
 
 const brData = (s?: string | null) => (s ? new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('pt-BR') : '—')
@@ -36,10 +37,13 @@ const Bloco = ({ titulo, children }: { titulo: string; children: React.ReactNode
 )
 const Vazio = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-[var(--text-muted)]">{children}</p>
 
-export function ProntuarioAluno() {
+export type AlvoProntuario = { id: number; aba: AbaProntuario; n: number }
+
+export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
   const [q, setQ] = useState('')
-  const [alunoId, setAlunoId] = useState<number | null>(null)
-  const [aba, setAba] = useState<(typeof ABAS)[number][0]>('resumo')
+  const [alunoId, setAlunoId] = useState<number | null>(alvo?.id ?? null)
+  const [aba, setAba] = useState<AbaProntuario>(alvo?.aba ?? 'resumo')
+  useEffect(() => { if (alvo) { setAlunoId(alvo.id); setAba(alvo.aba) } }, [alvo])
   const qd = useDebounce(q, 350)
 
   const busca = useQuery({
