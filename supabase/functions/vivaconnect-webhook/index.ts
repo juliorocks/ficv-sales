@@ -456,6 +456,39 @@ async function tratarAlunoAtual(db: any, settings: any, leadId: number, channelI
 // Frases deliberadamente específicas, para não pegar quem só pergunta do curso antes de se matricular.
 const ALUNO_PELAS_PALAVRAS = /\b(j[áa]\s+)?sou\s+(ex[- ]?)?(aluno|aluna)\b|portal do aluno|\b(meu|minha|meus|minhas)\s+(curso|disciplinas?|notas?|boletos?|mensalidades?|matr[íi]cula|tutor|tutora|professor|professora)\b|n[ãa]o\s+(tem|aparece|consigo)\s+(a\s+)?disciplinas?|disciplinas?\s+(para|pra)\s+estudar|trancamento|rematr[íi]cula|segunda chamada|hist[óo]rico escolar|acesso ao (portal|ava|moodle)|\b(moodle|ava)\b/i;
 
+
+// Despedida pura (obrigada, valeu, tchau, Deus abençoe...): quem só agradece não deve nada a ninguém, o atendimento
+// termina em Finalizado em vez de ficar em "IA Atendendo" (caso Viviane, 2026-11-18). Conservador: todas as palavras
+// precisam ser de cortesia, ter ao menos um agradecimento/despedida de verdade e não haver pergunta. "sim, obrigada"
+// ou "ok, e o valor?" seguem para a IA, porque podem ser resposta ao que perguntamos.
+const CORTESIA_FORTE = new Set(["obrigado", "obrigada", "obrigadao", "obg", "valeu", "vlw", "agradeco", "gratidao", "grato", "grata", "tchau", "abraco", "abracos", "abencoe", "abencoar", "disponha", "amem", "paz"]);
+const CORTESIA_FRACA = new Set(["certo", "ok", "okay", "blz", "beleza", "combinado", "perfeito", "show", "otimo", "otima", "legal", "tudo", "bem", "muito", "muita", "demais", "ate", "logo", "mais", "breve", "deus", "te", "voce", "voces", "vc", "tenha", "uma", "boa", "bom", "dia", "noite", "tarde", "semana", "de", "nada", "pela", "por", "atencao", "ajuda", "tambem", "tbm", "igualmente", "entendi", "entendido", "tranquilo", "qualquer", "coisa", "eu", "aviso", "chamo", "fique", "com", "e", "a", "o", "ao", "para", "pra", "voces", "gente", "pessoal", "viu", "ta", "tá", "ne"]);
+function soCortesia(texto: string): boolean {
+    const t = String(texto ?? "");
+    if (!t.trim() || t.includes("?")) return false;
+    const palavras = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
+    if (!palavras.length || palavras.length > 12) return false;
+    return palavras.some((w) => CORTESIA_FORTE.has(w)) && palavras.every((w) => CORTESIA_FORTE.has(w) || CORTESIA_FRACA.has(w));
+}
+
+
+// Lead novo que já pergunta algo (valor, grade, bolsa...) não pode receber SÓ o texto fixo de apresentação: a dúvida
+// ficava sem resposta (caso Larissa, 2026-12-04: "Qual valor do curso de psicologia?" → só "Aqui é a Vivi").
+const PERGUNTA_CONCRETA = /\?|\b(valor(es)?|pre[çc]o|quanto|mensalidade|investimento|grade|disciplinas?|dura[çc][ãa]o|inscri[çc][ãa]o|matr[íi]cula|bolsa|desconto|vestibular|presencial|ead|como funciona|quando (come[çc]a|inicia)|certificado|diploma|carga hor[áa]ria|pravaler|financiamento)\b/i;
+function temPerguntaConcreta(hist: any[]): boolean {
+    const cauda: string[] = [];
+    for (const h of hist) { if (h.origin === "channel") { if (h.message) cauda.push(String(h.message)); } else break; }
+    return cauda.some((t) => PERGUNTA_CONCRETA.test(t));
+}
+
+async function finalizarPorCortesia(db: any, leadId: number, nota: string, motivo: string) {
+    const { data: fin } = await db.from("stages").select("id").or("name.ilike.%finaliz%,name.ilike.%encerr%").limit(1).maybeSingle();
+    const now = new Date().toISOString();
+    if (fin) await db.from("leads").update({ stage_id: fin.id, stage_entry_date: now, updated_at: now }).eq("id", leadId);
+    await db.from("lead_notes").insert({ lead_id: leadId, note: nota, created_at: now });
+    await db.from("ai_lead_sessions").upsert({ lead_id: leadId, status: "handed_off", handoff_reason: motivo, handed_off_at: now, updated_at: now });
+}
+
 async function aiReply(db: any, settings: any, leadId: number, channelId: number, number: string, isReopen: boolean): Promise<string> {
     const { data: hist } = await db.from("widechat_messages").select("origin, message, created_at")
         .eq("lead_id", leadId).eq("provider", "vivaconnect").eq("interno", false).order("created_at", { ascending: false }).limit(20);
@@ -475,6 +508,12 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
             return "ia:mídia sem texto → Entrada";
         }
         return "ia:sem fala do lead";
+    }
+
+    const ultimaFala = String(messages[messages.length - 1].content ?? "");
+    if (messages.some((m: any) => m.role === "assistant") && soCortesia(ultimaFala)) {
+        await finalizarPorCortesia(db, leadId, "✅ Cliente só agradeceu/se despediu, sem nada pendente: atendimento finalizado sozinho (sem resposta).", "Despedida/agradecimento do cliente");
+        return "ia:cortesia (despedida) → Finalizado";
     }
 
     const botPeer = detectAutomatedPeer(hist ?? []);
@@ -547,6 +586,7 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
 
     const lastAuto = (hist ?? []).find((h: any) => h.origin === "auto" && h.message);
     const contatoRecente = !!lastAuto && Date.now() - new Date(lastAuto.created_at).getTime() < Number(settings.first_message_skip_hours ?? 48) * 3600_000;
+    let saudacaoJaEnviada = false;
     if (!sess && !isReopen && !contatoRecente && settings.first_message_enabled && String(settings.first_message_template ?? "").trim()) {
         // lead literalmente recém-criado nesta mesma request já pode ter o gatilho do banco
         // (vivaconnect_enqueue_first_message) enfileirado o mesmo texto — não manda 2x.
@@ -577,13 +617,15 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
         }
         await db.from("ai_lead_sessions").upsert({ lead_id: leadId, status: "active", ai_turns: 0, updated_at: new Date().toISOString() });
         await advanceAiStage(db, leadId, false);
-        return "ia:1ª mensagem (texto configurado)";
+        // hist está do mais novo para o mais antigo: se o lead já fez uma pergunta, a IA responde logo em seguida
+        if (!temPerguntaConcreta(hist ?? [])) return "ia:1ª mensagem (texto configurado)";
+        saudacaoJaEnviada = true;
     }
 
     const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/ai-agent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
-        body: JSON.stringify({ action: "reply", lead_id: leadId, messages, ...(!sess && isReopen ? { reopened: true } : {}) }),
+        body: JSON.stringify({ action: "reply", lead_id: leadId, messages, ...(!sess && isReopen ? { reopened: true } : {}), ...(saudacaoJaEnviada ? { greeted: true } : {}) }),
         signal: AbortSignal.timeout(90000),
     });
     const out = await r.json().catch(() => ({}));
@@ -601,8 +643,8 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
     // com o mesmo scheduled_at (agora), pra sair juntas no mesmo kickOutbox como mensagens
     // sequenciais de verdade, não só parágrafos emendados numa mensagem só. `reply` (string
     // única) é fallback se a IA ainda devolver o formato antigo.
-    const blocks: string[] = Array.isArray(out.replies) && out.replies.length ? out.replies : (out.reply ? [out.reply] : []);
-    if (!blocks.length) return "ia:resposta vazia";
+    const blocks: string[] = (Array.isArray(out.replies) && out.replies.length ? out.replies : (out.reply ? [out.reply] : []))
+        .map((b: unknown) => String(b ?? "").trim()).filter(Boolean);
     const num = toZproNumber(number) ?? number;
 
     // Assunto de OUTRA empresa do grupo (Igreja/Escola/Fundação/etc), mesmo o lead já sendo
@@ -652,16 +694,19 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
     // todo da reabertura — ver instrução `reopened` em ai-agent/index.ts.
     if (out.encerrar_cortesia) {
         for (const body of blocks) await db.from("vivaconnect_outbox").insert({ lead_id: leadId, channel_id: channelId, kind: "ai_reply", number: num, body });
-        await kickOutbox();
-        const { data: fin } = await db.from("stages").select("id").or("name.ilike.%finaliz%,name.ilike.%encerr%").limit(1).maybeSingle();
-        const now = new Date().toISOString();
-        if (fin) await db.from("leads").update({ stage_id: fin.id, stage_entry_date: now, updated_at: now }).eq("id", leadId);
-        await db.from("lead_notes").insert({ lead_id: leadId, note: "🔁✅ Reaberto só por cortesia (agradecimento) — a IA respondeu e já devolveu pro Finalizado sozinha.", created_at: now });
-        await db.from("ai_lead_sessions").upsert({
-            lead_id: leadId, status: "handed_off", handoff_reason: "Reabertura só por cortesia — reencerrado automaticamente",
-            handed_off_at: now, updated_at: now,
-        });
+        if (blocks.length) await kickOutbox();
+        await finalizarPorCortesia(db, leadId,
+            isReopen ? "🔁✅ Reaberto só por cortesia (agradecimento) — a IA respondeu e já devolveu pro Finalizado sozinha." : "✅ Cliente só agradeceu/se despediu, sem nada pendente: atendimento finalizado sozinho.",
+            isReopen ? "Reabertura só por cortesia — reencerrado automaticamente" : "Despedida/agradecimento do cliente");
         return "ia:cortesia → reencerrado";
+    }
+
+    // Resposta vazia sem ser cortesia: antes saía uma mensagem em branco que o Z-PRO recusava (400) e o lead ficava
+    // preso em IA Atendendo para sempre. Passa para a Entrada para uma pessoa olhar.
+    if (!blocks.length) {
+        await markAiHandedOff(db, leadId, "IA não gerou resposta");
+        await db.from("lead_notes").insert({ lead_id: leadId, created_at: new Date().toISOString(), note: "🤖 A IA não gerou resposta para a última mensagem: lead passado para a Entrada para as agentes atenderem." });
+        return "ia:resposta vazia → Entrada";
     }
 
     for (const body of blocks) {
