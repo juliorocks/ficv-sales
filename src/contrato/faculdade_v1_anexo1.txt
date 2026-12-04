@@ -1,0 +1,143 @@
+# ANEXO I
+
+## TERMO DE CIÊNCIA E CONSENTIMENTO PARA TRATAMENTO DE DADOS PESSOAIS
+
+Este documento visa registrar a ciência e a manifestação livre, informada e inequívoca pela qual o Titular concorda com o tratamento de seus dados pessoais e de seus dependentes, para finalidade específica de fornecimento de serviços educacionais pela FACULDADE INTERNACIONAL CIDADE VIVA ao Titulares dos dados e seus representantes legais, ou de suas empresas coligadas, visando proteção à vida e incolumidade física do titular dos dados, além de cumprimento de obrigações legais inerentes ao vínculo obrigacional mantido entre as partes, cumprimento de obrigações legais ou regulatórias, além de defesa judicial do Controlador, exercício de direito da controladora ou quando necessários à tratamento compartilhado de dados necessários à execução, pela administração pública, de políticas públicas previstas em leis ou regulamentos, em conformidade com os artigos 7º e 11º da Lei nº 13.709 – Lei Geral de Proteção de Dados Pessoais (LGPD).
+
+Considera-se “tratamento de dados” qualquer atividade que utilize um dado pessoal na execução da sua operação, como, por exemplo: coleta, produção, recepção, classificação, utilização, acesso, reprodução, transmissão, distribuição, processamento, arquivamento, armazenamento, eliminação, avaliação ou controle da informação, modificação, comunicação, transferência, difusão ou extração.
+
+Para fins da Política de Privacidade de Dados da FICV e em consonância com o disposto na Lei Geral de Proteção de Dados (Lei nº 13.709, de 14 de agosto de 2018), considerar-se-á:
+
+BANCO DE DADOS: conjunto estruturado de dados pessoais, estabelecido em um ou em vários locais, em suporte eletrônico ou físico;
+
+TITULAR: pessoa natural a quem se referem os dados pessoais que são objeto de tratamento;
+
+CONTROLADOR: pessoa natural ou jurídica, de direito público ou privado, a quem competem as decisões referentes ao tratamento de dados pessoais;
+
+OPERADOR: pessoa natural ou jurídica, de direito público ou privado, que realiza o tratamento de dados pessoais em nome do controlador; DADO PESSOAL: informação relacionada a pessoa natural identificada ou identificável;
+
+DADO ANONIMIZADO: dado relativo a titular que não possa ser identificado, considerando a utilização de meios técnicos razoáveis e disponíveis na ocasião de seu tratamento;
+
+TRATAMENTO: toda operação realizada com dados pessoais, como as que se referem a coleta, produção, recepção, classificação, utilização, acesso, reprodução, transmissão, distribuição, processamento, arquivamento, armazenamento, eliminação, avaliação ou controle da informação, modificação, comunicação, transferência, difusão ou extração; ANONIMIZAÇÃO: utilização de meios técnicos razoáveis e disponíveis no momento do tratamento, por meio dos quais um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo;
+
+CONSENTIMENTO: manifestação livre, informada e inequívoca pela qual o titular concorda com o tratamento de seus dados pessoais para uma finalidade determinada;
+
+FINALIDADE: realização do tratamento para propósitos legítimos, específicos, explícitos e informados ao titular, sem possibilidade de tratamento posterior de forma incompatível com essas finalidades;
+
+BLOQUEIO: suspensão temporária de qualquer operação de tratamento, mediante guarda do dado pessoal ou do banco de dados;
+
+ELIMINAÇÃO: exclusão de dado ou de conjunto de dados armazenados em banco de dados, independentemente do procedimento empregado;
+
+AUTORIDADE NACIONAL: órgão da administração pública indireta responsável por zelar, implementar e fiscalizar o cumprimento da Lei Geral de Proteção de Dados (Lei nº 13.709, de 14 de agosto de 2018), se houver.
+
+Ao manifestar sua aceitação para com o presente termo, o TITULAR tem ciência, consente e concorda que a empresa FACULDADE INTERNACIONAL CIDADE VIVA, nome fantasia da FUNDAÇÃO CIDADE VIVA, instituição de ensino, inscrita no CNPJ/MF sob nº 09.491.298/0003-16, Registro no e-MEC 201507003, devidamente autorizado pela PORTARIA Nº 35, DE 18 DE JANEIRO DE 2018, sediada em João Pessoa-PB, na Rua Luzia Simões Bartolini, 50, Aeroclube, João Pessoa/PB, E-mail: privacidade@cidadeviva.org; Telefone: 83-3246-7471 doravante denominada
+
+CONTROLADORA, tome decisões referentes ao tratamento de seus dados pessoais e dos seus dependentes, bem como realize o tratamento de tais dados, envolvendo operações como as que se referem a coleta, produção, recepção, classificação, utilização, acesso, reprodução, transmissão, distribuição, processamento, arquivamento, armazenamento, eliminação, avaliação ou controle da informação, modificação, comunicação, transferência, difusão ou extração.
+
+## DADOS PESSOAIS
+
+A Controladora fica autorizada a tomar decisões referentes ao tratamento e a realizar o tratamento dos seguintes dados pessoais do ALUNO e do RESPONSÁVEL FINANCEIRO:
+
+I. Nome completo;
+
+II. Naturalidade;
+
+III. Número e imagem da Carteira de Identidade (RG), data de expedição, órgão emissor;
+
+IV. Número e imagem do Cadastro de Pessoas Físicas (CPF);
+
+V. Endereço Residencial completo;
+
+VI. Números de telefone, WhatsApp e endereços de e-mail;
+
+VII. Informações sobre a saúde;
+
+VIII. Endereço IP de Comunicação, verbal e escrita, mantida entre o Titular e o Controlador.
+
+Além disso, a Controladora fica autorizada a tomar decisões referentes ao tratamento e a realizar o tratamento dos seguintes dados inseridos pelo Titular, com a intenção de efetivar o contrato de serviços educacionais ofertados pela mesma ao beneficiário do Titular, bem como ao titular diretamente.
+
+## FINALIDADES DO TRATAMENTO DOS DADOS
+
+a) O tratamento dos dados pessoais listados neste termo tem as seguintes finalidades: Possibilitar que a Controladora identifique e entre em contato com o Titular para fins de relacionamento comercial.
+
+b) Possibilitar que a Controladora elabore contratos comerciais e emita cobranças contra o Titular.
+
+c) Possibilitar que a Controladora cumpra obrigação legal ou regulatória perante os órgãos próprios;
+
+d) Possibilitar que a Controladora envie ou forneça ao Titular, e seus dependentes, seus produtos e serviços, de forma remunerada ou gratuita.
+
+e) Possibilitar que a Controladora estruture e promova a aplicação do plano pedagógico em atenção ao desenvolvimento do beneficiário do Titular.
+
+f) Possibilitar que a Controladora utilize tais dados em Pesquisas de Mercado;
+
+g) Possibilitar que a Controladora utilize tais dados na inscrição, divulgação, premiação dos interessados participantes de Eventos, Prêmios ou Concursos;
+
+h) Possibilitar que a Controladora utilize tais dados na elaboração de relatórios e emissão de produtos e serviços;
+
+i) Possibilitar que a Controladora utilize tais dados para suas peças de Comunicação;
+
+j) Possibilitar que a Controladora utilize tais dados na emissão de Notas Fiscais e documentos educacionais correlatos;
+
+k) Possibilitar que a Controladora utilize tais dados para facilitar a prestação de serviços diversos além dos primariamente contratados, desde que o titular também demonstre interesse em contratar novos serviços;
+
+l) Possibilitar que a Controladora utilize tais dados para manter banco de dados de profissionais do mercado para facilitar o contato em futuros convites para eventos;
+
+m) Possibilitar que a Controladora utilize tais dados para o exercício de direitos em processo judicial, administrativo ou arbitral;
+
+n) Possibilitar que a Controladora utilize tais dados para atender interesses legítimos do controlador ou de terceiros;
+
+o) Possibilitar que a Controladora utilize tais dados para proteção do crédito;
+
+p) Possibilitar que a Controladora utilize tais dados para a tutela da saúde, a proteção da vida ou da incolumidade física do titular.
+
+## COMPARTILHAMENTO DE DADOS
+
+A Controladora fica autorizada a compartilhar os dados pessoais do Titular com outros agentes de tratamento de dados, a exemplo de bancos, entidades educacionais, cartórios de notas, entes públicos, secretarias de educação, conselho tutelar, empresa de gestão de softwares, dentre outros, caso seja necessário para as finalidades listadas neste termo e para a consecução do contrato havido entre as partes, observados os princípios e as garantias estabelecidas pela Lei nº 13.709.
+
+## SEGURANÇA DOS DADOS
+
+A Controladora responsabiliza-se pela manutenção de medidas de segurança, técnicas e administrativas aptas a proteger os dados pessoais de acessos não autorizados e de situações acidentais ou ilícitas de destruição, perda, alteração, comunicação ou qualquer forma de tratamento inadequado ou ilícito.
+
+Em conformidade ao art. 48 da Lei nº 13.709, o Controlador comunicará ao Titular e à Autoridade Nacional de Proteção de Dados (ANPD) a ocorrência de incidente de segurança que possa acarretar risco ou dano relevante ao Titular.
+
+## TÉRMINO DO TRATAMENTO DOS DADOS
+
+A Controladora poderá manter e tratar os dados pessoais do Titular e de seu beneficiário durante todo o período em que os mesmos forem pertinentes ao alcance das finalidades listadas neste termo e após o fim do contrato, por 10 anos, salvo os de prazo maior duração assim definidos na Legislação pertinente. Dados pessoais anonimizados, sem possibilidade de associação ao indivíduo, poderão ser mantidos por período indefinido.
+
+O titular poderá solicitar via e-mail ou correspondência ao controlador, a qualquer momento, que sejam eliminados os dados pessoais não anonimizados do titular. O titular fica ciente de que poderá ser inviável ao controlador continuar o fornecimento de produtos ou serviços ao titular a partir da eliminação dos dados pessoais.
+
+## DIREITOS DO TITULAR
+
+O Titular tem direito a obter da Controladora, em relação aos dados por ele tratados, a qualquer momento e mediante requisição:
+
+I. Confirmação da existência de tratamento;
+
+II. Acesso aos dados;
+
+III. Correção de dados incompletos, inexatos ou desatualizados;
+
+IV. Anonimização, bloqueio ou eliminação de dados desnecessários, excessivos ou tratados em desconformidade com o disposto na lei nº 13.709;
+
+V. Portabilidade dos dados a outro fornecedor de serviço ou produto, mediante requisição expressa e observados os segredos comercial e industrial, de acordo com a regulamentação do órgão controlador;
+
+VI. Portabilidade dos dados a outro fornecedor de serviço ou produto, mediante requisição expressa, de acordo com a regulamentação da autoridade nacional, observados os segredos comercial e industrial;
+
+VII. Eliminação dos dados pessoais tratados com o consentimento do titular, exceto nas hipóteses previstas no art. 16 da lei nº 13.709;
+
+VIII. Informação das entidades públicas e privadas com as quais o controlador realizou uso compartilhado de dados;
+
+IX. Informação sobre a possibilidade de não fornecer consentimento e sobre as consequências da negativa;
+
+X. Revogação do consentimento, nos termos do § 5º do art. 8º da Lei nº 13.709.
+
+## DIREITO DE REVOGAÇÃO DO CONSENTIMENTO
+
+Os dados com tratamento baseados exclusivamente no consentimento, poderão ter seu consentimento revogado pelo Titular, a qualquer momento, mediante solicitação via e-mail ou correspondência ao Controlador.
+
+A política de dados e o termo de ciência poderão ser alterados pela Controladora, a qualquer tempo, devendo ser informado aos Titulares as alterações havidas na política de privacidade de dados da FICV.
+
+## DECLARAÇÃO DE CIÊNCIA E AUTORIZAÇÃO DE COLETA DE DADOS PESSOAIS
+
+Estou ciente das implicações e do alcance deste documento e concedo as informações contidas na ficha de cadastro à Controladora, autorizando o tratamento necessário para a finalidade de prestação de serviços educacionais, produtos e serviços da Faculdade Internacional Cidade Viva.
+
+Aceite eletrônico dos CONTRATANTES, registrado no comprovante que acompanha o contrato.
