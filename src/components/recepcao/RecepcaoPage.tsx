@@ -1,0 +1,222 @@
+import { useMemo, useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Check, Loader2, Phone, UserCheck, UserX, Mail, MapPin, Clock } from "lucide-react"
+import { supabase } from "@/lib/supabase"
+import { withTimeout } from "@/utils/withTimeout"
+import { showError, showSuccess } from "@/utils/toast"
+import { telefoneInvalido } from "@/utils/telefone"
+
+type Status = "aguardando" | "em_atendimento" | "atendido" | "sem_atendimento"
+type PreCadastro = {
+    id: number; nome: string; telefone: string | null; email: string | null; cidade: string | null
+    nivel: string | null; curso_interesse: string | null; motivo: string | null; como_conheceu: string | null
+    observacoes: string | null; quer_atendimento: boolean; status: Status; created_at: string
+    autor: { full_name: string | null } | null
+}
+
+const NIVEIS = ["Graduação", "Pós-graduação", "Curso livre", "Ainda não sabe"]
+const MOTIVOS = ["Informações sobre cursos", "Valores e matrícula", "Documentos / Secretaria", "Visita à faculdade", "Outro"]
+const COMO = ["Indicação", "Instagram / redes sociais", "Google", "Igreja", "Já passou em frente", "Evento", "Outro"]
+const STATUS: Record<Status, { label: string; cor: string }> = {
+    aguardando: { label: "Aguardando", cor: "bg-amber-500/15 text-amber-500" },
+    em_atendimento: { label: "Em atendimento", cor: "bg-blue-500/15 text-blue-500" },
+    atendido: { label: "Atendido", cor: "bg-emerald-500/15 text-emerald-500" },
+    sem_atendimento: { label: "Sem atendimento", cor: "bg-slate-500/15 text-[var(--text-muted)]" },
+}
+const CAMPO = "w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-main)] outline-none focus:border-primary"
+const hora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+
+const VAZIO = { nome: "", telefone: "", email: "", cidade: "", nivel: "", curso: "", motivo: MOTIVOS[0], como: "", obs: "", quer: true }
+
+export function RecepcaoPage({ userId, role }: { userId: string; role?: string }) {
+    const qc = useQueryClient()
+    const ehRecepcao = role === "recepcao"
+    const [f, setF] = useState(VAZIO)
+    const [salvando, setSalvando] = useState(false)
+    const [periodo, setPeriodo] = useState<"hoje" | "7d" | "tudo">("hoje")
+    const [filtroStatus, setFiltroStatus] = useState<Status | "todos">("todos")
+    const [busca, setBusca] = useState("")
+    const set = (k: keyof typeof VAZIO, v: string | boolean) => setF((a) => ({ ...a, [k]: v }))
+
+    const { data: cursos = [] } = useQuery({
+        queryKey: ["recepcao-cursos"],
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const { data } = await withTimeout(supabase.from("courses").select("name").order("name"))
+            return (data ?? []).map((c: { name: string }) => c.name)
+        },
+    })
+
+    const { data: lista = [], isLoading } = useQuery({
+        queryKey: ["pre-cadastros", periodo, ehRecepcao],
+        refetchInterval: 30_000,
+        queryFn: async () => {
+            let q = supabase.from("pre_cadastros")
+                .select("id,nome,telefone,email,cidade,nivel,curso_interesse,motivo,como_conheceu,observacoes,quer_atendimento,status,created_at,autor:profiles!pre_cadastros_created_by_fkey(full_name)")
+                .order("created_at", { ascending: false }).limit(500)
+            if (periodo !== "tudo" && !ehRecepcao) {
+                const d = new Date(); d.setHours(0, 0, 0, 0)
+                if (periodo === "7d") d.setDate(d.getDate() - 6)
+                q = q.gte("created_at", d.toISOString())
+            }
+            const { data, error } = await withTimeout(q)
+            if (error) throw error
+            return (data ?? []) as unknown as PreCadastro[]
+        },
+    })
+
+    const visiveis = useMemo(() => {
+        const t = busca.trim().toLowerCase()
+        return lista.filter((p) =>
+            (filtroStatus === "todos" || p.status === filtroStatus) &&
+            (!t || [p.nome, p.telefone, p.email, p.curso_interesse].some((x) => x?.toLowerCase().includes(t))))
+    }, [lista, filtroStatus, busca])
+
+    async function salvar(e: React.FormEvent) {
+        e.preventDefault()
+        if (f.nome.trim().length < 3) return showError("Informe o nome da pessoa.")
+        if (!f.telefone.trim() && !f.email.trim()) return showError("Informe ao menos o telefone (WhatsApp) ou o e-mail.")
+        if (f.telefone.trim()) { const inv = telefoneInvalido(f.telefone); if (inv) return showError(inv) }
+        setSalvando(true)
+        try {
+            await supabase.auth.getSession()
+            const { data, error } = await withTimeout(supabase.from("pre_cadastros").insert({
+                nome: f.nome.trim(), telefone: f.telefone.trim() || null, email: f.email.trim() || null,
+                cidade: f.cidade.trim() || null, nivel: f.nivel || null, curso_interesse: f.curso || null,
+                motivo: f.motivo || null, como_conheceu: f.como || null, observacoes: f.obs.trim() || null,
+                quer_atendimento: f.quer, status: f.quer ? "aguardando" : "sem_atendimento", created_by: userId,
+            }).select("id"))
+            if (error) throw error
+            if (!data?.length) throw new Error("O cadastro não foi salvo. Saia e entre de novo no sistema.")
+            showSuccess("Pré-cadastro salvo.")
+            setF(VAZIO)
+            qc.invalidateQueries({ queryKey: ["pre-cadastros"] })
+        } catch (err) {
+            showError(err instanceof Error ? err.message : "Não foi possível salvar.")
+        } finally { setSalvando(false) }
+    }
+
+    async function mudarStatus(p: PreCadastro, status: Status) {
+        try {
+            await supabase.auth.getSession()
+            const { data, error } = await withTimeout(supabase.from("pre_cadastros").update({
+                status, atendido_por: status === "atendido" || status === "em_atendimento" ? userId : null,
+                atendido_em: status === "atendido" ? new Date().toISOString() : null,
+            }).eq("id", p.id).select("id"))
+            if (error) throw error
+            if (!data?.length) throw new Error("Sem permissão para alterar este registro.")
+            qc.invalidateQueries({ queryKey: ["pre-cadastros"] })
+        } catch (err) { showError(err instanceof Error ? err.message : "Não foi possível atualizar.") }
+    }
+
+    const aguardando = lista.filter((p) => p.status === "aguardando").length
+
+    return (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
+            <form onSubmit={salvar} className="h-fit space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5">
+                <div>
+                    <h2 className="text-lg font-bold text-[var(--text-main)]">Novo pré-cadastro</h2>
+                    <p className="text-xs text-[var(--text-muted)]">Registre quem chegou perguntando sobre a faculdade. Só nome e um contato são obrigatórios.</p>
+                </div>
+                <label className="block text-xs font-medium text-[var(--text-muted)]">Nome completo *
+                    <input className={CAMPO} value={f.nome} onChange={(e) => set("nome", e.target.value)} autoFocus />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                    <label className="block text-xs font-medium text-[var(--text-muted)]">WhatsApp / telefone
+                        <input className={CAMPO} inputMode="tel" placeholder="(83) 99999-9999" value={f.telefone} onChange={(e) => set("telefone", e.target.value)} />
+                    </label>
+                    <label className="block text-xs font-medium text-[var(--text-muted)]">E-mail
+                        <input className={CAMPO} type="email" value={f.email} onChange={(e) => set("email", e.target.value)} />
+                    </label>
+                </div>
+                <label className="block text-xs font-medium text-[var(--text-muted)]">Cidade / bairro
+                    <input className={CAMPO} value={f.cidade} onChange={(e) => set("cidade", e.target.value)} />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                    <label className="block text-xs font-medium text-[var(--text-muted)]">Nível
+                        <select className={CAMPO} value={f.nivel} onChange={(e) => set("nivel", e.target.value)}>
+                            <option value="">—</option>{NIVEIS.map((n) => <option key={n}>{n}</option>)}
+                        </select>
+                    </label>
+                    <label className="block text-xs font-medium text-[var(--text-muted)]">Curso de interesse
+                        <select className={CAMPO} value={f.curso} onChange={(e) => set("curso", e.target.value)}>
+                            <option value="">Ainda não sabe</option>{cursos.map((c) => <option key={c}>{c}</option>)}
+                        </select>
+                    </label>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                    <label className="block text-xs font-medium text-[var(--text-muted)]">Motivo da visita
+                        <select className={CAMPO} value={f.motivo} onChange={(e) => set("motivo", e.target.value)}>
+                            {MOTIVOS.map((n) => <option key={n}>{n}</option>)}
+                        </select>
+                    </label>
+                    <label className="block text-xs font-medium text-[var(--text-muted)]">Como conheceu
+                        <select className={CAMPO} value={f.como} onChange={(e) => set("como", e.target.value)}>
+                            <option value="">—</option>{COMO.map((n) => <option key={n}>{n}</option>)}
+                        </select>
+                    </label>
+                </div>
+                <label className="block text-xs font-medium text-[var(--text-muted)]">Observações
+                    <textarea className={CAMPO} rows={3} value={f.obs} onChange={(e) => set("obs", e.target.value)} />
+                </label>
+                <label className="flex items-center gap-2 text-sm text-[var(--text-main)]">
+                    <input type="checkbox" checked={f.quer} onChange={(e) => set("quer", e.target.checked)} />
+                    Quer ser atendida(o) agora
+                </label>
+                <button type="submit" disabled={salvando} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+                    {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Salvar pré-cadastro
+                </button>
+                <p className="text-[11px] leading-snug text-[var(--text-muted)]">Dados usados apenas para atendimento e contato sobre os cursos da FICV (LGPD).</p>
+            </form>
+
+            <section className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="mr-auto text-lg font-bold text-[var(--text-main)]">
+                        {ehRecepcao ? "Atendimentos de hoje" : "Pré-cadastros"}
+                        {aguardando > 0 && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-500">{aguardando} aguardando</span>}
+                    </h2>
+                    {!ehRecepcao && (
+                        <select className={CAMPO + " !w-auto"} value={periodo} onChange={(e) => setPeriodo(e.target.value as typeof periodo)}>
+                            <option value="hoje">Hoje</option><option value="7d">Últimos 7 dias</option><option value="tudo">Tudo</option>
+                        </select>
+                    )}
+                    <select className={CAMPO + " !w-auto"} value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value as typeof filtroStatus)}>
+                        <option value="todos">Todos os status</option>
+                        {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+                    </select>
+                    <input className={CAMPO + " !w-48"} placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+                </div>
+                {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-[var(--text-muted)]" /> : visiveis.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">Nenhum pré-cadastro por aqui.</p>
+                ) : visiveis.map((p) => (
+                    <article key={p.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-4">
+                        <div className="flex flex-wrap items-start gap-2">
+                            <div className="mr-auto min-w-0">
+                                <p className="font-semibold text-[var(--text-main)]">{p.nome}</p>
+                                <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-[var(--text-muted)]">
+                                    {p.telefone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{p.telefone}</span>}
+                                    {p.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{p.email}</span>}
+                                    {p.cidade && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{p.cidade}</span>}
+                                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{hora(p.created_at)}{p.autor?.full_name ? ` · ${p.autor.full_name}` : ""}</span>
+                                </p>
+                            </div>
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS[p.status].cor}`}>{STATUS[p.status].label}</span>
+                        </div>
+                        <p className="mt-2 text-sm text-[var(--text-main)]">
+                            {[p.nivel, p.curso_interesse, p.motivo].filter(Boolean).join(" · ")}
+                            {p.como_conheceu && <span className="text-[var(--text-muted)]"> — conheceu por: {p.como_conheceu}</span>}
+                        </p>
+                        {p.observacoes && <p className="mt-1 text-xs text-[var(--text-muted)]">{p.observacoes}</p>}
+                        {(p.status === "aguardando" || p.status === "em_atendimento") && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                {p.status === "aguardando" && <button type="button" onClick={() => mudarStatus(p, "em_atendimento")} className="rounded-lg border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-main)] hover:bg-white/5">Iniciar atendimento</button>}
+                                <button type="button" onClick={() => mudarStatus(p, "atendido")} className="flex items-center gap-1 rounded-lg border border-emerald-500/40 px-3 py-1 text-xs font-medium text-emerald-500 hover:bg-emerald-500/10"><UserCheck className="h-3 w-3" />Atendido</button>
+                                <button type="button" onClick={() => mudarStatus(p, "sem_atendimento")} className="flex items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-white/5"><UserX className="h-3 w-3" />Foi embora / sem atendimento</button>
+                            </div>
+                        )}
+                    </article>
+                ))}
+            </section>
+        </div>
+    )
+}

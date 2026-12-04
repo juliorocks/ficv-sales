@@ -39,7 +39,8 @@ import {
     Inbox,
     ClipboardCheck,
     Images,
-    GanttChart
+    GanttChart,
+    UserPlus
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { reprocessAllAnalyses } from './services/reprocessor';
@@ -90,6 +91,7 @@ import { TicketQueuesSettings } from './components/admin/TicketQueuesSettings';
 import { TutorVirtualSettings } from './components/admin/TutorVirtualSettings';
 import { TicketDashboard } from './components/tickets/TicketDashboard';
 import { SponteDashboard } from './components/SponteDashboard';
+import { RecepcaoPage } from './components/recepcao/RecepcaoPage';
 import { InadimplenciaTabs } from './components/inadimplencia/InadimplenciaTabs';
 import { CampaignsDashboard } from './components/CampaignsDashboard';
 import { NotificationBell } from './components/notifications/NotificationBell';
@@ -219,10 +221,13 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
         localStorage.setItem('ficv_active_tab', activeTab);
     }, [activeTab]);
     // Secretaria/Tutor/Coordenador trabalham só com Chamados (Portal do Aluno)
-    const isTicketRole = ['secretaria', 'tutor', 'coordenador', 'atendente', 'biblioteca', 'professor'].includes(String(profile?.role ?? ''));
+    const isTicketRole = ['secretaria', 'tutor', 'coordenador', 'atendente', 'biblioteca', 'professor', 'recepcao'].includes(String(profile?.role ?? ''));
     // AVA (ambiente de estudos): admin e coordenação gerem tudo, professor só as suas disciplinas, tutor responde dúvidas
     const podeAva = ['admin', 'coordenador', 'professor', 'tutor'].includes(String(profile?.role ?? ''));
     const ehProfessor = String(profile?.role ?? '') === 'professor';
+    const ehRecepcao = String(profile?.role ?? '') === 'recepcao';
+    // pré-cadastro da recepção: a recepção registra; secretaria, coordenação e Comercial acompanham
+    const podeRecepcao = ehRecepcao || ['admin', 'agent', 'secretaria', 'coordenador'].includes(String(profile?.role ?? '')) || temPapel(profile, 'agent');
     const podeInadimplencia = ['admin', 'agent', 'secretaria', 'coordenador'].includes(String(profile?.role ?? ''));
     const podeProntuario = podeInadimplencia;
     const [buscaAlunoAberta, setBuscaAlunoAberta] = useState(false);
@@ -236,8 +241,8 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
     // admin/agent, ou papel principal de chamados com 'agent' como extra (ex.: secretaria que também atende o Comercial)
     const ehComercial = temPapel(profile, 'admin', 'agent');
     useEffect(() => {
-        if (isTicketRole && !ehComercial && !(activeTab === 'tickets' && !ehProfessor) && !(activeTab === 'inadimplencia' && podeInadimplencia) && !(activeTab === 'prontuario' && podeProntuario) && !(activeTab === 'ava-gestao' && podeAva)) setActiveTab(ehProfessor ? 'ava-gestao' : 'tickets');
-    }, [isTicketRole, ehComercial, activeTab, podeInadimplencia, podeProntuario, podeAva, ehProfessor]);
+        if (isTicketRole && !ehComercial && !(activeTab === 'tickets' && !ehProfessor && !ehRecepcao) && !(activeTab === 'inadimplencia' && podeInadimplencia) && !(activeTab === 'prontuario' && podeProntuario) && !(activeTab === 'ava-gestao' && podeAva) && !(activeTab === 'recepcao' && podeRecepcao)) setActiveTab(ehRecepcao ? 'recepcao' : ehProfessor ? 'ava-gestao' : 'tickets');
+    }, [isTicketRole, ehComercial, activeTab, podeInadimplencia, podeProntuario, podeAva, ehProfessor, ehRecepcao, podeRecepcao]);
 
     // Load team selection — always validate against DB to flush corrupted localStorage values
     useEffect(() => {
@@ -1009,7 +1014,8 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                         {isTicketRole && !ehComercial ? (<>
                         {!sidebarCollapsed && <p className="text-[10px] text-[var(--text-muted)] font-bold tracking-widest uppercase mb-4 px-2">Atendimento ao Aluno</p>}
                         <nav className="space-y-1">
-                            {!ehProfessor && <NavItem collapsed={sidebarCollapsed} icon={TicketIcon} label="Chamados" active={activeTab === 'tickets'} onClick={() => setActiveTab('tickets')} />}
+                            {podeRecepcao && <NavItem collapsed={sidebarCollapsed} icon={UserPlus} label="Recepção" active={activeTab === 'recepcao'} onClick={() => setActiveTab('recepcao')} />}
+                            {!ehProfessor && !ehRecepcao && <NavItem collapsed={sidebarCollapsed} icon={TicketIcon} label="Chamados" active={activeTab === 'tickets'} onClick={() => setActiveTab('tickets')} />}
                             {podeAva && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="AVA" active={activeTab === 'ava-gestao'} onClick={() => setActiveTab('ava-gestao')} />}
                             {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={Search} label="Buscar aluno" active={false} onClick={() => setBuscaAlunoAberta(true)} />}
                             {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Prontuário" active={activeTab === 'prontuario'} onClick={() => setActiveTab('prontuario')} />}
@@ -1097,6 +1103,9 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                             )}
                             {profile?.role === 'admin' && (
                                 <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="AVA" active={activeTab === 'ava-gestao'} onClick={() => setActiveTab('ava-gestao')} />
+                            )}
+                            {podeRecepcao && (
+                                <NavItem collapsed={sidebarCollapsed} icon={UserPlus} label="Recepção" active={activeTab === 'recepcao'} onClick={() => setActiveTab('recepcao')} />
                             )}
                             {ehComercial && (
                                 <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Matrículas" active={activeTab === 'matriculas'} onClick={() => setActiveTab('matriculas')} />
@@ -2164,6 +2173,12 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                 {activeTab === 'matriculas' && ehComercial && (
                     <div className="animate-fade-in">
                         <SponteDashboard isAdmin={profile?.role === 'admin'} />
+                    </div>
+                )}
+
+                {activeTab === 'recepcao' && podeRecepcao && profile && (
+                    <div className="animate-fade-in">
+                        <RecepcaoPage userId={profile.id} role={profile.role} />
                     </div>
                 )}
 
