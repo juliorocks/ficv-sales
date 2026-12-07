@@ -1,0 +1,52 @@
+name: Sync prontuário do aluno (Sponte + Moodle) → Supabase
+
+# Carga diária incremental: cadastro completo, notas por disciplina, Moodle e fotos.
+# Cada modo só relê o que está velho (cadastro 14 dias, turma Vigente 3 dias, Moodle 3 dias, foto 30 dias).
+on:
+  schedule:
+    - cron: '0 6 * * *'   # 03h de Brasília
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Só um modo (alunos, historico, moodle, fotos); vazio = todos'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-prontuario
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      INPUT_MODE: ${{ github.event.inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validar modo
+        run: |
+          case "${INPUT_MODE:-todos}" in todos|alunos|historico|moodle|fotos) ;; *) echo "mode inválido"; exit 1;; esac
+      - name: Cadastro dos alunos (GetAlunos)
+        if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'alunos' }}
+        continue-on-error: true
+        run: node scripts/sync-sponte.mjs alunos 800
+      - name: Notas por disciplina (GetBoletim)
+        if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'historico' }}
+        continue-on-error: true
+        run: node scripts/sync-sponte.mjs historico 3000
+      - name: Moodle (acessos, progresso, nota final)
+        if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'moodle' }}
+        continue-on-error: true
+        run: node scripts/sync-sponte.mjs moodle 1500
+      - name: Fotos (Sponte/Portal e Moodle)
+        if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'fotos' }}
+        continue-on-error: true
+        run: node scripts/sync-sponte.mjs fotos 1500
