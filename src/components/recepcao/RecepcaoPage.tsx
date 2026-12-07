@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, Loader2, Phone, UserCheck, UserX, Mail, MapPin, Clock, Pencil, Trash2, X } from "lucide-react"
 import { supabase } from "@/lib/supabase"
@@ -32,6 +32,7 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
     const qc = useQueryClient()
     const ehRecepcao = role === "recepcao"
     const ehAdmin = role === "admin"
+    const formRef = useRef<HTMLFormElement>(null)
     const [editandoId, setEditandoId] = useState<number | null>(null)
     const [f, setF] = useState(VAZIO)
     const [salvando, setSalvando] = useState(false)
@@ -135,7 +136,7 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
         setEditandoId(p.id)
         setF({ nome: p.nome, telefone: p.telefone ?? "", email: p.email ?? "", cidade: p.cidade ?? "", nivel: p.nivel ?? "",
             curso: p.curso_interesse ?? "", motivo: p.motivo ?? MOTIVOS[0], como: p.como_conheceu ?? "", obs: p.observacoes ?? "", quer: p.quer_atendimento })
-        window.scrollTo({ top: 0, behavior: "smooth" })
+        setTimeout(() => { formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); formRef.current?.querySelector("input")?.focus() }, 50)
     }
 
     async function excluir(p: PreCadastro) {
@@ -154,9 +155,9 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
 
     return (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
-            <form onSubmit={salvar} className="h-fit space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5">
+            <form ref={formRef} onSubmit={salvar} className={`h-fit space-y-3 rounded-2xl border bg-[var(--bg-card)] p-5 lg:sticky lg:top-4 ${editandoId ? "border-amber-500 ring-2 ring-amber-500/30" : "border-[var(--border)]"}`}>
                 <div>
-                    <h2 className="text-lg font-bold text-[var(--text-main)]">{editandoId ? "Editar pré-cadastro" : "Novo pré-cadastro"}</h2>
+                    <h2 className="text-lg font-bold text-[var(--text-main)]">{editandoId ? "Editando pré-cadastro" : "Novo pré-cadastro"}</h2>
                     <p className="text-xs text-[var(--text-muted)]">Registre quem chegou perguntando sobre a faculdade. Só nome e um contato são obrigatórios.</p>
                 </div>
                 <label className="block text-xs font-medium text-[var(--text-muted)]">Nome completo *
