@@ -300,7 +300,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
           {aba === 'notas' && <Notas h={d.historico} moodle={d.moodle?.cursos ?? []} matriculas={d.matriculas} cadastro={c} alunoId={alunoId!} />}
           {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'ava' && <Ava a={d.ava} />}
-          {aba === 'financeiro' && <Financeiro p={d.parcelas} />}
+          {aba === 'financeiro' && <Financeiro p={d.parcelas} alunoId={alunoId!} />}
           {aba === 'atendimento' && <Atendimento d={d} onChamado={setChamadoAberto} />}
         </>
       )}
@@ -653,7 +653,12 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
   )
 }
 
-function Financeiro({ p }: { p: any[] }) {
+function Financeiro({ p, alunoId }: { p: any[]; alunoId: number }) {
+  const [sel, setSel] = useState<any | null>(null)
+  const detalhe = useQuery({
+    queryKey: ['aluno-parcelas-detalhe', alunoId], enabled: sel != null, staleTime: 60000,
+    queryFn: async () => { const { data, error } = await withTimeout(supabase.rpc('aluno_parcelas_detalhe', { p_aluno_id: alunoId }), 15000, 'Detalhe da parcela'); if (error) throw error; return (data ?? []) as any[] },
+  })
   if (!p.length) return <Bloco titulo="Parcelas"><Vazio>Sem parcelas.</Vazio></Bloco>
   const hoje = new Date().toISOString().slice(0, 10)
   const atraso = p.filter((x) => x.situacao === 'Pendente' && x.vencimento < hoje)
@@ -670,7 +675,7 @@ function Financeiro({ p }: { p: any[] }) {
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="py-1 pr-3">Vencimento</th><th className="pr-3">Categoria</th><th className="pr-3">Valor</th><th className="pr-3">Pago</th><th className="pr-3">Pagamento</th><th>Situação</th></tr></thead>
             <tbody>
               {p.map((x, i) => (
-                <tr key={i} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                <tr key={i} onClick={() => setSel(x)} title="Ver detalhes da parcela" className="cursor-pointer border-t border-[var(--border)] text-[var(--text-main)] hover:bg-white/5">
                   <td className="py-1.5 pr-3">{brData(x.vencimento)}</td><td className="pr-3">{x.categoria ?? '—'}</td><td className="pr-3">{brMoeda(x.valor)}</td>
                   <td className="pr-3">{x.pago ? brMoeda(x.pago) : '—'}</td><td className="pr-3">{brData(x.pagamento)}</td>
                   <td className={x.situacao === 'Pendente' && x.vencimento < hoje ? 'text-red-500' : ''}>{x.situacao}</td>
@@ -679,9 +684,53 @@ function Financeiro({ p }: { p: any[] }) {
             </tbody>
           </table>
         </div>
+        <p className="mt-2 text-xs text-[var(--text-muted)]">Clique numa parcela para ver os detalhes do pagamento.</p>
       </Bloco>
+      {sel && <ParcelaDetalhe x={sel} lista={detalhe.data} carregando={detalhe.isLoading} onFechar={() => setSel(null)} />}
     </div>
   )
+}
+
+function ParcelaDetalhe({ x, lista, carregando, onFechar }: { x: any; lista?: any[]; carregando: boolean; onFechar: () => void }) {
+  const d = lista?.find((y) => y.vencimento === x.vencimento && y.categoria === x.categoria && String(y.numero ?? '') === String(x.numero ?? '') && y.valor === x.valor) ?? lista?.find((y) => y.vencimento === x.vencimento && y.categoria === x.categoria) ?? null
+  const pct = Number((x.bolsa ?? '').match(/(\d+(?:[.,]\d+)?)\s*%/)?.[1]?.replace(',', '.'))
+  const comDesc = Number.isFinite(pct) && pct > 0 ? Math.round(x.valor * (1 - pct / 100) * 100) / 100 : null
+  const esperado = comDesc ?? x.valor
+  const dif = x.pago != null ? Math.round((x.pago - esperado) * 100) / 100 : null
+  const dias = x.pagamento && x.vencimento ? Math.round((new Date(`${x.pagamento}T12:00:00`).getTime() - new Date(`${x.vencimento}T12:00:00`).getTime()) / 86400000) : null
+  const L = ({ r, v }: { r: string; v: React.ReactNode }) => <div className="flex justify-between gap-4 border-t border-[var(--border)] py-1.5 text-sm first:border-0"><span className="text-[var(--text-muted)]">{r}</span><span className="text-right text-[var(--text-main)]">{v || '—'}</span></div>
+  const b = d?.baixa_externa
+  return createPortal(
+    <div className="fixed inset-0 z-[170] flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar() }}>
+      <div className="relative w-full max-w-xl space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-main,var(--bg-card))] p-4 shadow-2xl sm:p-5">
+        <button type="button" onClick={onFechar} aria-label="Fechar" className="absolute right-3 top-3 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/10"><X className="h-5 w-5" /></button>
+        <div><h3 className="text-lg font-semibold text-[var(--text-main)]">{x.categoria ?? 'Parcela'}</h3><p className="text-xs text-[var(--text-muted)]">Vencimento {brData(x.vencimento)} · {x.situacao}</p></div>
+        <div className="glass-card p-4">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Valores</p>
+          <L r="Valor de tabela" v={brMoeda(x.valor)} />
+          <L r="Bolsa / desconto" v={x.bolsa ? `${x.bolsa}${comDesc != null ? ` (− ${brMoeda(Math.round((x.valor - comDesc) * 100) / 100)})` : ''}` : 'nenhum registrado'} />
+          <L r="Valor esperado" v={brMoeda(esperado)} />
+          <L r="Valor pago" v={x.pago ? brMoeda(x.pago) : '—'} />
+          {dif != null && <L r="Diferença (pago − esperado)" v={<span className={dif < 0 ? 'text-amber-600' : dif > 0 ? 'text-emerald-600' : ''}>{dif === 0 ? 'confere' : brMoeda(dif)}</span>} />}
+        </div>
+        <div className="glass-card p-4">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Pagamento</p>
+          <L r="Data do pagamento" v={x.pagamento ? brData(x.pagamento) : 'não pago'} />
+          {dias != null && <L r="Em relação ao vencimento" v={dias === 0 ? 'no dia' : dias > 0 ? `${dias} dia(s) depois` : `${-dias} dia(s) antes`} />}
+          <L r="Forma de cobrança" v={x.forma} />
+          <L r="Conta de destino" v={carregando ? 'carregando…' : d?.conta_creditar} />
+          <L r="Pago por" v={carregando ? 'carregando…' : d?.sacado} />
+          {b && <L r="Baixa externa" v={`${b.origem ?? ''}${b.pedido ? ` · pedido ${b.pedido}` : ''}${b.pago_em ? ` · ${brData(b.pago_em)}` : ''}`} />}
+        </div>
+        <div className="glass-card p-4">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Identificação</p>
+          <L r="Parcela" v={x.numero} />
+          <L r="Código da conta a receber (Sponte)" v={carregando ? 'carregando…' : d?.conta_receber_id} />
+          <L r="Atualizado do Sponte em" v={d?.sincronizado ? new Date(d.sincronizado).toLocaleString('pt-BR') : null} />
+        </div>
+        <p className="text-xs text-[var(--text-muted)]">Comprovante: o Sponte não entrega o arquivo do comprovante nem o extrato do banco. Quando a conciliação com a Stone/Bradesco estiver ligada, o recebimento do banco aparece aqui.</p>
+      </div>
+    </div>, document.body)
 }
 
 function Atendimento({ d, onChamado }: { d: any; onChamado: (aberto: boolean) => void }) {
