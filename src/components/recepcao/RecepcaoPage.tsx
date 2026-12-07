@@ -10,7 +10,7 @@ type Status = "aguardando" | "em_atendimento" | "atendido" | "sem_atendimento"
 type PreCadastro = {
     id: number; nome: string; telefone: string | null; email: string | null; cidade: string | null
     nivel: string | null; curso_interesse: string | null; motivo: string | null; como_conheceu: string | null
-    observacoes: string | null; quer_atendimento: boolean; status: Status; created_at: string
+    observacoes: string | null; lead_id: number | null; quer_atendimento: boolean; status: Status; created_at: string
     autor: { full_name: string | null } | null
 }
 
@@ -52,7 +52,7 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
         refetchInterval: 30_000,
         queryFn: async () => {
             let q = supabase.from("pre_cadastros")
-                .select("id,nome,telefone,email,cidade,nivel,curso_interesse,motivo,como_conheceu,observacoes,quer_atendimento,status,created_at,autor:profiles!pre_cadastros_created_by_fkey(full_name)")
+                .select("id,nome,telefone,email,cidade,nivel,curso_interesse,motivo,como_conheceu,observacoes,lead_id,quer_atendimento,status,created_at,autor:profiles!pre_cadastros_created_by_fkey(full_name)")
                 .order("created_at", { ascending: false }).limit(500)
             if (periodo !== "tudo" && !ehRecepcao) {
                 const d = new Date(); d.setHours(0, 0, 0, 0)
@@ -107,6 +107,16 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
             if (!data?.length) throw new Error("Sem permissão para alterar este registro.")
             qc.invalidateQueries({ queryKey: ["pre-cadastros"] })
         } catch (err) { showError(err instanceof Error ? err.message : "Não foi possível atualizar.") }
+    }
+
+    async function enviarComercial(p: PreCadastro) {
+        try {
+            await supabase.auth.getSession()
+            const { data, error } = await withTimeout(supabase.rpc("pre_cadastro_enviar_comercial", { p_id: p.id }))
+            if (error) throw error
+            showSuccess((data as { criado?: boolean })?.criado ? "Enviado ao Comercial (Entrada)." : "Já existia um lead dessa pessoa; vinculado.")
+            qc.invalidateQueries({ queryKey: ["pre-cadastros"] })
+        } catch (err) { showError(err instanceof Error ? err.message : "Não foi possível enviar ao Comercial.") }
     }
 
     const aguardando = lista.filter((p) => p.status === "aguardando").length
@@ -207,6 +217,9 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                             {p.como_conheceu && <span className="text-[var(--text-muted)]"> — conheceu por: {p.como_conheceu}</span>}
                         </p>
                         {p.observacoes && <p className="mt-1 text-xs text-[var(--text-muted)]">{p.observacoes}</p>}
+                        {!ehRecepcao && (p.lead_id
+                            ? <p className="mt-2 text-xs font-medium text-emerald-500">No Comercial (lead #{p.lead_id})</p>
+                            : <button type="button" onClick={() => enviarComercial(p)} className="mt-2 rounded-lg bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20">Enviar ao Comercial</button>)}
                         {(p.status === "aguardando" || p.status === "em_atendimento") && (
                             <div className="mt-3 flex flex-wrap gap-2">
                                 {p.status === "aguardando" && <button type="button" onClick={() => mudarStatus(p, "em_atendimento")} className="rounded-lg border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-main)] hover:bg-white/5">Iniciar atendimento</button>}

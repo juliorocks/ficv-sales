@@ -91,6 +91,7 @@ import { TicketQueuesSettings } from './components/admin/TicketQueuesSettings';
 import { TutorVirtualSettings } from './components/admin/TutorVirtualSettings';
 import { TicketDashboard } from './components/tickets/TicketDashboard';
 import { SponteDashboard } from './components/SponteDashboard';
+import { usePreCadastroAviso } from './hooks/use-pre-cadastro-aviso';
 import { RecepcaoPage } from './components/recepcao/RecepcaoPage';
 import { InadimplenciaTabs } from './components/inadimplencia/InadimplenciaTabs';
 import { CampaignsDashboard } from './components/CampaignsDashboard';
@@ -230,6 +231,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
     const podeRecepcao = ehRecepcao || ['admin', 'agent', 'secretaria', 'coordenador'].includes(String(profile?.role ?? '')) || temPapel(profile, 'agent');
     const podeInadimplencia = ['admin', 'agent', 'secretaria', 'coordenador'].includes(String(profile?.role ?? ''));
     const podeProntuario = podeInadimplencia;
+    usePreCadastroAviso(podeRecepcao && !ehRecepcao, profile?.id);
     const [buscaAlunoAberta, setBuscaAlunoAberta] = useState(false);
     const [alvoProntuario, setAlvoProntuario] = useState<AlvoProntuario | null>(null);
     useEffect(() => {
