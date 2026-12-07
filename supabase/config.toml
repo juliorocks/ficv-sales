@@ -434,3 +434,6 @@ verify_jwt = false
 verify_jwt = false
 [functions.sponte-baixa]
 verify_jwt = false
+
+[functions.matricula-aceite]
+verify_jwt = false
