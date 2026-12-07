@@ -15,6 +15,8 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
 import { parteNome } from '@/utils/cursoNome'
 import { ATALHOS, SituacaoBadge } from './BuscaAlunoGlobal'
+import { TicketDetail } from '../tickets/TicketDetail'
+import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
@@ -581,16 +583,30 @@ function Financeiro({ p }: { p: any[] }) {
 }
 
 function Atendimento({ d }: { d: any }) {
+  const [ticket, setTicket] = useState<Ticket | null>(null)
+  const [abrindo, setAbrindo] = useState<string | null>(null)
+  const abrir = async (id: string) => {
+    setAbrindo(id)
+    try {
+      const { data, error } = await withTimeout(
+        supabase.from('tickets').select('*, atendente:profiles!tickets_atendente_id_fkey(full_name), curso:courses(name, type)').eq('id', id).single(),
+        12000, 'chamado')
+      if (error || !data) throw error ?? new Error('vazio')
+      setTicket(data as Ticket)
+    } catch { showError('Não foi possível abrir o chamado.') } finally { setAbrindo(null) }
+  }
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Bloco titulo={`Chamados (${d.chamados.length})`}>
         {d.chamados.length === 0 ? <Vazio>Nenhum chamado.</Vazio> : d.chamados.map((t: any) => (
-          <div key={t.id} className="border-t border-[var(--border)] pt-2 first:border-0 first:pt-0">
-            <p className="text-sm text-[var(--text-main)]">{t.protocolo} · {t.titulo}</p>
+          <button key={t.id} type="button" onClick={() => abrir(t.id)} disabled={abrindo === t.id}
+            className="block w-full rounded-lg border-t border-[var(--border)] px-2 py-2 text-left first:border-0 hover:bg-[var(--bg-card-hover)]">
+            <p className="text-sm text-[var(--text-main)]">{t.protocolo} · {t.titulo}{abrindo === t.id && ' …'}</p>
             <p className="text-xs text-[var(--text-muted)]">{t.categoria} · {t.status} · {brData(t.criado)}</p>
-          </div>
+          </button>
         ))}
       </Bloco>
+      {ticket && <TicketDetail ticket={ticket} onClose={() => setTicket(null)} />}
       <Bloco titulo={`Comercial (${d.leads.length})`}>
         {d.leads.length === 0 ? <Vazio>Sem lead ligado a este aluno.</Vazio> : d.leads.map((l: any) => (
           <p key={l.id} className="text-sm text-[var(--text-main)]">{l.nome} · {l.etapa ?? '—'} · {brData(l.criado)}</p>
