@@ -4,8 +4,9 @@
  * Dados pelas RPCs aluno_buscar e aluno_prontuario (SECURITY DEFINER, checam o papel).
  */
 import React, { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
-import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft } from 'lucide-react'
+import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { useDebounce } from '@/hooks/use-debounce'
@@ -43,17 +44,99 @@ type Resumo = Record<string, number | string | null>
 const nf = (v: unknown) => Number(v ?? 0).toLocaleString('pt-BR')
 const pct = (a: unknown, b: unknown) => (Number(b) ? `${Math.round((Number(a) / Number(b)) * 100)}%` : '–')
 
-function Numero({ icon: Icon, titulo, valor, nota, tom = 'text-primary' }: { icon: React.ElementType; titulo: string; valor: string; nota?: string; tom?: string }) {
+function Numero({ icon: Icon, titulo, valor, nota, tom = 'text-primary', onClick }: { icon: React.ElementType; titulo: string; valor: string; nota?: string; tom?: string; onClick?: () => void }) {
   return (
-    <div className="glass-card p-4">
+    <button type="button" onClick={onClick} className="glass-card p-4 text-left transition hover:ring-2 hover:ring-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"><Icon className={`h-4 w-4 ${tom}`} />{titulo}</div>
       <p className="mt-2 text-2xl font-bold text-[var(--text-main)]">{valor}</p>
       {nota && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{nota}</p>}
-    </div>
+    </button>
   )
 }
 
-function ResumoAlunos() {
+
+type LinhaAluno = { aluno_id: number; nome: string | null; cpf: string | null; ra: string | null; celular: string | null; email: string | null; situacao: string | null; curso: string | null; total: number }
+const TAM = 50
+
+function ListaSegmento({ segmento, titulo, onFechar, onAbrir }: { segmento: string; titulo: string; onFechar: () => void; onAbrir: (id: number) => void }) {
+  const [q, setQ] = useState('')
+  const [linhas, setLinhas] = useState<LinhaAluno[]>([])
+  const [total, setTotal] = useState(0)
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState(false)
+  const qd = useDebounce(q, 350)
+
+  async function buscar(offset: number, limite = TAM): Promise<LinhaAluno[]> {
+    const { data, error } = await withTimeout(supabase.rpc('alunos_lista', { p_segmento: segmento, p_q: qd || null, p_limit: limite, p_offset: offset }), 30000, 'Lista')
+    if (error) throw error
+    return (data ?? []) as LinhaAluno[]
+  }
+  useEffect(() => {
+    let vivo = true
+    setCarregando(true); setErro(false)
+    buscar(0).then((r) => { if (vivo) { setLinhas(r); setTotal(r[0] ? Number(r[0].total) : 0) } })
+      .catch(() => vivo && setErro(true)).finally(() => vivo && setCarregando(false))
+    return () => { vivo = false }
+  }, [segmento, qd])
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onFechar])
+
+  async function maisUm() {
+    setCarregando(true)
+    try { const r = await buscar(linhas.length); setLinhas((a) => [...a, ...r]) } catch { setErro(true) } finally { setCarregando(false) }
+  }
+  async function csv() {
+    setCarregando(true)
+    try {
+      const r = await buscar(0, 6000)
+      const cel = (v: string | null) => `"${(v ?? '').replace(/"/g, '""')}"`
+      const txt = ['Nome;CPF;RA;Celular;E-mail;Situação;Curso', ...r.map((a) => [a.nome, a.cpf, a.ra, a.celular, a.email, a.situacao, a.curso].map(cel).join(';'))].join('\n')
+      const url = URL.createObjectURL(new Blob(['\ufeff' + txt], { type: 'text/csv;charset=utf-8' }))
+      const el = document.createElement('a'); el.href = url; el.download = `alunos-${segmento}.csv`; el.click(); URL.revokeObjectURL(url)
+    } catch { setErro(true) } finally { setCarregando(false) }
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar() }}>
+      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-[var(--border)] p-4">
+          <div className="mr-auto">
+            <h3 className="text-lg font-bold text-[var(--text-main)]">{titulo}</h3>
+            <p className="text-xs text-[var(--text-muted)]">{carregando && !linhas.length ? 'Carregando…' : `${total.toLocaleString('pt-BR')} aluno${total === 1 ? '' : 's'}${qd ? ' na busca' : ''}`}</p>
+          </div>
+          <button type="button" onClick={csv} disabled={carregando || !total} className="flex items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-main)] hover:bg-white/5 disabled:opacity-50"><Download className="h-3.5 w-3.5" />CSV</button>
+          <button type="button" onClick={onFechar} className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/5" aria-label="Fechar"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="border-b border-[var(--border)] p-3">
+          <Inp placeholder="Filtrar esta lista por nome ou CPF" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div className="flex-1 overflow-y-auto p-2">
+          {erro && <p className="p-4 text-sm text-red-500">Não foi possível carregar a lista.</p>}
+          {!erro && !carregando && linhas.length === 0 && <Vazio>Nenhum aluno nesta lista.</Vazio>}
+          {linhas.map((a) => (
+            <button key={a.aluno_id} type="button" onClick={() => onAbrir(a.aluno_id)} className="w-full rounded-lg px-3 py-2 text-left hover:bg-[var(--bg-card-hover)]">
+              <p className="text-sm font-medium text-[var(--text-main)]">{a.nome ?? `Aluno ${a.aluno_id}`}</p>
+              <p className="text-xs text-[var(--text-muted)]">{[a.curso, a.situacao, a.ra && `RA ${a.ra}`, a.cpf && mascaraCpf(a.cpf), a.celular].filter(Boolean).join(' · ')}</p>
+            </button>
+          ))}
+          {linhas.length < total && (
+            <button type="button" onClick={maisUm} disabled={carregando} className="mx-auto my-3 block rounded-lg border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-main)] hover:bg-white/5 disabled:opacity-50">
+              {carregando ? 'Carregando…' : `Mostrar mais (${(total - linhas.length).toLocaleString('pt-BR')} restantes)`}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+function ResumoAlunos({ onAbrir }: { onAbrir: (id: number) => void }) {
+  const [aberto, setAberto] = useState<{ segmento: string; titulo: string } | null>(null)
+  const abrir = (segmento: string, titulo: string) => () => setAberto({ segmento, titulo })
   const { data: r, isLoading, error } = useQuery({
     queryKey: ['alunos-resumo'],
     staleTime: 5 * 60_000,
@@ -67,22 +150,24 @@ function ResumoAlunos() {
   if (error || !r) return <p className="text-sm text-[var(--text-muted)]">Não foi possível carregar o resumo.</p>
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        <Numero icon={Users} titulo="Total na base" valor={nf(r.total_base)} nota={`${nf(r.cadastro_ativo)} ativos · ${nf(r.cadastro_inativo)} inativos`} />
-        <Numero icon={UserCheck} tom="text-emerald-500" titulo="Matriculados (vigentes)" valor={nf(r.vigentes)} nota={`${pct(r.vigentes, r.total_base)} da base`} />
-        <Numero icon={GraduationCap} titulo="Vigentes por nível" valor={`${nf(r.vigentes_graduacao)} / ${nf(r.vigentes_pos)}`} nota="graduação / pós-graduação" />
-        <Numero icon={Clock} tom="text-amber-500" titulo="Pré-matrícula" valor={nf(r.pre_matricula)} nota={`${nf(r.trancados)} trancados`} />
-        <Numero icon={Archive} tom="text-slate-400" titulo="Encerrados" valor={nf(r.encerrados)} nota="concluíram ou terminaram o período" />
-        <Numero icon={UserX} tom="text-red-500" titulo="Cancelados e rescindidos" valor={nf(Number(r.cancelados) + Number(r.rescindidos))} nota={`${nf(r.cancelados)} cancelados · ${nf(r.rescindidos)} rescindidos`} />
-        <Numero icon={Globe} tom="text-sky-500" titulo="Vigentes com acesso ao Portal" valor={nf(r.vigentes_com_portal)} nota={`${pct(r.vigentes_com_portal, r.vigentes)} dos vigentes`} />
-        <Numero icon={AlertTriangle} tom="text-orange-500" titulo="Vigentes inadimplentes" valor={nf(r.vigentes_inadimplentes)} nota={`${pct(r.vigentes_inadimplentes, r.vigentes)} dos vigentes`} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Numero icon={Users} onClick={abrir('total', 'Total na base')} titulo="Total na base" valor={nf(r.total_base)} nota={`${nf(r.cadastro_ativo)} ativos · ${nf(r.cadastro_inativo)} inativos`} />
+        <Numero icon={UserCheck} tom="text-emerald-500" onClick={abrir('vigentes', 'Matriculados (vigentes)')} titulo="Matriculados (vigentes)" valor={nf(r.vigentes)} nota={`${pct(r.vigentes, r.total_base)} da base`} />
+        <Numero icon={GraduationCap} onClick={abrir('vigentes_graduacao', 'Vigentes na graduação')} titulo="Vigentes na graduação" valor={nf(r.vigentes_graduacao)} nota={`${pct(r.vigentes_graduacao, r.vigentes)} dos vigentes`} />
+        <Numero icon={GraduationCap} tom="text-violet-500" onClick={abrir('vigentes_pos', 'Vigentes na pós-graduação')} titulo="Vigentes na pós-graduação" valor={nf(r.vigentes_pos)} nota={`${pct(r.vigentes_pos, r.vigentes)} dos vigentes`} />
+        <Numero icon={Clock} tom="text-amber-500" onClick={abrir('pre_e_trancados', 'Pré-matrícula e trancados')} titulo="Pré-matrícula" valor={nf(r.pre_matricula)} nota={`${nf(r.trancados)} trancados`} />
+        <Numero icon={Archive} tom="text-slate-400" onClick={abrir('encerrados', 'Encerrados')} titulo="Encerrados" valor={nf(r.encerrados)} nota="concluíram ou terminaram o período" />
+        <Numero icon={UserX} tom="text-red-500" onClick={abrir('cancelados_rescindidos', 'Cancelados e rescindidos')} titulo="Cancelados e rescindidos" valor={nf(Number(r.cancelados) + Number(r.rescindidos))} nota={`${nf(r.cancelados)} cancelados · ${nf(r.rescindidos)} rescindidos`} />
+        <Numero icon={Globe} tom="text-sky-500" onClick={abrir('vigentes_com_portal', 'Vigentes com acesso ao Portal')} titulo="Vigentes com acesso ao Portal" valor={nf(r.vigentes_com_portal)} nota={`${pct(r.vigentes_com_portal, r.vigentes)} dos vigentes`} />
+        <Numero icon={AlertTriangle} tom="text-orange-500" onClick={abrir('vigentes_inadimplentes', 'Vigentes inadimplentes')} titulo="Vigentes inadimplentes" valor={nf(r.vigentes_inadimplentes)} nota={`${pct(r.vigentes_inadimplentes, r.vigentes)} dos vigentes`} />
       </div>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
-        <span className="flex items-center gap-1"><UserPlus className="h-3 w-3" />{nf(r.novos_30d)} cadastros novos nos últimos 30 dias</span>
-        {Number(r.vigentes_sem_email) > 0 && <span>{nf(r.vigentes_sem_email)} vigentes sem e-mail</span>}
-        {Number(r.vigentes_sem_cpf) > 0 && <span>{nf(r.vigentes_sem_cpf)} vigentes sem CPF</span>}
+        <button type="button" onClick={abrir('novos_30d', 'Cadastros novos (30 dias)')} className="flex items-center gap-1 hover:text-primary hover:underline"><UserPlus className="h-3 w-3" />{nf(r.novos_30d)} cadastros novos nos últimos 30 dias</button>
+        {Number(r.vigentes_sem_email) > 0 && <button type="button" onClick={abrir('vigentes_sem_email', 'Vigentes sem e-mail')} className="hover:text-primary hover:underline">{nf(r.vigentes_sem_email)} vigentes sem e-mail</button>}
+        {Number(r.vigentes_sem_cpf) > 0 && <button type="button" onClick={abrir('vigentes_sem_cpf', 'Vigentes sem CPF')} className="hover:text-primary hover:underline">{nf(r.vigentes_sem_cpf)} vigentes sem CPF</button>}
         {r.atualizado_em && <span>Cadastro do Sponte lido em {new Date(String(r.atualizado_em)).toLocaleDateString('pt-BR')}</span>}
       </p>
+      {aberto && <ListaSegmento segmento={aberto.segmento} titulo={aberto.titulo} onFechar={() => setAberto(null)} onAbrir={(id) => { setAberto(null); onAbrir(id) }} />}
     </div>
   )
 }
@@ -123,7 +208,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
         <p className="text-sm text-[var(--text-muted)]">Os números da base e, ao buscar, tudo do aluno em um lugar: cadastro, matrículas, notas, financeiro e atendimento.</p>
       </div>
 
-      {alunoId == null && <ResumoAlunos />}
+      {alunoId == null && <ResumoAlunos onAbrir={(id) => { setAlunoId(id); setAba('resumo') }} />}
 
       <div className="relative">
         <Search className="absolute left-4 top-3.5 h-5 w-5 text-[var(--text-muted)]" />
