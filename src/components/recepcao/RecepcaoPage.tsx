@@ -313,8 +313,8 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                                     {p.destino === "comercial" ? `Enviado ao Comercial (lead #${p.lead_id})` : `Enviado à Secretaria (chamado #${p.ticket_id})`}
                                 </p>
                             ) : (<>
-                                <button type="button" onClick={() => encaminhar(p, "comercial")} className="rounded-xl bg-primary px-4 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-90">Enviar ao Comercial</button>
-                                <button type="button" onClick={() => encaminhar(p, "secretaria")} className="rounded-xl bg-violet-600 px-4 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-90">Enviar à Secretaria</button>
+                                <button type="button" onClick={() => encaminhar(p, "comercial")} disabled={p.status === "atendido"} title={p.status === "atendido" ? "Já atendido" : undefined} className="disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:opacity-40 rounded-xl bg-primary px-4 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-90">Enviar ao Comercial</button>
+                                <button type="button" onClick={() => encaminhar(p, "secretaria")} disabled={p.status === "atendido"} title={p.status === "atendido" ? "Já atendido" : undefined} className="disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:opacity-40 rounded-xl bg-violet-600 px-4 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-90">Enviar à Secretaria</button>
                             </>)}
                         </div>
                     </div>
