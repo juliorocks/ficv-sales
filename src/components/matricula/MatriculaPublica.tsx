@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Download, FileText, Loader2, ShieldCheck } from 'lucide-react'
 import { ContratoView } from './ContratoView'
 
@@ -73,6 +73,8 @@ async function baixarPdf(matriculaId: string, numero: number) {
 
 export function MatriculaPublica() {
   const { slug } = useParams()
+  const [busca] = useSearchParams()
+  const retomarId = busca.get('m')
   const [oferta, setOferta] = useState<any>(null)
   const [erroOferta, setErroOferta] = useState('')
   const [etapa, setEtapa] = useState<'dados' | 'contrato' | 'pronto'>('dados')
@@ -86,16 +88,26 @@ export function MatriculaPublica() {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const caixa = useRef<HTMLDivElement>(null)
+  const [pendente, setPendente] = useState<{ id: string; numero: number } | null>(null)
 
   useEffect(() => {
     document.title = 'Matrícula · FICV'
     chamar({ action: 'oferta', slug }).then(d => setOferta(d.oferta)).catch(e => setErroOferta(e.message))
-  }, [slug])
+    // link de "finalize sua matrícula": volta de onde parou
+    if (retomarId) chamar({ action: 'retomar', matricula_id: retomarId }).then(d => {
+      if (d.estado === 'aguardando_aceite') {
+        setContrato(d); setAluno({ ...VAZIA, ...d.aluno }); setEResp(d.responsavel_e_aluno); if (d.responsavel) setResp({ ...VAZIA, ...d.responsavel }); setEtapa('contrato')
+      } else if (d.estado === 'aguardando_pagamento') {
+        setContrato({ matricula_id: retomarId, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pronto')
+      } else if (d.estado === 'ativa') setErroOferta('Sua matrícula já está ativa. Acesse o Portal do Aluno.')
+    }).catch(e => setErro(e.message))
+  }, [slug, retomarId])
 
   const seguir = async () => {
     setErro(''); setOcupado(true)
     try {
-      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp })
+      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin })
+      if (d.ja_assinada) { setContrato({ matricula_id: d.matricula_id, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pronto'); return }
       setContrato(d); setEtapa('contrato'); setAba(0); setLido(false); setConcordo(false); window.scrollTo({ top: 0 })
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
   }
@@ -171,10 +183,10 @@ export function MatriculaPublica() {
         <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center space-y-4">
           <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
           <h2 className="text-xl font-bold text-slate-900">Contrato assinado</h2>
-          <p className="text-slate-600 text-sm">Matrícula nº {contrato.numero}. Guarde o PDF assinado com o comprovante do aceite. Depois você também poderá baixá-lo no Portal do Aluno, em Meu Cadastro.</p>
+          <p className="text-slate-600 text-sm">Matrícula nº {contrato.numero}. Baixe o PDF assinado, com o comprovante do aceite. Depois da confirmação do pagamento, seu acesso ao Portal do Aluno é liberado e o contrato fica lá, em Cadastro, para baixar quando quiser.</p>
           <button onClick={() => baixarPdf(contrato.matricula_id, contrato.numero).catch(e => setErro(e.message))} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 text-white font-semibold px-6 py-3"><Download className="w-4 h-4" /> Baixar contrato assinado (PDF)</button>
           {erro && <p className="text-sm text-red-600">{erro}</p>}
-          <p className="text-xs text-slate-500">Próximo passo: o pagamento da matrícula (em breve por aqui). Nossa equipe entra em contato pelo WhatsApp informado.</p>
+          <p className="text-xs text-slate-500">Falta o pagamento para confirmar a matrícula. Enviamos um e-mail com o link para voltar aqui quando quiser; se precisar de ajuda, nossa equipe fala com você pelo WhatsApp informado.</p>
         </div>
       )}
     </Casca>

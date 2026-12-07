@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Download, Plus, Save, X } from 'lucide-react'
+import { BellRing, Check, Copy, Download, MessageCircle, Plus, Save, X, XCircle } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { showError, showSuccess } from '@/utils/toast'
@@ -88,12 +88,92 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
   )
 }
 
+async function admin(body: Record<string, unknown>) {
+  await supabase.auth.getSession()
+  const { data, error } = await supabase.functions.invoke('matricula-admin', { body })
+  if (error) { const ctx = await (error as any).context?.json?.().catch(() => null); throw new Error(ctx?.error ?? 'Não foi possível agora.') }
+  if (data?.error) throw new Error(data.error)
+  return data
+}
+const ha = (iso: string) => { const h = (Date.now() - new Date(iso).getTime()) / 3600_000; return h < 1 ? 'menos de 1 h' : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} dias` }
+const telWa = (t?: string) => { const d = (t ?? '').replace(/\D/g, ''); return d ? `https://wa.me/${d.startsWith('55') ? d : '55' + d}` : null }
+
+function Pendentes() {
+  const qc = useQueryClient()
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const q = useQuery({
+    queryKey: ['mat-pendentes'], refetchInterval: 60_000,
+    queryFn: async () => {
+      const [{ data: ms, error }, { data: cfg }] = await Promise.all([
+        withTimeout(supabase.from('mat_matriculas').select('id,numero,status,aluno,criado_em,atualizado_em,condicoes,lembretes,ultimo_lembrete_em').in('status', ['aguardando_aceite', 'aguardando_pagamento']).order('atualizado_em', { ascending: true }).limit(500), 15000, 'Pendentes'),
+        supabase.from('mat_config').select('lembretes_ativo,max_lembretes').eq('id', 1).maybeSingle(),
+      ])
+      if (error) throw error
+      return { ms: ms ?? [], cfg }
+    },
+  })
+  const recarregar = () => qc.invalidateQueries({ queryKey: ['mat-pendentes'] })
+  const exec = async (id: string, body: Record<string, unknown>, ok: string) => {
+    setOcupado(id)
+    try { await admin({ ...body, id }); toast.success(ok); recarregar() } catch (e) { toast.error((e as Error).message) } finally { setOcupado(null) }
+  }
+  const alternar = async () => {
+    await supabase.auth.getSession()
+    const { data, error } = await supabase.from('mat_config').update({ lembretes_ativo: !q.data?.cfg?.lembretes_ativo }).eq('id', 1).select('id')
+    if (error || !data?.length) toast.error('Só o admin liga os lembretes.'); else recarregar()
+  }
+  const ms = q.data?.ms ?? []
+  const semAssinar = ms.filter((m: any) => m.status === 'aguardando_aceite').length
+  const semPagar = ms.length - semAssinar
+  const ligado = !!q.data?.cfg?.lembretes_ativo
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="glass-card p-4"><p className="text-2xl font-bold">{semAssinar}</p><p className="text-xs text-[var(--text-muted)]">Começaram e não assinaram</p></div>
+        <div className="glass-card p-4"><p className="text-2xl font-bold">{semPagar}</p><p className="text-xs text-[var(--text-muted)]">Assinaram e não pagaram</p></div>
+        <div className="glass-card flex items-center justify-between gap-3 p-4">
+          <div><p className="flex items-center gap-1.5 text-sm font-semibold"><BellRing className="h-4 w-4" /> Lembretes automáticos</p><p className="text-xs text-[var(--text-muted)]">E-mail em até {q.data?.cfg?.max_lembretes ?? 4} avisos (2 h, 1, 3 e 4 dias depois), das 7h às 21h.</p></div>
+          <button onClick={alternar} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${ligado ? 'bg-emerald-600 text-white' : 'btn-pill'}`}>{ligado ? 'Ligado' : 'Desligado'}</button>
+        </div>
+      </div>
+      <p className="text-xs text-[var(--text-muted)]">Quem está aqui ainda NÃO é aluno: só vira aluno (conta no Portal) quando o pagamento é confirmado. Em 14 dias sem avanço a matrícula expira.</p>
+      <div className="glass-card overflow-x-auto p-0">
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="p-3">Etapa</th><th>Parado há</th><th>Pessoa</th><th>Curso</th><th>Lembretes</th><th></th></tr></thead>
+          <tbody>
+            {ms.map((m: any) => {
+              const wa = telWa(m.aluno?.telefone)
+              return (
+                <tr key={m.id} className="border-t border-[var(--border-subtle)] align-top">
+                  <td className="p-3">{m.status === 'aguardando_aceite' ? <span className="text-amber-500">Não assinou</span> : <span className="text-sky-500">Assinou, sem pagar</span>}<div className="text-[10px] text-[var(--text-muted)]">nº {m.numero}</div></td>
+                  <td>{ha(m.atualizado_em)}</td>
+                  <td>{m.aluno?.nome}<div className="text-xs text-[var(--text-muted)]">{m.aluno?.email}</div></td>
+                  <td>{m.condicoes?.oferta?.curso}</td>
+                  <td className="text-xs">{m.lembretes} {m.ultimo_lembrete_em ? `· último há ${ha(m.ultimo_lembrete_em)}` : ''}</td>
+                  <td className="whitespace-nowrap">
+                    {wa && <a className="inline-block p-2" href={wa} target="_blank" rel="noreferrer" title="Chamar no WhatsApp"><MessageCircle className="h-4 w-4" /></a>}
+                    <button className="p-2 disabled:opacity-40" disabled={ocupado === m.id} title="Enviar lembrete por e-mail agora" onClick={() => exec(m.id, { action: 'lembrete' }, 'Lembrete enviado.')}><BellRing className="h-4 w-4" /></button>
+                    {m.status === 'aguardando_pagamento' && <button className="p-2 text-emerald-500 disabled:opacity-40" disabled={ocupado === m.id} title="Confirmar pagamento (baixa manual): cria o acesso ao Portal" onClick={() => { if (window.confirm(`Confirmar o pagamento de ${m.aluno?.nome}? Isso cria o acesso ao Portal e envia o e-mail de boas-vindas.`)) exec(m.id, { action: 'confirmar_pagamento', forma: 'manual' }, 'Pagamento confirmado: aluno ativo.') }}><Check className="h-4 w-4" /></button>}
+                    <button className="p-2 text-red-400 disabled:opacity-40" disabled={ocupado === m.id} title="Cancelar esta matrícula" onClick={() => { if (window.confirm('Cancelar esta matrícula em aberto?')) exec(m.id, { action: 'cancelar' }, 'Matrícula cancelada.') }}><XCircle className="h-4 w-4" /></button>
+                  </td>
+                </tr>
+              )
+            })}
+            {!q.isLoading && !ms.length && <tr><td colSpan={6} className="p-6 text-center text-[var(--text-muted)]">Nenhuma matrícula pendente.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function Matriculas() {
   const q = useQuery({
     queryKey: ['mat-matriculas-admin'],
     queryFn: async () => {
       const [{ data: ms }, { data: acs }] = await Promise.all([
-        withTimeout(supabase.from('mat_matriculas').select('id,numero,status,aluno,criado_em,condicoes').order('criado_em', { ascending: false }).limit(300), 15000, 'Matrículas'),
+        withTimeout(supabase.from('mat_matriculas').select('id,numero,status,aluno,criado_em,condicoes').in('status', ['ativa', 'cancelada', 'expirada']).order('criado_em', { ascending: false }).limit(300), 15000, 'Matrículas'),
         withTimeout(supabase.from('contrato_aceites').select('matricula_id,aceito_em,ip,pdf_path'), 15000, 'Aceites'),
       ])
       return (ms ?? []).map((m: any) => ({ ...m, aceite: (acs ?? []).find((a: any) => a.matricula_id === m.id) }))
@@ -119,7 +199,7 @@ function Matriculas() {
               <td>{m.aceite?.pdf_path && <button className="p-2" title="Baixar PDF" onClick={() => baixar(m.id, m.numero)}><Download className="h-4 w-4" /></button>}</td>
             </tr>
           ))}
-          {!q.isLoading && !q.data?.length && <tr><td colSpan={6} className="p-6 text-center text-[var(--text-muted)]">Nenhuma matrícula ainda.</td></tr>}
+          {!q.isLoading && !q.data?.length && <tr><td colSpan={6} className="p-6 text-center text-[var(--text-muted)]">Nenhuma matrícula confirmada ainda.</td></tr>}
         </tbody>
       </table>
     </div>
@@ -128,7 +208,7 @@ function Matriculas() {
 
 export function OfertasAdmin() {
   const qc = useQueryClient()
-  const [sub, setSub] = useState<'ofertas' | 'matriculas'>('ofertas')
+  const [sub, setSub] = useState<'ofertas' | 'pendentes' | 'matriculas'>('ofertas')
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<'todas' | 'abertas' | 'pendentes'>('todas')
   const [edit, setEdit] = useState<Oferta | null>(null)
@@ -153,10 +233,10 @@ export function OfertasAdmin() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {([['ofertas', 'Ofertas de matrícula'], ['matriculas', 'Matrículas realizadas']] as const).map(([k, t]) => <button key={k} onClick={() => setSub(k)} className={`rounded-full px-4 py-1.5 text-sm ${sub === k ? 'bg-[var(--text-main)] text-[var(--bg-main)]' : 'btn-pill'}`}>{t}</button>)}
+        {([['ofertas', 'Ofertas de matrícula'], ['pendentes', 'Pendentes'], ['matriculas', 'Matrículas']] as const).map(([k, t]) => <button key={k} onClick={() => setSub(k)} className={`rounded-full px-4 py-1.5 text-sm ${sub === k ? 'bg-[var(--text-main)] text-[var(--bg-main)]' : 'btn-pill'}`}>{t}</button>)}
         {sub === 'ofertas' && <Btn className="ml-auto" onClick={nova}><Plus className="mr-1 inline h-4 w-4" />Nova oferta</Btn>}
       </div>
-      {sub === 'matriculas' ? <Matriculas /> : edit ? (
+      {sub === 'pendentes' ? <Pendentes /> : sub === 'matriculas' ? <Matriculas /> : edit ? (
         <Editor key={edit.id} o={edit} onFechar={() => setEdit(null)} onSalvo={() => { qc.invalidateQueries({ queryKey: ['mat-ofertas-admin'] }); setEdit(null) }} />
       ) : (
         <>

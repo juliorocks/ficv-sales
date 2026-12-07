@@ -5,12 +5,14 @@
 //   aceitar  { matricula_id, texto_hash, concordo, papel? }
 //                                               -> renderiza DE NOVO no servidor, confere o hash que o aluno viu, grava o aceite
 //                                                  (IP, agente, texto exato), gera o PDF com comprovante e guarda no bucket `contratos`
+//   retomar  { matricula_id }                   -> estado de uma matrícula em aberto (link de carrinho abandonado)
 //   pdf      { matricula_id }                   -> link temporário do PDF (só depois do aceite)
 // O texto aceito é sempre o renderizado aqui (a regra é a mesma do navegador: _shared/contratoRender.ts).
 import { pg } from "../_shared/db.ts";
 import { DadosContrato, montarVariaveis, OfertaContrato, Pessoa, renderContrato } from "../_shared/contratoRender.ts";
 import { gerarPdfContrato } from "../_shared/contratoPdf.ts";
 import { cpfMascara } from "../_shared/contratoRender.ts";
+import { emailAssinou } from "../_shared/matricula.ts";
 
 const cors = {
     "Access-Control-Allow-Origin": "*",
@@ -59,7 +61,7 @@ function ofertaDeLinha(x: any): OfertaContrato {
         min_alunos: x.min_alunos, prazo_min_alunos: x.prazo_min_alunos, prazo_restituicao_dias: x.prazo_restituicao_dias,
     };
 }
-const COLS = "id,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,empresa";
+const COLS = "id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,empresa";
 
 /** Modelo publicado mais novo; sem nenhum publicado usa o rascunho mais novo (marcado como teste no comprovante). */
 async function modeloVigente(db: any, empresa: string) {
@@ -113,16 +115,39 @@ Deno.serve(async (req) => {
 
             const oferta = ofertaDeLinha(o);
             const dataRef = new Date().toISOString();
-            const { data: m, error } = await db.from("mat_matriculas").insert({
-                oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno,
-                condicoes: { oferta, cupom_pct: cupomPct, data_ref: dataRef, modelo_id: modelo.id, modelo_rascunho: !modelo.publicado_em },
-                cupom: cupomPct == null ? null : String(cupomPct),
-            }).select("id,numero").single();
-            if (error) return j({ error: "Não foi possível iniciar a matrícula." }, 500);
+            const base = /^https:\/\/[a-z0-9.-]+\.(cidadeviva\.org|ficv\.edu\.br|vercel\.app)$/i.test(str(body.base, 100)) ? str(body.base, 100) : null;
+            const condicoes = { oferta, cupom_pct: cupomPct, data_ref: dataRef, modelo_id: modelo.id, modelo_rascunho: !modelo.publicado_em, slug: o.slug ?? null, base_url: base };
+
+            // já existe matrícula desta pessoa nesta oferta? retoma em vez de duplicar
+            const { data: ja } = await db.from("mat_matriculas").select("id,numero,status,criado_em").eq("oferta_id", o.id).eq("aluno->>cpf", aluno.cpf).in("status", ["aguardando_aceite", "aguardando_pagamento", "ativa"]).maybeSingle();
+            if (ja?.status === "ativa") return j({ error: "Você já está matriculado(a) neste curso. Acesse o Portal do Aluno." }, 409);
+            if (ja?.status === "aguardando_pagamento") return j({ matricula_id: ja.id, numero: ja.numero, ja_assinada: true });
+            let m: { id: string; numero: number };
+            if (ja) {
+                const { error } = await db.from("mat_matriculas").update({ aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), atualizado_em: dataRef }).eq("id", ja.id).eq("status", "aguardando_aceite");
+                if (error) return j({ error: "Não foi possível retomar a matrícula." }, 500);
+                m = ja;
+            } else {
+                const { data, error } = await db.from("mat_matriculas").insert({ oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct) }).select("id,numero").single();
+                if (error) return j({ error: "Não foi possível iniciar a matrícula." }, 500);
+                m = data;
+            }
 
             const { textos, faltando } = renderTudo(modelo, { aluno, responsavel: resp, responsavel_e_aluno: eAluno, oferta, matricula_numero: m.numero, cupom_pct: cupomPct, data: new Date(dataRef) });
             const hash = await sha256(textos.join("\n\n=====\n\n"));
             return j({ matricula_id: m.id, numero: m.numero, titulo: modelo.titulo, textos, hash, faltando, teste: !modelo.publicado_em });
+        }
+
+        if (acao === "retomar") {
+            if (!UUID.test(str(body.matricula_id))) return j({ error: "Link inválido." }, 400);
+            const { data: m } = await db.from("mat_matriculas").select("*").eq("id", body.matricula_id).maybeSingle();
+            if (!m || m.status === "expirada" || m.status === "cancelada") return j({ error: "Esta matrícula não está mais disponível. Comece uma nova." }, 404);
+            if (m.status !== "aguardando_aceite") return j({ estado: m.status, numero: m.numero, oferta: { nome: m.condicoes?.oferta?.curso } });
+            const cond = m.condicoes;
+            const { data: modelo } = await db.from("contrato_modelos").select("id,titulo,corpo,anexos,hash,versao,publicado_em,empresa").eq("id", cond.modelo_id).single();
+            const { textos, faltando } = renderTudo(modelo, { aluno: m.aluno, responsavel: m.responsavel, responsavel_e_aluno: m.responsavel_e_aluno, oferta: cond.oferta, matricula_numero: m.numero, cupom_pct: cond.cupom_pct, data: new Date(cond.data_ref) });
+            const hash = await sha256(textos.join("\n\n=====\n\n"));
+            return j({ estado: "aguardando_aceite", matricula_id: m.id, numero: m.numero, titulo: modelo.titulo, textos, hash, faltando, teste: !modelo.publicado_em, aluno: m.aluno, responsavel: m.responsavel, responsavel_e_aluno: m.responsavel_e_aluno });
         }
 
         if (acao === "aceitar" || acao === "pdf") {
@@ -141,7 +166,7 @@ Deno.serve(async (req) => {
 
             if (body.concordo !== true) return j({ error: "É preciso concordar com o contrato." }, 400);
             if (m.status !== "aguardando_aceite") return j({ error: "Esta matrícula já foi assinada ou não está mais disponível." }, 409);
-            if (Date.now() - new Date(m.criado_em).getTime() > 24 * 3600_000) return j({ error: "Esta matrícula expirou. Comece de novo." }, 410);
+            if (Date.now() - new Date(m.criado_em).getTime() > 14 * 86400_000) return j({ error: "Esta matrícula expirou. Comece de novo." }, 410);
 
             const cond = m.condicoes;
             const { data: modelo } = await db.from("contrato_modelos").select("id,titulo,corpo,anexos,hash,versao,publicado_em,empresa").eq("id", cond.modelo_id).single();
@@ -177,6 +202,7 @@ Deno.serve(async (req) => {
                 else console.error("upload pdf:", eUp.message);
             } catch (e) { console.error("pdf:", (e as Error).message); }
 
+            await emailAssinou(m);
             return j({ ok: true, numero: m.numero, aceito_em: aceitoEm, hash, pdf: pdfOk });
         }
 
