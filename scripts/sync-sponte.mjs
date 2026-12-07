@@ -406,7 +406,7 @@ async function syncFotos(limite = 1500) {
     const todos = [];
     for (let off = 0; ; off += 1000) { const r = await get(`ac_alunos?select=aluno_id&limit=1000&offset=${off}&order=aluno_id`); todos.push(...r.map(x => x.aluno_id)); if (r.length < 1000) break; }
     const feitos = new Map();
-    for (let off = 0; ; off += 1000) { const r = await get(`ac_alunos_foto?select=aluno_id,lida_em,origem&limit=1000&offset=${off}&order=aluno_id`); r.forEach(x => { feitos.set(x.aluno_id, x.origem === 'secretaria' ? Infinity : Date.parse(x.lida_em)); }); if (r.length < 1000) break; }
+    for (let off = 0; ; off += 1000) { const r = await get(`ac_alunos_foto?select=aluno_id,lida_em,origem&limit=1000&offset=${off}&order=aluno_id`); r.forEach(x => { feitos.set(x.aluno_id, (x.origem === 'secretaria' || x.origem === 'portal') ? Infinity : Date.parse(x.lida_em)); }); if (r.length < 1000) break; }
     const mu = new Map();
     for (let off = 0; ; off += 1000) { const r = await get(`ac_moodle_usuarios?select=aluno_id,moodle_user_id&moodle_user_id=not.is.null&limit=1000&offset=${off}&order=aluno_id`); r.forEach(x => mu.set(x.aluno_id, x.moodle_user_id)); if (r.length < 1000) break; }
     const velho = Date.now() - 30 * 864e5;

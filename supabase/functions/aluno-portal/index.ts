@@ -83,7 +83,21 @@ Deno.serve(async (req) => {
             return j(r.body, r.status);
         }
 
-        if (action === "foto") return j({ foto: await alunoFoto(A) });
+        if (action === "foto") {
+            // nossa foto primeiro (aluno, secretaria ou Moodle); sem registro, a do app do Sponte
+            const { data: f } = await db.from("ac_alunos_foto").select("foto, origem").eq("aluno_id", A).maybeSingle();
+            if (f?.foto) return j({ foto: f.foto });
+            if (f && (f.origem === "secretaria" || f.origem === "portal")) return j({ foto: null });
+            return j({ foto: await alunoFoto(A) });
+        }
+
+        if (action === "foto_salvar") {
+            const foto = body.foto == null ? null : String(body.foto);
+            if (foto !== null && (!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(foto) || foto.length > 900_000)) return j({ error: "Foto inválida. Use uma imagem JPG ou PNG de até 600 KB." }, 400);
+            const { error } = await db.from("ac_alunos_foto").upsert({ aluno_id: A, foto, origem: "portal", lida_em: new Date().toISOString() }, { onConflict: "aluno_id" });
+            if (error) return j({ error: "Não foi possível salvar a foto." }, 500);
+            return j({ ok: true });
+        }
 
         if (action === "pagamento") {
             const r = await alunoPagamento(A, Number(body.conta_receber_id), Number(body.numero_parcela));

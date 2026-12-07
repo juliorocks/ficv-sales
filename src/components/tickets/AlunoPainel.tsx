@@ -9,9 +9,9 @@
  * a mesma nos dois casos — só muda de onde o dado vem.
  */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
-import { AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet } from 'lucide-react'
+import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet } from 'lucide-react'
 import { showError, showSuccess } from '../../utils/toast'
 import { PortalDestaques } from '../portal/PortalDestaques'
 
@@ -142,6 +142,34 @@ function useFoto() {
 }
 
 /** Foto redonda; sem foto (ou se ela falhar ao carregar), as iniciais do nome. */
+function AvatarEditavel({ nome, src, size, light }: { nome: string; src?: string | null; size: number; light?: boolean }) {
+  const { targetAlunoId, readOnly } = useContext(Ctx)
+  const qc = useQueryClient()
+  const [salvando, setSalvando] = useState(false)
+  if (targetAlunoId || readOnly) return <Avatar nome={nome} src={src} size={size} light={light} />
+  async function escolher(arq: File | undefined) {
+    if (!arq) return
+    if (!/^image\/(jpeg|png|webp)$/.test(arq.type)) { showError('Use uma imagem JPG, PNG ou WebP.'); return }
+    setSalvando(true)
+    try {
+      const bmp = await createImageBitmap(arq)
+      const lado = Math.min(bmp.width, bmp.height), T = 400
+      const cv = document.createElement('canvas'); cv.width = T; cv.height = T
+      cv.getContext('2d')!.drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado, 0, 0, T, T)
+      await portal({ action: 'foto_salvar', foto: cv.toDataURL('image/jpeg', 0.85) })
+      await qc.invalidateQueries({ queryKey: ['aluno-foto'] })
+      showSuccess('Foto atualizada.')
+    } catch (e: any) { showError(e?.message ?? 'Não foi possível salvar a foto.') } finally { setSalvando(false) }
+  }
+  return (
+    <label className="relative shrink-0 cursor-pointer" title="Trocar minha foto">
+      <Avatar nome={nome} src={src} size={size} light={light} />
+      <span className="absolute -bottom-1 -right-1 rounded-full bg-[#13161D] p-1.5 text-white shadow">{salvando ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}</span>
+      <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={salvando} onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = '' }} />
+    </label>
+  )
+}
+
 function Avatar({ nome, src, size = 56, light = false }: { nome: string; src?: string | null; size?: number; light?: boolean }) {
   const [falhou, setFalhou] = useState(false)
   const partes = nome.trim().split(/\s+/).filter(Boolean)
@@ -211,7 +239,7 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
   return (
     <div className="space-y-4">
       <div className="-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 px-4 sm:px-6 py-5 sm:py-6 rounded-b-2xl shadow-lg shadow-black/10 bg-gradient-to-br from-[#E2C878] to-[#C9A84C] flex items-center gap-4">
-        <Avatar nome={aluno.nome} src={foto.data} size={64} light />
+        <AvatarEditavel nome={aluno.nome} src={foto.data} size={64} light />
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-widest text-[#13161D]/60">Olá,</p>
           <p className="text-xl font-bold text-[#13161D] leading-tight">{aluno.nome}</p>

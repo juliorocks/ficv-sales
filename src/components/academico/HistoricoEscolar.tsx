@@ -8,9 +8,9 @@ import { acharNaMatriz, ehOptativa, MATRIZ_DIREITO, MATRIZ_TEOLOGIA } from '@/ut
 
 export type ModeloHistorico = { tipo: 'direito' | 'teologia' | 'generico'; curso: string }
 
-export type LinhaOrigem = { chave: string; disciplina: string; media: string | null; situacao: string | null; moodle: boolean; calculada?: boolean }
+export type LinhaOrigem = { notas?: string; chave: string; disciplina: string; media: string | null; situacao: string | null; moodle: boolean; calculada?: boolean }
 export type ItemOrigem = { semestre: string | null; aba: string; linhas: LinhaOrigem[] }
-type Linha = { semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
+type Linha = { moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
 
 const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 const SIT = (s: string | null): string | null => (/^aprovad/i.test(s ?? '') ? 'AP' : /^reprovad/i.test(s ?? '') ? 'RM' : /cursand/i.test(s ?? '') ? 'CURS' : /aproveit/i.test(s ?? '') ? 'AE' : null)
@@ -27,20 +27,24 @@ function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: b
     for (const l of it.linhas) {
       const sit = SIT(l.situacao)
       // só o que foi realmente cursado e tem nota (aproveitamento de estudos não tem nota)
-      if (!sit || sit === 'CURS' || (sit !== 'AE' && !(l.media ?? '').trim())) continue
+      // nota final: a média; sem ela (disciplina fechada no Sponte guarda só a nota lançada), a última nota
+      const nota = (l.media ?? '').trim() || (l.notas ?? '').split(' · ').filter(Boolean).pop() || ''
+      if (!sit || sit === 'CURS' || (sit !== 'AE' && !nota)) continue
       const mat = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null
       if (ehOptativa(l.disciplina) && !mat) continue
       const chave = mat ? mat.nome : sa(l.disciplina)
       const semNum = pn ? Number(pn[1]) : mat?.semestre ?? null
       const ch = ead && mat?.ead?.ch != null ? mat.ead.ch : mat?.ch
       const nova: Linha = {
-        id: `${it.aba}|${l.chave}`, incluir: true, periodo: it.semestre ?? '', semestre: semNum, semTxt: semNum ? `${semNum}° Semestre` : /^geral$/i.test(it.aba) ? '' : it.aba,
+        id: `${it.aba}|${l.chave}`, incluir: true, moodle: l.moodle, periodo: it.semestre ?? '', semestre: semNum, semTxt: semNum ? `${semNum}° Semestre` : /^geral$/i.test(it.aba) ? '' : it.aba,
         disciplina: tipo === 'teologia' ? (mat?.nome ?? l.disciplina) : (mat?.nome ?? l.disciplina).toUpperCase(),
         docente: (ead && mat?.ead?.docente) || mat?.docente || '', ch: ch != null ? String(ch) : '',
-        freq: sit === 'AP' || sit === 'RM' ? 'FS' : '', media: l.media ?? '', sit, calculada: !!l.calculada,
+        freq: sit === 'AP' || sit === 'RM' ? 'FS' : '', media: nota, sit, calculada: !!l.calculada,
       }
       const antiga = porChave.get(chave)
-      const melhor = !antiga || (antiga.sit !== 'AP' && sit === 'AP') || (antiga.calculada && !l.calculada && antiga.sit === sit)
+      // mesma disciplina em duas origens: vale a oficial (Sponte) e, entre iguais, a aprovada
+      const peso = (x: { moodle: boolean; calculada: boolean; sit: string }) => (x.moodle || x.calculada ? 0 : 2) + (x.sit === 'AP' ? 1 : 0)
+      const melhor = !antiga || peso({ moodle: l.moodle, calculada: !!l.calculada, sit }) > peso({ moodle: antiga.moodle, calculada: antiga.calculada, sit: antiga.sit })
       if (melhor) porChave.set(chave, nova)
     }
   }

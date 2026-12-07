@@ -56,7 +56,7 @@ export const MATRIZ_DIREITO: DisciplinaMatriz[] = [
   m(10, 'PRÁTICA JURÍDICA DE INTEGRAÇÃO X - INTEGRAÇÃO E PRECEDENTES', 30, D.jose), m(10, 'TEORIA DOS PRECEDENTES', 60, D.pedro), m(10, 'TRABALHO DE CURSO III', 60, D.andre),
 ]
 
-const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[–—]/g, '-').replace(/[^a-z0-9 -]+/g, ' ').replace(/ integracao e extensao /g, ' integracao ').replace(/\s+/g, ' ').trim()
+const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[–—]/g, '-').replace(/[^a-z0-9 -]+/g, ' ').replace(/ integracao e extensao /g, ' integracao ').replace(/^direito fiscal e sistema/, 'direito financeiro e sistema').replace(/^direito agrario e do agronegocio/, 'direito agrario e ambiental').replace(/^filosofia e filosofia do direito/, 'filosofia geral e filosofia do direito').replace(/^teoria geral do processo civil/, 'teoria geral do processo').replace(/\s+/g, ' ').trim()
 const radical = (s: string) => sa(s).split(' - ')[0].trim()
 
 /** Acha a disciplina da matriz que corresponde ao nome do Sponte/Moodle (mesmo período primeiro; depois qualquer um). */
