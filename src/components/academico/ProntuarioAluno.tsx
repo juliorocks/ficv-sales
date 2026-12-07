@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download, Pencil, User, Camera, Trash2 } from 'lucide-react'
+import { FileText, GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download, Pencil, User, Camera, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/use-auth'
 import { showError, showSuccess } from '@/utils/toast'
@@ -20,6 +20,7 @@ import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { LegadoRevisao } from './LegadoRevisao'
+import { DocumentosAluno } from './DocumentosAluno'
 import { HistoricoAnterior, legadoParaModelos, useHistoricoLegado } from './HistoricoAnterior'
 import { HistoricoEscolar, useHistoricoManual, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
@@ -464,11 +465,14 @@ function Resumo({ d, alunoId }: { d: any; alunoId: number }) {
   const { user } = useAuth()
   const podeEditar = ['admin', 'secretaria', 'coordenador'].includes(String(user?.role ?? ''))
   const [editando, setEditando] = useState(false)
+  const [docsAberto, setDocsAberto] = useState(false)
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      {docsAberto && <DocumentosAluno c={c} matriculas={d.matriculas ?? []} onFechar={() => setDocsAberto(false)} />}
       {podeEditar && !editando && (
         <div className="lg:col-span-2 flex items-center justify-end gap-3">
           {c?.campos_editados?.length > 0 && <span className="text-xs text-amber-500">Corrigido pela equipe: {c.campos_editados.map((k: string) => ROTULO_CAMPO[k] ?? k).join(', ')}</span>}
+          <button type="button" onClick={() => setDocsAberto(true)} className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/5"><FileText className="h-3.5 w-3.5" />Emitir documento</button>
           <button type="button" onClick={() => setEditando(true)} className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/5"><Pencil className="h-3.5 w-3.5" />Editar cadastro</button>
         </div>
       )}

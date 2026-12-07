@@ -14,6 +14,7 @@ import { supabase } from '../../lib/supabase'
 import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet } from 'lucide-react'
 import { showError, showSuccess } from '../../utils/toast'
 import { PortalDestaques } from '../portal/PortalDestaques'
+import QRCode from 'qrcode'
 
 interface AlunoPainelCtx { targetAlunoId?: string; readOnly?: boolean }
 const Ctx = createContext<AlunoPainelCtx>({})
@@ -591,6 +592,20 @@ const semestreDaTurma = (turma: string | null) => turma?.match(/\b(20\d{2}\.\d)\
 
 export function AlunoDeclaracao({ onVoltar }: { onVoltar: () => void }) {
   const q = useOverview()
+  const { targetAlunoId } = useContext(Ctx)
+  const [auth, setAuth] = useState<{ codigo: string; hash: string; emitido_em: string; qr: string } | null>(null)
+  const [emitindo, setEmitindo] = useState(false)
+  // imprimir = registrar a emissão no servidor (código, hash, IP) e só então abrir a impressão, com o QR de verificação no rodapé
+  const imprimir = async () => {
+    if (targetAlunoId || auth) { window.print(); return }
+    setEmitindo(true)
+    try {
+      const d = await portal<{ codigo: string; hash: string; emitido_em: string }>({ action: 'declaracao_emitir' })
+      const qr = await QRCode.toDataURL(`${window.location.origin}/verificar/${d.codigo}`, { margin: 0, width: 220 })
+      setAuth({ ...d, qr })
+      setTimeout(() => window.print(), 400)
+    } catch (e: any) { showError(e?.message ?? 'Não foi possível gerar a declaração agora.') } finally { setEmitindo(false) }
+  }
   if (!q.data) return <div className="p-4 sm:p-6 max-w-2xl mx-auto"><LoadState isLoading={q.isLoading} error={q.error} refetch={q.refetch} /></div>
   const { aluno, matriculas } = q.data
   const vig = matriculas.find((m) => VIGENTE.test(m.situacao ?? '')) ?? matriculas[0] ?? null
@@ -604,8 +619,8 @@ export function AlunoDeclaracao({ onVoltar }: { onVoltar: () => void }) {
         <button onClick={onVoltar} className="flex items-center gap-1 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)]">
           <ChevronRight className="w-4 h-4 rotate-180" /> Voltar
         </button>
-        <button onClick={() => window.print()} className="btn-primary text-sm px-4 py-2 rounded-lg flex items-center gap-2">
-          <Printer className="w-4 h-4" /> Imprimir / Salvar PDF
+        <button onClick={imprimir} disabled={emitindo} className="btn-primary text-sm px-4 py-2 rounded-lg flex items-center gap-2 disabled:opacity-60">
+          {emitindo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} Imprimir / Salvar PDF
         </button>
       </div>
 
@@ -648,6 +663,17 @@ export function AlunoDeclaracao({ onVoltar }: { onVoltar: () => void }) {
           <p className="underline">ficv.edu.br</p>
           <p className="underline">faculdade@cidadeviva.org</p>
         </div>
+        {auth && (
+          <div className="mt-6 flex items-center gap-3 border border-black p-2 text-[10px] leading-snug" style={{ breakInside: 'avoid' }}>
+            <img src={auth.qr} alt="QR code de verificação" className="h-[88px] w-[88px] shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold">DOCUMENTO COM AUTENTICIDADE VERIFICÁVEL</p>
+              <p>Código: <b>{auth.codigo}</b> · Emitido em {new Date(auth.emitido_em).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}</p>
+              <p>Confira em <b>{window.location.origin}/verificar/{auth.codigo}</b> (ou leia o QR code).</p>
+              <p className="break-all">Hash SHA-256: {auth.hash}</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

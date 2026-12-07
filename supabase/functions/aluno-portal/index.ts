@@ -17,6 +17,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import { alunoFoto, alunoPagamento } from "../_shared/alunoSponte.ts";
 import { boletimFor, overviewFor } from "../_shared/alunoPortalCore.ts";
+import { registrarDocumento } from "../_shared/documento.ts";
 
 const cors = {
     "Access-Control-Allow-Origin": "*",
@@ -77,6 +78,21 @@ Deno.serve(async (req) => {
         const action = body.action ?? "overview";
 
         if (action === "overview") return j(await overviewFor(db, aluno as any));
+
+        // Declaração de matrícula com autenticidade (código, hash, IP): o servidor monta o conteúdo com os dados do Sponte, o navegador só pede
+        if (action === "declaracao_emitir") {
+            const desde = new Date(Date.now() - 3600_000).toISOString();
+            const { count } = await db.from("documentos_emitidos").select("id", { count: "exact", head: true }).eq("emitido_por", aluno.id).gte("emitido_em", desde);
+            if ((count ?? 0) >= 10) return j({ error: "Você já gerou várias declarações na última hora. Tente de novo mais tarde." }, 429);
+            const ov = await overviewFor(db, aluno as any);
+            const vig = ov.matriculas.find((m: any) => /vigente|ativ|cursando/i.test(m.situacao ?? "")) ?? ov.matriculas[0] ?? null;
+            const r = await registrarDocumento(db, {
+                tipo: "declaracao_matricula", alunoId: A, alunoNome: String(ov.aluno.nome ?? aluno.nome ?? ""), curso: vig?.curso ?? null,
+                conteudo: { origem: "portal", nome: ov.aluno.nome ?? null, ra: ov.aluno.ra ?? null, nascimento: ov.aluno.data_nascimento ?? null, cpf: ov.aluno.cpf ?? null, curso: vig?.curso ?? null, turma: vig?.turma ?? null, situacao: vig?.situacao ?? null },
+                emitidoPor: aluno.id, emitidoPorNome: String(ov.aluno.nome ?? ""), ip: (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null, agente: req.headers.get("user-agent"),
+            });
+            return r.ok ? j({ codigo: r.codigo, hash: r.hash, emitido_em: r.emitido_em }) : j({ error: r.error }, r.status);
+        }
 
         if (action === "boletim") {
             const r = await boletimFor(A, aluno.email ?? null, body);
