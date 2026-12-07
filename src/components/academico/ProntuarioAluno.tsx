@@ -203,6 +203,15 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
       return data as any
     },
   })
+  const foto = useQuery({
+    queryKey: ['aluno-foto', alunoId],
+    enabled: alunoId != null,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data } = await withTimeout(supabase.rpc('aluno_foto', { p_aluno_id: alunoId }), 15000, 'Foto')
+      return (data ?? null) as { foto: string; origem: 'sponte' | 'moodle' } | null
+    },
+  })
   const [chamadoAberto, setChamadoAberto] = useState(false)
   const fecharFicha = () => { setAlunoId(null); setAba('resumo'); setChamadoAberto(false) }
   useEffect(() => {
@@ -261,10 +270,14 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
 
       {d && (
         <>
-          <div className="glass-card p-5 flex flex-wrap items-center gap-x-6 gap-y-1">
+          <div className="glass-card p-5 pr-14 flex flex-wrap items-center gap-x-6 gap-y-1">
             <p className="text-lg font-semibold text-[var(--text-main)]">{nome}</p>
             <p className="text-sm text-[var(--text-muted)]">{[c?.ra && `RA ${c.ra}`, c?.cpf && mascaraCpf(c.cpf), `Código ${alunoId}`].filter(Boolean).join(' · ')}</p>
             {!c && <p className="text-xs text-amber-500">Cadastro completo ainda não carregado do Sponte.</p>}
+            {foto.data?.foto && (
+              <img src={foto.data.foto} alt={`Foto de ${nome}`} title={foto.data.origem === 'moodle' ? 'Foto do Moodle' : 'Foto do Portal do Aluno'}
+                className="ml-auto h-14 w-14 rounded-full object-cover ring-2 ring-[var(--border)]" />
+            )}
           </div>
 
           <div className="flex gap-2 border-b border-[var(--border)]">

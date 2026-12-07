@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sync Sponte CRM → Supabase (Postgres via PostgREST)
-// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos|alunos|historico|moodle] [start_date] [end_date]
+// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos|alunos|historico|moodle|fotos] [start_date] [end_date]
 
 import { pgUpsert, pgEnabled, pgRpc } from './lib/pg-mirror.mjs';
 
@@ -393,6 +393,59 @@ async function syncMoodle(limite = 500) {
     console.log(`  ✓ ${n} alunos lidos no Moodle`);
 }
 
+
+// ─── Fotos dos alunos: app do Sponte (a mesma do Portal) e, na falta, a do Moodle ───
+const FOTO_MAX = 600_000; // caracteres do base64
+const dataUrl = (buf) => { const b64 = Buffer.from(buf).toString('base64'); const mime = b64.startsWith('/9j/') ? 'image/jpeg' : b64.startsWith('iVBOR') ? 'image/png' : null; return mime && b64.length >= 100 && b64.length <= FOTO_MAX ? `data:${mime};base64,${b64}` : null; };
+async function syncFotos(limite = 1500) {
+    const vUrl = process.env.MOODLE_VAULT_URL || process.env.SUPABASE_URL, vKey = process.env.MOODLE_VAULT_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const sec = async (k) => (await (await fetch(`${vUrl}/rest/v1/rpc/integ_get_secret`, { method: 'POST', headers: { apikey: vKey, Authorization: `Bearer ${vKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_key: k }) })).json());
+    const base = String(await sec('MOODLE_URL')).replace(/\/+$/, ''), tok = await sec('MOODLE_TOKEN');
+    const H = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` };
+    const get = async (q) => (await fetch(`${process.env.SUPABASE_URL}/rest/v1/${q}`, { headers: H })).json();
+    const todos = [];
+    for (let off = 0; ; off += 1000) { const r = await get(`ac_alunos?select=aluno_id&limit=1000&offset=${off}&order=aluno_id`); todos.push(...r.map(x => x.aluno_id)); if (r.length < 1000) break; }
+    const feitos = new Map();
+    for (let off = 0; ; off += 1000) { const r = await get(`ac_alunos_foto?select=aluno_id,lida_em&limit=1000&offset=${off}&order=aluno_id`); r.forEach(x => feitos.set(x.aluno_id, Date.parse(x.lida_em))); if (r.length < 1000) break; }
+    const mu = new Map();
+    for (let off = 0; ; off += 1000) { const r = await get(`ac_moodle_usuarios?select=aluno_id,moodle_user_id&moodle_user_id=not.is.null&limit=1000&offset=${off}&order=aluno_id`); r.forEach(x => mu.set(x.aluno_id, x.moodle_user_id)); if (r.length < 1000) break; }
+    const velho = Date.now() - 30 * 864e5;
+    const fila = todos.filter(id => !feitos.has(id)).concat(todos.filter(id => feitos.has(id) && feitos.get(id) < velho)).slice(0, limite);
+    console.log(`  ${todos.length} alunos, ${fila.length} a ler agora`);
+    const res = new Map(); let i = 0;
+    const worker = async () => { while (i < fila.length) { const id = fila[i++]; try {
+        const x = await soapCall('GetImageApp', `<nAlunoID>${id}</nAlunoID><nResponsavelID>0</nResponsavelID>`);
+        const b64 = ((x.match(/<Foto>([^<]*)<\/Foto>/) ?? [])[1] ?? '').replace(/\s+/g, '');
+        const f = b64.length >= 100 && /^[A-Za-z0-9+/]+={0,2}$/.test(b64) ? dataUrl(Buffer.from(b64, 'base64')) : null;
+        res.set(id, f ? { foto: f, origem: 'sponte' } : { foto: null, origem: null });
+    } catch (e) { console.error(`  sponte ${id}: ${e.message}`); } } };
+    await Promise.all(Array.from({ length: 5 }, worker));
+    // Moodle para quem não tem no Sponte (foto própria = pluginfile; a padrão vem de theme/image.php)
+    const faltam = fila.filter(id => res.has(id) && !res.get(id).foto && mu.has(id));
+    let moo = 0;
+    for (let k = 0; k < faltam.length; k += 100) {
+        const lote = faltam.slice(k, k + 100);
+        const b = new URLSearchParams({ wstoken: tok, wsfunction: 'core_user_get_users_by_field', moodlewsrestformat: 'json', field: 'id' });
+        lote.forEach((id, j) => b.append(`values[${j}]`, mu.get(id)));
+        let us = []; try { us = await (await fetch(`${base}/webservice/rest/server.php`, { method: 'POST', body: b, signal: AbortSignal.timeout(60000) })).json(); } catch (e) { console.error(`  moodle lote: ${e.message}`); continue; }
+        const porUser = new Map((Array.isArray(us) ? us : []).map(u => [u.id, u]));
+        for (const id of lote) {
+            const url = porUser.get(mu.get(id))?.profileimageurl;
+            if (!url || !/pluginfile\.php/.test(url)) continue;
+            try {
+                const r = await fetch(url.replace(/\/f2(\?|$)/, '/f1$1'), { signal: AbortSignal.timeout(30000) });
+                if (!r.ok) continue;
+                const f = dataUrl(await r.arrayBuffer());
+                if (f) { res.set(id, { foto: f, origem: 'moodle' }); moo++; }
+            } catch (e) { console.error(`  moodle foto ${id}: ${e.message}`); }
+        }
+    }
+    const agora = new Date().toISOString();
+    const linhas = [...res].map(([aluno_id, v]) => ({ aluno_id, foto: v.foto, origem: v.origem, lida_em: agora }));
+    for (let k = 0; k < linhas.length; k += 50) await pgUpsert('ac_alunos_foto', linhas.slice(k, k + 50), 'aluno_id');
+    console.log(`  ✓ ${linhas.length} lidos: ${linhas.filter(l => l.origem === 'sponte').length} com foto do Sponte/Portal, ${moo} do Moodle`);
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 if (!pgEnabled) throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não definidos');
@@ -407,9 +460,10 @@ if (mode === 'abertas'    || mode === 'full') {
     await syncAbertas(); if (!ESCOLA) await syncInpc();
 }
 if (mode === 'contatos') await syncContatos(Number(process.argv[3]) || 600);
-if ((mode === 'alunos' || mode === 'historico' || mode === 'moodle') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
+if ((mode === 'alunos' || mode === 'historico' || mode === 'moodle' || mode === 'fotos') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
 if (mode === 'moodle') await syncMoodle(Number(process.argv[3]) || 500);
 if (mode === 'alunos') await syncAlunos(Number(process.argv[3]) || 800);
+if (mode === 'fotos') await syncFotos(Number(process.argv[3]) || 1500);
 if (mode === 'historico') await syncHistorico(Number(process.argv[3]) || 400);
 
 console.log('\n✅ Sync concluído!');
