@@ -15,6 +15,7 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
 import { parteNome } from '@/utils/cursoNome'
 import { ATALHOS, SituacaoBadge } from './BuscaAlunoGlobal'
+import { LeadDialogById } from '../kanban/LeadDialogById'
 import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
@@ -585,7 +586,9 @@ function Financeiro({ p }: { p: any[] }) {
 
 function Atendimento({ d, onChamado }: { d: any; onChamado: (aberto: boolean) => void }) {
   const [ticket, setTicketRaw] = useState<Ticket | null>(null)
+  const [leadId, setLeadId] = useState<number | null>(null)
   const setTicket = (t: Ticket | null) => { setTicketRaw(t); onChamado(t != null) }
+  const abrirLead = (id: number | null) => { setLeadId(id); onChamado(id != null) }
   const [abrindo, setAbrindo] = useState<string | null>(null)
   const abrir = async (id: string) => {
     setAbrindo(id)
@@ -611,9 +614,12 @@ function Atendimento({ d, onChamado }: { d: any; onChamado: (aberto: boolean) =>
       {ticket && <TicketDetail ticket={ticket} onClose={() => setTicket(null)} />}
       <Bloco titulo={`Comercial (${d.leads.length})`}>
         {d.leads.length === 0 ? <Vazio>Sem lead ligado a este aluno.</Vazio> : d.leads.map((l: any) => (
-          <p key={l.id} className="text-sm text-[var(--text-main)]">{l.nome} · {l.etapa ?? '—'} · {brData(l.criado)}</p>
+          <button key={l.id} type="button" onClick={() => abrirLead(l.id)} className="block w-full rounded-lg px-2 py-2 text-left hover:bg-[var(--bg-card-hover)]">
+            <span className="text-sm text-[var(--text-main)]">{l.nome} · {l.etapa ?? '—'} · {brData(l.criado)}</span>
+          </button>
         ))}
       </Bloco>
+      {leadId != null && <LeadDialogById leadId={leadId} initialTab="chat" onClose={() => abrirLead(null)} />}
       <Bloco titulo={`Avaliações CPA respondidas (${d.avaliacoes_cpa.length})`}>
         {d.avaliacoes_cpa.length === 0 ? <Vazio>Nenhuma.</Vazio> : d.avaliacoes_cpa.map((a: any, i: number) => (
           <p key={i} className="text-sm text-[var(--text-main)]">{a.contexto || 'Avaliação geral'} · {brData(a.em)}</p>
