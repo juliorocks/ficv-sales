@@ -124,7 +124,8 @@ function Fonte({ fonte, linhas }: { fonte: string; linhas: Linha[] }) {
           return (
             <div key={k} className="overflow-x-auto">
               <p className="mb-1 text-xs font-medium text-[var(--text-muted)]">{titulo} · {ano}{ls[0].ciclo && !detalhado ? ` · ciclo ${ls[0].ciclo}` : ''}</p>
-              <table className="w-full text-sm">
+              <table className="w-full table-fixed text-sm">
+                <colgroup><col />{detalhado && <col className="w-[22%]" />}<col className="w-16" /><col className="w-16" /><col className="w-14" /><col className="w-44" /></colgroup>
                 <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="py-1 pr-3">Disciplina</th>{detalhado && <th className="pr-3">Avaliações</th>}<th className="pr-3">Nota</th><th className="pr-3">Freq.</th><th className="pr-3">C.H.</th><th>Situação</th>
                 </tr></thead>
