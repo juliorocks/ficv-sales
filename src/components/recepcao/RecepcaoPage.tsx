@@ -38,14 +38,20 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
     const [periodo, setPeriodo] = useState<"hoje" | "7d" | "tudo">("hoje")
     const [filtroStatus, setFiltroStatus] = useState<Status | "todos">("todos")
     const [busca, setBusca] = useState("")
+    const tipoDoNivel: Record<string, string> = { "Graduação": "Graduação", "Pós-graduação": "Pós-Graduação" }
+    const cursosDoNivel = useMemo(() => {
+        if (f.nivel === "Curso livre") return []
+        const tipo = tipoDoNivel[f.nivel]
+        return cursos.filter((c) => !tipo || c.type === tipo).map((c) => c.name)
+    }, [cursos, f.nivel])
     const set = (k: keyof typeof VAZIO, v: string | boolean) => setF((a) => ({ ...a, [k]: v }))
 
     const { data: cursos = [] } = useQuery({
         queryKey: ["recepcao-cursos"],
         staleTime: 10 * 60_000,
         queryFn: async () => {
-            const { data } = await withTimeout(supabase.from("courses").select("name").order("name"))
-            return (data ?? []).map((c: { name: string }) => c.name)
+            const { data } = await withTimeout(supabase.from("courses").select("name,type").order("name"))
+            return (data ?? []) as { name: string; type: string | null }[]
         },
     })
 
@@ -169,13 +175,17 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                     <label className="block text-xs font-medium text-[var(--text-muted)]">Nível
-                        <select className={CAMPO} value={f.nivel} onChange={(e) => set("nivel", e.target.value)}>
+                        <select className={CAMPO} value={f.nivel} onChange={(e) => setF((a) => {
+                            const tipo = tipoDoNivel[e.target.value]
+                            const ok = !a.curso || !tipo || cursos.some((c) => c.name === a.curso && c.type === tipo)
+                            return { ...a, nivel: e.target.value, curso: ok && e.target.value !== "Curso livre" ? a.curso : "" }
+                        })}>
                             <option value="">—</option>{NIVEIS.map((n) => <option key={n}>{n}</option>)}
                         </select>
                     </label>
                     <label className="block text-xs font-medium text-[var(--text-muted)]">Curso de interesse
                         <select className={CAMPO} value={f.curso} onChange={(e) => set("curso", e.target.value)}>
-                            <option value="">Ainda não sabe</option>{cursos.map((c) => <option key={c}>{c}</option>)}
+                            <option value="">Ainda não sabe</option>{cursosDoNivel.map((c) => <option key={c}>{c}</option>)}
                         </select>
                     </label>
                 </div>
