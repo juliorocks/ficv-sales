@@ -1,0 +1,119 @@
+/**
+ * "Histórico anterior" na aba Notas do prontuário: notas do Prime e do Sponte antigo (tabela ac_historico_legado),
+ * lidas pela RPC aluno_historico_legado. Fica separado das notas do Sponte atual de propósito (fontes diferentes
+ * podem divergir) e começa recolhido.
+ */
+import React, { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ChevronDown, ChevronRight, History, Loader2 } from 'lucide-react'
+import { supabase } from '@/lib/supabase'
+import { withTimeout } from '@/utils/withTimeout'
+
+type Linha = {
+  fonte: string; id_origem: string | null; ra_origem: string | null; nome_origem: string | null; aluno_id: number; match_tipo: string
+  curso: string | null; turma: string | null; ciclo: string | null; ano: number | null; semestre: number | null; disciplina: string | null
+  nota: number | null; frequencia: number | null; situacao: string | null; carga_horaria: number | null; detalhes: Record<string, any> | null
+}
+
+const FONTES: Record<string, { nome: string; origem: string }> = {
+  prime_historico: { nome: 'Histórico final', origem: 'Prime' },
+  prime_notas: { nome: 'Notas por corte', origem: 'Prime' },
+  prime_parciais: { nome: 'Notas parciais', origem: 'Prime' },
+  sponte_historico: { nome: 'Histórico', origem: 'Sponte antigo' },
+  sponte_retroativo: { nome: 'Notas por turma', origem: 'Sponte antigo' },
+}
+const SITUACAO: Record<string, string> = { APR: 'Aprovado', REPN: 'Reprovado por nota', REPF: 'Reprovado por falta', REPNF: 'Reprovado por nota e falta', DSP: 'Dispensado', RPV: 'Reprovado (RPV)' }
+const MATCH: Record<string, string> = { ra: 'ligado pelo RA', nome: 'ligado pelo nome', nome_curso: 'ligado pelo nome e curso', id: 'ligado pelo ID' }
+
+const fmt = (n: number | null | undefined) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
+const ROTULO_DET: Record<string, string> = { Nota1: 'N1', Nota2: 'N2', Nota3: 'N3', Nota4: 'N4', Recuperacao1: 'Rec1', Recuperacao2: 'Rec2', RecuperacaoFinal: 'Rec. final', ExameFinal: 'Exame', Media: 'Média', TotalFaltas: 'Faltas' }
+const DET_OCULTO = new Set(['MediaFinal', 'SituacaoDidaticaID', 'TurmaID', 'DisciplinaID', 'obs', 'classificacao', 'id_disciplina', 'total_horas'])
+
+function avaliacoes(l: Linha): string {
+  const d = l.detalhes ?? {}
+  const itens = Object.entries(d).filter(([k, v]) => !DET_OCULTO.has(k) && v != null && v !== '' && typeof v !== 'object')
+  return itens.map(([k, v]) => `${ROTULO_DET[k] ?? k.replace(/^corte/, 'Corte ').replace(/^recup/, 'Recup. ')} ${typeof v === 'number' ? fmt(v) : v}`).join(' · ')
+}
+
+export function HistoricoAnterior({ alunoId }: { alunoId: number }) {
+  const [aberto, setAberto] = useState(false)
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['historico-legado', alunoId],
+    queryFn: async () => {
+      const { data, error } = await withTimeout(supabase.rpc('aluno_historico_legado', { p_aluno_id: alunoId }), 20000, 'Histórico anterior')
+      if (error) throw error
+      return (data ?? []) as Linha[]
+    },
+  })
+  const linhas = data ?? []
+  if (isLoading) return <p className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><Loader2 className="h-3 w-3 animate-spin" />Carregando histórico anterior…</p>
+  if (error) return <p className="text-xs text-red-500">Não foi possível carregar o histórico anterior.</p>
+  if (!linhas.length) return null
+
+  const porFonte = new Map<string, Linha[]>()
+  linhas.forEach((l) => porFonte.set(l.fonte, [...(porFonte.get(l.fonte) ?? []), l]))
+  const ordem = Object.keys(FONTES).filter((f) => porFonte.has(f))
+
+  return (
+    <div className="glass-card p-4">
+      <button type="button" onClick={() => setAberto(!aberto)} className="flex w-full items-center gap-2 text-left">
+        {aberto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        <History className="h-4 w-4 text-[var(--text-muted)]" />
+        <span className="text-sm font-semibold text-[var(--text-main)]">Histórico anterior (Prime e Sponte antigo)</span>
+        <span className="text-xs text-[var(--text-muted)]">· {linhas.length} registros</span>
+      </button>
+      {aberto && (
+        <div className="mt-4 space-y-5">
+          {ordem.map((f) => <Fonte key={f} fonte={f} linhas={porFonte.get(f)!} />)}
+          <p className="text-xs text-[var(--text-muted)]">Vem de planilhas dos sistemas anteriores, ligadas ao aluno pelo RA ou pelo nome. Pode divergir do Sponte atual e de uma fonte para outra; a situação mostrada é a do sistema de origem.</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Fonte({ fonte, linhas }: { fonte: string; linhas: Linha[] }) {
+  const info = FONTES[fonte]
+  const grupos = new Map<string, Linha[]>()
+  linhas.forEach((l) => {
+    const ano = l.ano ? `${l.ano}${l.semestre ? `.${l.semestre}` : ''}` : 'Sem ano'
+    const k = [l.turma || l.curso || 'Sem turma', ano].join('|')
+    grupos.set(k, [...(grupos.get(k) ?? []), l])
+  })
+  const lista = [...grupos].sort((a, b) => a[0].split('|')[1].localeCompare(b[0].split('|')[1]) || a[0].localeCompare(b[0]))
+  const comMatch = [...new Set(linhas.map((l) => MATCH[l.match_tipo] ?? l.match_tipo))].join(', ')
+  const detalhado = fonte === 'prime_notas' || fonte === 'prime_parciais' || fonte === 'sponte_retroativo'
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{info.origem} · {info.nome} <span className="font-normal normal-case">({linhas.length} linhas, {comMatch})</span></p>
+      <div className="space-y-3">
+        {lista.map(([k, ls]) => {
+          const [titulo, ano] = k.split('|')
+          return (
+            <div key={k} className="overflow-x-auto">
+              <p className="mb-1 text-xs font-medium text-[var(--text-muted)]">{titulo} · {ano}{ls[0].ciclo && !detalhado ? ` · ciclo ${ls[0].ciclo}` : ''}</p>
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <th className="py-1 pr-3">Disciplina</th>{detalhado && <th className="pr-3">Avaliações</th>}<th className="pr-3">Nota</th><th className="pr-3">Freq.</th><th className="pr-3">C.H.</th><th>Situação</th>
+                </tr></thead>
+                <tbody>
+                  {ls.map((l, i) => {
+                    const sit = l.situacao ? (SITUACAO[l.situacao] ?? l.situacao) : null
+                    return (
+                      <tr key={i} className="border-t border-[var(--border)] text-[var(--text-main)]">
+                        <td className="py-1.5 pr-3">{l.disciplina ?? '—'}</td>
+                        {detalhado && <td className="pr-3 text-xs text-[var(--text-muted)]">{avaliacoes(l) || '—'}</td>}
+                        <td className="pr-3">{fmt(l.nota)}</td><td className="pr-3">{l.frequencia != null ? `${fmt(l.frequencia)}%` : '—'}</td><td className="pr-3">{fmt(l.carga_horaria)}</td>
+                        <td className={/^aprov/i.test(sit ?? '') ? 'text-emerald-600' : /^reprov/i.test(sit ?? '') ? 'text-red-500' : ''}>{sit ?? '—'}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

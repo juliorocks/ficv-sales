@@ -19,6 +19,7 @@ import { LeadDialogById } from '../kanban/LeadDialogById'
 import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
+import { HistoricoAnterior } from './HistoricoAnterior'
 import { HistoricoEscolar, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
@@ -287,7 +288,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
           </div>
 
           {aba === 'resumo' && <Resumo d={d} alunoId={alunoId!} />}
-          {aba === 'notas' && <Notas h={d.historico} moodle={d.moodle?.cursos ?? []} matriculas={d.matriculas} cadastro={c} />}
+          {aba === 'notas' && <Notas h={d.historico} moodle={d.moodle?.cursos ?? []} matriculas={d.matriculas} cadastro={c} alunoId={alunoId!} />}
           {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'ava' && <Ava a={d.ava} />}
           {aba === 'financeiro' && <Financeiro p={d.parcelas} />}
@@ -535,7 +536,7 @@ const situacaoCalculada = (media: string | null, fechado: boolean) => {
   return n >= MEDIA_APROVACAO ? 'Aprovado' : 'Reprovado'
 }
 
-function Notas({ h, moodle, matriculas, cadastro }: { h: any[]; moodle: any[]; matriculas: any[]; cadastro: any }) {
+function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle: any[]; matriculas: any[]; cadastro: any; alunoId: number }) {
   const [modeloAberto, setModeloAberto] = useState<string | null>(null)
   const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
   const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
@@ -581,7 +582,7 @@ function Notas({ h, moodle, matriculas, cadastro }: { h: any[]; moodle: any[]; m
     if (existente) existente.dado.linhas.push(...linhas)
     else itens.push({ dado: { turma: `${t.curso}${t.semestre ? ` - ${t.semestre}` : ''} - ${t.aba} (Moodle)`, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }
-  if (!itens.length) return <Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco>
+  if (!itens.length) return <div className="space-y-4"><Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco><HistoricoAnterior alunoId={alunoId} /></div>
   // um botão por curso: Direito e Teologia têm modelo próprio; os demais usam o layout da Teologia
   const modelos = new Map<string, { modelo: ModeloHistorico; itens: ItemOrigem[] }>()
   for (const i of itens) {
@@ -626,6 +627,7 @@ function Notas({ h, moodle, matriculas, cadastro }: { h: any[]; moodle: any[]; m
           ))}
         </div>
       )} />
+      <HistoricoAnterior alunoId={alunoId} />
       <p className="text-xs text-[var(--text-muted)]">Todas as notas estão na escala de 0 a 10. "Calculado" = média 7,0, só em período encerrado ou curso concluído no Moodle (a situação oficial é a do Sponte). Notas vêm do Sponte; onde o Sponte não tem lançamento aparece a nota final do Moodle (em cinza). Pode haver diferença entre os dois sistemas.</p>
     </div>
   )
