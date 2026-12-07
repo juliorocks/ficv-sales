@@ -437,3 +437,10 @@ verify_jwt = false
 
 [functions.matricula-aceite]
 verify_jwt = false
+
+# Escola: convite do portal dos responsáveis é público (a segurança é o token do convite);
+# as demais funções escola-* checam escola.profiles por conta própria
+[functions.escola-portal-convite]
+verify_jwt = false
+[functions.escola-sponte-sync]
+verify_jwt = false

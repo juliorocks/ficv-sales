@@ -1,7 +1,7 @@
 #!/bin/bash
 # Publica o sistema no servidor AWS (homologação ou produção).
-# Uso: scripts/deploy-aws.sh <hml|prod> [tudo|site|funcoes|migrations] [--sim]
-#   tudo (padrão) = migrations + funções + site. --sim pula a confirmação (produção sempre pede, a menos que --sim).
+# Uso: scripts/deploy-aws.sh <hml|prod> [tudo|site|escola|funcoes|migrations] [--sim]
+#   tudo (padrão) = migrations + funções + site + escola (site da Escola, pasta escola/, domínio próprio). --sim pula a confirmação (produção sempre pede, a menos que --sim).
 # Nada de segredo aqui: a chave anon vem do .env do próprio servidor, a chave SSH é ~/.ssh/chave-erp-<hml|prod>.pem.
 # Servidor = DNS (sistema-hml / sistema do cidadeviva.org); IP nunca entra no repositório.
 set -euo pipefail
@@ -10,11 +10,11 @@ cd "$(dirname "$0")/.."
 AMB="${1:-}"; ALVO="${2:-tudo}"; SIM=0
 for a in "$@"; do [ "$a" = "--sim" ] && SIM=1; done
 case "$AMB" in
-  hml)  HOST="sistema-hml.cidadeviva.org"; API="https://api-hml.cidadeviva.org" ;;
-  prod) HOST="sistema.cidadeviva.org";     API="https://api.cidadeviva.org" ;;
-  *) echo "Uso: $0 <hml|prod> [tudo|site|funcoes|migrations] [--sim]"; exit 1 ;;
+  hml)  HOST="sistema-hml.cidadeviva.org"; API="https://api-hml.cidadeviva.org"; HOST_ESCOLA="escola-hml.cidadeviva.org" ;;
+  prod) HOST="sistema.cidadeviva.org";     API="https://api.cidadeviva.org";     HOST_ESCOLA="portal.escolacidadeviva.org" ;;
+  *) echo "Uso: $0 <hml|prod> [tudo|site|escola|funcoes|migrations] [--sim]"; exit 1 ;;
 esac
-case "$ALVO" in tudo|site|funcoes|migrations|--sim) ;; *) echo "alvo inválido: $ALVO"; exit 1 ;; esac
+case "$ALVO" in tudo|site|escola|funcoes|migrations|--sim) ;; *) echo "alvo inválido: $ALVO"; exit 1 ;; esac
 [ "$ALVO" = "--sim" ] && ALVO=tudo
 
 KEY="${DEPLOY_KEY:-$HOME/.ssh/chave-erp-$AMB.pem}"
@@ -86,6 +86,23 @@ site() {
   echo "   site publicado"
 }
 
+# ---------- site da Escola (mesmo banco/API, outro domínio e outra marca) ----------
+escola() {
+  echo "-- site da Escola ($HOST_ESCOLA)"
+  ANON=$(srv "grep '^ANON_KEY=' $STACK/.env | cut -d= -f2-")
+  [ -n "$ANON" ] || { echo "ANON_KEY não encontrada no servidor."; exit 1; }
+  [ -d escola/node_modules ] || (cd escola && npm ci --no-audit --no-fund >/dev/null)
+  (cd escola && npx tsc -b)
+  OUT=$(mktemp -d)
+  (cd escola && VITE_SUPABASE_URL="$API" VITE_SUPABASE_ANON_KEY="$ANON" npx vite build --outDir "$OUT" --emptyOutDir >"$OUT.log" 2>&1) || { tail -30 "$OUT.log"; exit 1; }
+  rm -f "$OUT.log"
+  if grep -rqE "jsswkmybkgoxpncnxgdd|dnzhcckumvpjhaajmutt" "$OUT"; then echo "ERRO: build da Escola referencia um Supabase antigo."; rm -rf "$OUT"; exit 1; fi
+  srv "mkdir -p ficv-stack/site-escola"
+  rsync -az --delete -e "ssh ${SSH_OPTS[*]}" "$OUT/" "ubuntu@$HOST:ficv-stack/site-escola/"
+  rm -rf "$OUT"
+  echo "   site da Escola publicado"
+}
+
 # ---------- verificação ----------
 verificar() {
   echo "-- verificação"
@@ -95,11 +112,16 @@ verificar() {
   echo "   login (health) ..... $(c "$API/auth/v1/health" -H "apikey: $ANON")"
   echo "   REST ............... $(c "$API/rest/v1/stages?select=id&limit=1" -H "apikey: $ANON" -H "Authorization: Bearer $ANON")"
   echo "   função cpa-form .... $(c -X POST "$API/functions/v1/cpa-form" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" -H 'Content-Type: application/json' -d '{"action":"get","token":"x"}') (404 = respondeu)"
+  if [ "$ALVO" = "escola" ] || [ "$ALVO" = "tudo" ]; then
+    echo "   escola /schema REST  $(c "$API/rest/v1/teams?select=id&limit=1" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" -H 'Accept-Profile: escola') (200 = schema exposto)"
+    echo "   escola site ........ $(c "https://$HOST_ESCOLA/") (precisa do DNS de $HOST_ESCOLA)"
+  fi
   echo "   contêineres fora do ar: $(srv "cd $STACK && $DC ps --format '{{.Name}} {{.Status}}' | grep -v -E 'Up .*\(healthy\)|supabase-caddy' | wc -l | tr -d ' '")"
 }
 
 case "$ALVO" in
-  tudo) migrations; funcoes; site ;;
+  tudo) migrations; funcoes; site; escola ;;
+  escola) escola ;;
   migrations) migrations ;;
   funcoes) funcoes ;;
   site) site ;;

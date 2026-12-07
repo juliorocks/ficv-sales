@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap');
+
+:root {
+  --bg-main: #f4f5f7;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f7f8fa;
+  --primary: #5551FF;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --success: #238636;
+  --success-text: #166534;
+  --warning: #B45309;
+  --danger: #DC2626;
+  /* borda quase invisível — só para casos que exigem separação nítida */
+  --border: #ECEEF1;
+  --sidebar-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+  --header-bg: rgba(244, 245, 247, 0.85);
+  /* elevação suave em vez de linha de borda */
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.10);
+  --card-radius: 14px;
+}
+
+.dark {
+  --bg-main: #0A0D12;
+  --bg-sidebar: #0A0D12;
+  --bg-card: #12161C;
+  --bg-card-hover: #1A1F27;
+  --text-main: #FFFFFF;
+  --text-muted: #8B949E;
+  --success-text: #3FB950;
+  --warning: #D29922;
+  --danger: #F85149;
+  --border: #23272F;
+  --sidebar-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --header-bg: rgba(10, 13, 18, 0.85);
+  /* no escuro a separação vem do contraste de fundo + um anel sutil */
+  --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --card-radius: 14px;
+}
+
+@theme {
+  --color-primary: var(--primary);
+  --color-primary-foreground: #ffffff;
+  --color-success-text: var(--success-text);
+  --color-background: var(--bg-card);
+  --color-foreground: var(--text-main);
+  --color-muted: var(--bg-main);
+  --color-muted-foreground: var(--text-muted);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-accent: var(--bg-card-hover);
+  --color-accent-foreground: var(--text-main);
+  --color-popover: var(--bg-card);
+  --color-popover-foreground: var(--text-main);
+  --color-card: var(--bg-card);
+  --color-card-foreground: var(--text-main);
+  --color-secondary: var(--bg-card-hover);
+  --color-secondary-foreground: var(--text-main);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #ffffff;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    @apply font-sans antialiased transition-colors duration-300;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    @apply font-semibold tracking-tight;
+  }
+}
+
+@layer components {
+  .glass-card {
+    background-color: var(--bg-card);
+    @apply rounded-2xl transition-all duration-300;
+    box-shadow: var(--card-shadow);
+  }
+
+  .pill-indicator {
+    @apply px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1;
+    background-color: var(--bg-card-hover);
+    color: var(--success-text);
+  }
+
+  .sidebar-item {
+    @apply flex items-center gap-3 w-full px-4 py-3 rounded-full transition-all font-medium text-sm;
+    color: var(--text-muted);
+  }
+
+  .sidebar-item:hover {
+    color: var(--text-main);
+    background-color: var(--bg-card-hover);
+  }
+
+  .sidebar-item-active {
+    @apply bg-[#5551FF] text-white;
+    box-shadow: var(--sidebar-shadow);
+  }
+
+  .btn-primary {
+    @apply px-6 py-2.5 bg-[#5551FF] rounded-full font-bold text-white transition-all active:scale-95 text-xs hover:bg-[#6C69FF] flex items-center justify-center gap-2;
+    box-shadow: 0 10px 15px -3px rgba(85, 81, 255, 0.2);
+  }
+
+  .btn-pill {
+    @apply px-5 py-2.5 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+  }
+
+  .btn-pill:hover {
+    border-color: var(--text-muted);
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 10px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+/* Impressão / PDF do relatório executivo: só a folha, sem menu nem botões. */
+@media print {
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .report-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    max-width: none !important;
+  }
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+}
