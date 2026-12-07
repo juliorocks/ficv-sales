@@ -10,7 +10,7 @@ export type ModeloHistorico = { tipo: 'direito' | 'teologia' | 'generico'; curso
 
 export type LinhaOrigem = { notas?: string; chave: string; disciplina: string; media: string | null; situacao: string | null; moodle: boolean; calculada?: boolean; legado?: boolean }
 export type ItemOrigem = { semestre: string | null; aba: string; linhas: LinhaOrigem[] }
-type Linha = { legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
+type Linha = { manual?: boolean; revisar?: string; legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
 
 const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 const SIT = (s: string | null): string | null => (/^aprovad/i.test(s ?? '') ? 'AP' : /^reprovad/i.test(s ?? '') ? 'RM' : /cursand/i.test(s ?? '') ? 'CURS' : /aproveit/i.test(s ?? '') ? 'AE' : null)
@@ -19,9 +19,10 @@ const cpfMasc = (v?: string | null) => { const d = (v ?? '').replace(/\D/g, '');
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
-function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: boolean): Linha[] {
+export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: boolean): Linha[] {
   const matriz = tipo === 'direito' ? MATRIZ_DIREITO : tipo === 'teologia' ? MATRIZ_TEOLOGIA : []
   const porChave = new Map<string, Linha>()
+  const alt = new Map<string, string>() // nota de disciplina ainda "cursando" no Sponte atual, para o aviso de revisão
   for (const it of itens) {
     const pn = it.aba.match(/^P(\d+)$/i)
     for (const l of it.linhas) {
@@ -29,9 +30,12 @@ function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: b
       // só o que foi realmente cursado e tem nota (aproveitamento de estudos não tem nota)
       // nota final: a média; sem ela (disciplina fechada no Sponte guarda só a nota lançada), a última nota
       const nota = (l.media ?? '').trim() || (l.notas ?? '').split(' · ').filter(Boolean).pop() || ''
+      if (sit === 'CURS' && nota) { const mc = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null; alt.set(mc ? mc.nome : sa(l.disciplina), nota) }
       if (!sit || sit === 'CURS' || (sit !== 'AE' && !nota)) continue
       const mat = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null
       if (ehOptativa(l.disciplina) && !mat) continue
+      // reprovação de disciplina que não é da matriz (optativa sem o nome, duplicata com outro nome): não entra
+      if (matriz.length && !mat && sit === 'RM') continue
       const chave = mat ? mat.nome : sa(l.disciplina)
       const semNum = pn ? Number(pn[1]) : mat?.semestre ?? null
       const ch = ead && mat?.ead?.ch != null ? mat.ead.ch : mat?.ch
@@ -43,13 +47,34 @@ function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: b
       }
       const antiga = porChave.get(chave)
       // mesma disciplina em várias origens: vale a oficial (Sponte), depois o histórico anterior (Prime/Sponte antigo), depois o Moodle; entre iguais, a aprovada
-      const peso = (x: { moodle: boolean; calculada: boolean; legado: boolean; sit: string }) => (x.moodle || x.calculada ? 0 : x.legado ? 0.5 : 2) + (x.sit === 'AP' ? 1 : 0)
+      const peso = (x: { moodle: boolean; calculada: boolean; legado: boolean; sit: string }) => (x.moodle || x.calculada ? 0 : x.legado ? 0.5 : 2) + (x.sit === 'AP' ? 3 : 0)
       const melhor = !antiga || peso({ moodle: l.moodle, calculada: !!l.calculada, legado: !!l.legado, sit }) > peso({ moodle: antiga.moodle, calculada: antiga.calculada, legado: antiga.legado, sit: antiga.sit })
-      if (melhor) porChave.set(chave, nova)
+      // empate entre origens: vale o período mais antigo (quando cursou de fato)
+      const empate = !!antiga && peso({ moodle: l.moodle, calculada: !!l.calculada, legado: !!l.legado, sit }) === peso({ moodle: antiga.moodle, calculada: antiga.calculada, legado: antiga.legado, sit: antiga.sit }) && !!nova.periodo && !!antiga.periodo && nova.periodo < antiga.periodo
+      if (melhor || empate) porChave.set(chave, nova)
     }
   }
-  return [...porChave.values()].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.semTxt.localeCompare(b.semTxt) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
+  const lista = [...porChave.values()]
+  // período só com o ano ("2022") adota o ano.semestre das outras disciplinas do mesmo semestre ("2022.1"); sem nenhum, deduz pela sequência (2022.1 -> 2022.2)
+  const proximo = (p: string) => { const [a, s] = p.split('.').map(Number); return s === 1 ? `${a}.2` : `${a + 1}.1` }
+  const dom = new Map<number, string>()
+  const cont = new Map<number, Map<string, number>>()
+  for (const l of lista) if (l.semestre != null && /^\d{4}\.\d$/.test(l.periodo)) { const m = cont.get(l.semestre) ?? new Map(); m.set(l.periodo, (m.get(l.periodo) ?? 0) + 1); cont.set(l.semestre, m) }
+  cont.forEach((m, n) => dom.set(n, [...m].sort((a, b) => b[1] - a[1])[0][0]))
+  const sems = [...new Set(lista.map((l) => l.semestre).filter((x): x is number => x != null))].sort((a, b) => a - b)
+  for (const n of sems) if (!dom.has(n) && dom.has(n - 1)) dom.set(n, proximo(dom.get(n - 1)!))
+  for (const l of lista) {
+    if (/^\d{4}$/.test(l.periodo) && l.semestre != null) { const d = dom.get(l.semestre); if (d && d.startsWith(l.periodo)) l.periodo = d }
+    const n = Number(l.media.replace(',', '.'))
+    if (l.sit === 'RM' && Number.isFinite(n) && n >= 7) {
+      const a = alt.get(sa(l.disciplina)) ?? [...alt].find(([k]) => sa(k) === sa(l.disciplina))?.[1]
+      l.revisar = `Reprovado com média 7 ou mais: confira (pode ter sido refeita ou ser reprovação por falta).${a ? ` O Sponte atual registra nota ${a} (ainda "cursando").` : ''}`
+    }
+  }
+  return lista.sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.semTxt.localeCompare(b.semTxt) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 }
+
+export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 
 function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[]) {
   const hoje = new Date()
@@ -64,7 +89,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}.nb td{border:none}
 <div class="cab"><img src="${location.origin}/email/logo-ficv.png" alt="FICV"></div>
 <div class="t"><h1>FACULDADE INTERNACIONAL CIDADE VIVA</h1><p>Rua Luzia Simões Bertolini, nº 100, Aeroclube, João Pessoa/PB, Brasil - CEP: 58036-630</p><p>(83) 3041-7471</p><p>Credenciada pela Portaria MEC nº 35 de 18 de janeiro de 2018, D.O.U. nº 14, Seção 1, pág. 16, publicado em 19/01/2018.</p></div>
 <div class="h2">HISTÓRICO ACADÊMICO</div>
-<table><tr><td class="sec" colspan="3">IDENTIFICAÇÃO</td></tr><tr><td colspan="3">Nome do aluno: ${esc(d.nome)}</td></tr><tr><td>Data de nascimento: ${esc(d.nasc)}</td><td colspan="2">Nacionalidade: ${esc(d.nac)}</td></tr><tr><td>R.G: ${esc(d.rg)}</td><td>Nº matrícula: ${esc(d.mat)}</td><td>CPF: ${esc(d.cpf)}</td></tr></table>
+<table><tr><td class="sec" colspan="3">IDENTIFICAÇÃO</td></tr><tr><td colspan="3">Nome do aluno: ${esc(d.nome)}</td></tr><tr><td>Data de nascimento: ${esc(d.nasc)}</td><td colspan="2">Naturalidade: ${esc(d.natural)}</td></tr><tr><td>R.G: ${esc(d.rg)}</td><td>Nº matrícula: ${esc(d.mat)}</td><td>CPF: ${esc(d.cpf)}</td></tr></table>
 <table><tr><td class="sec" colspan="2">PROCESSO SELETIVO</td></tr><tr><td>Ano/Semestre: ${esc(d.ano)}</td><td>Realizado em: ${esc(d.realizado)}</td></tr><tr><td colspan="2">Forma de Ingresso: ${esc(d.forma)}</td></tr></table>
 <table><tr><td class="sec" colspan="2">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr></table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:9%">Período</th><th style="width:11%">Semestre</th><th>Disciplina</th><th style="width:6%">C.H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
@@ -115,10 +140,11 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
   const total = f.totalManual || totalAuto
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }))
   const edit = (id: string, k: keyof Linha, v: string | boolean) => setLinhas((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)))
+  const adicionar = () => setLinhas((ls) => [...ls, { id: `manual-${Date.now()}`, manual: true, incluir: true, legado: false, moodle: false, semTxt: '', periodo: '', semestre: null, disciplina: '', docente: '', ch: '', freq: 'FS', media: '', sit: 'AP', calculada: false }])
   function imprimir() {
     const w = window.open('', '_blank')
     if (!w) return
-    w.document.open(); w.document.write(html(tipo, { ...f, total }, incl)); w.document.close()
+    w.document.open(); w.document.write(html(tipo, { ...f, total }, ordenarLinhas(incl))); w.document.close()
   }
   const Inp = ({ k, rot, cls = '' }: { k: keyof typeof f; rot: string; cls?: string }) => (
     <label className={`block text-xs text-[var(--text-muted)] ${cls}`}>{rot}<input className={`${CAMPO} mt-0.5`} value={String(f[k])} onChange={(e) => set(k, e.target.value)} /></label>
@@ -132,8 +158,8 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
           <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram só as disciplinas cursadas e com nota. Confira e ajuste o que precisar antes de imprimir; nada aqui altera o cadastro do aluno.</p>
         </div>
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
-          <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" /><Inp k="nac" rot="Nacionalidade" />
-          <Inp k="curso" rot="Curso" cls="sm:col-span-2" />{tipo !== 'direito' && <Inp k="natural" rot="Naturalidade" />}<Inp k="rg" rot="R.G" /><Inp k="mat" rot="Nº matrícula" /><Inp k="cpf" rot="CPF" /><Inp k="ano" rot="Processo seletivo: ano/semestre" />
+          <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" />{tipo !== 'direito' && <Inp k="nac" rot="Nacionalidade" />}
+          <Inp k="curso" rot="Curso" cls="sm:col-span-2" /><Inp k="natural" rot="Naturalidade" /><Inp k="rg" rot="R.G" /><Inp k="mat" rot="Nº matrícula" /><Inp k="cpf" rot="CPF" /><Inp k="ano" rot="Processo seletivo: ano/semestre" />
           <Inp k="realizado" rot="Realizado em" /><Inp k="forma" rot="Forma de ingresso" /><Inp k="periodoCurso" rot="Período de realização do curso" cls="sm:col-span-2" />
         </div>
         <div className="glass-card overflow-x-auto p-4">
@@ -146,6 +172,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
             )}
             <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><input type="checkbox" checked={f.mostrarMedia} onChange={(e) => set('mostrarMedia', e.target.checked)} />Mostrar a média (aparece no PDF)</label>
           </div>
+          <div className="mb-2"><button type="button" onClick={adicionar} className="rounded-lg border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-main)] hover:bg-white/10">+ Adicionar disciplina à mão</button> <span className="text-xs text-[var(--text-muted)]">para o que não está nos dados (optativas, núcleo, trilhas). Marque o semestre e o período.</span></div>
           {linhas.length === 0 && <p className="text-sm text-[var(--text-muted)]">Nenhuma disciplina de Direito com situação (aprovado, reprovado ou cursando) para listar.</p>}
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="w-8"></th><th className="pr-2">Período</th><th className="pr-2">Sem.</th><th className="pr-2">Disciplina / docente</th><th className="pr-2">C.H.</th><th className="pr-2">Média</th><th>Sit.</th></tr></thead>
@@ -154,12 +181,12 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
                 <tr key={l.id} className={`border-t border-[var(--border)] align-top ${l.incluir ? '' : 'opacity-40'}`}>
                   <td className="py-1.5"><input type="checkbox" checked={l.incluir} onChange={(e) => edit(l.id, 'incluir', e.target.checked)} /></td>
                   <td className="pr-2"><input className={`${CAMPO} !w-20`} value={l.periodo} onChange={(e) => edit(l.id, 'periodo', e.target.value)} /></td>
-                  <td className="pr-2 pt-2 text-xs text-[var(--text-muted)]">{l.semestre ? `${l.semestre}°` : '—'}</td>
-                  <td className="pr-2"><p className="text-[var(--text-main)]">{l.disciplina}{l.calculada && <span className="ml-1 text-[11px] text-[var(--text-muted)]">· situação calculada</span>}</p>
+                  <td className="pr-2 pt-2 text-xs text-[var(--text-muted)]">{l.manual ? <input className={`${CAMPO} !w-12`} value={l.semestre ?? ''} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || null; setLinhas((ls) => ls.map((x) => (x.id === l.id ? { ...x, semestre: n, semTxt: n ? `${n}° Semestre` : '' } : x))) }} /> : l.semestre ? `${l.semestre}°` : '—'}</td>
+                  <td className="pr-2">{l.manual ? <input className={CAMPO} placeholder="Disciplina" value={l.disciplina} onChange={(e) => edit(l.id, 'disciplina', e.target.value.toUpperCase())} /> : <p className="text-[var(--text-main)]">{l.disciplina}{l.revisar && <span title={l.revisar} className="ml-1 cursor-help rounded bg-amber-500/20 px-1 text-[11px] text-amber-600">⚠ revisar</span>}{l.calculada && <span className="ml-1 text-[11px] text-[var(--text-muted)]">· situação calculada</span>}</p>}
                     <input className={`${CAMPO} mt-1`} placeholder="Docente" value={l.docente} onChange={(e) => edit(l.id, 'docente', e.target.value)} /></td>
                   <td className="pr-2"><input className={`${CAMPO} !w-16`} value={l.ch} onChange={(e) => edit(l.id, 'ch', e.target.value)} /></td>
-                  <td className="pr-2 pt-2 text-[var(--text-main)]">{l.media || '—'}</td>
-                  <td className="pt-2 font-medium text-[var(--text-main)]">{l.sit}</td>
+                  <td className="pr-2 pt-2 text-[var(--text-main)]">{l.manual ? <input className={`${CAMPO} !w-16`} value={l.media} onChange={(e) => edit(l.id, 'media', e.target.value)} /> : l.media || '—'}</td>
+                  <td className="pt-2 font-medium text-[var(--text-main)]">{l.manual ? <select className={`${CAMPO} !w-auto`} value={l.sit} onChange={(e) => edit(l.id, 'sit', e.target.value)}><option value="AP">AP</option><option value="RM">RM</option><option value="AE">AE</option></select> : l.sit}</td>
                 </tr>
               ))}
             </tbody>
