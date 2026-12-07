@@ -19,7 +19,7 @@ import { LeadDialogById } from '../kanban/LeadDialogById'
 import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
-import { HistoricoAnterior } from './HistoricoAnterior'
+import { HistoricoAnterior, legadoParaModelos, useHistoricoLegado } from './HistoricoAnterior'
 import { HistoricoEscolar, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
@@ -538,6 +538,8 @@ const situacaoCalculada = (media: string | null, fechado: boolean) => {
 
 function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle: any[]; matriculas: any[]; cadastro: any; alunoId: number }) {
   const [modeloAberto, setModeloAberto] = useState<string | null>(null)
+  const legado = useHistoricoLegado(alunoId).data
+  const legadoModelos = legadoParaModelos(legado ?? [])
   const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
   const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
   const naoZero = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? null : v)
@@ -582,7 +584,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
     if (existente) existente.dado.linhas.push(...linhas)
     else itens.push({ dado: { turma: `${t.curso}${t.semestre ? ` - ${t.semestre}` : ''} - ${t.aba} (Moodle)`, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }
-  if (!itens.length) return <div className="space-y-4"><Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco><HistoricoAnterior alunoId={alunoId} /></div>
+  if (!itens.length && !legadoModelos.length) return <div className="space-y-4"><Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco><HistoricoAnterior alunoId={alunoId} /></div>
   // um botão por curso: Direito e Teologia têm modelo próprio; os demais usam o layout da Teologia
   const modelos = new Map<string, { modelo: ModeloHistorico; itens: ItemOrigem[] }>()
   for (const i of itens) {
@@ -591,6 +593,12 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
     const curso = tipo === 'direito' ? 'Bacharelado em Direito' : tipo === 'teologia' ? 'Bacharelado em Teologia' : i.curso
     const g = modelos.get(chave) ?? { modelo: { tipo, curso } as ModeloHistorico, itens: [] }
     g.itens.push({ semestre: i.semestre, aba: i.aba, linhas: i.dado.linhas }); modelos.set(chave, g)
+  }
+  // histórico anterior (Prime e Sponte antigo) entra só no histórico escolar, não na tabela da tela
+  for (const lm of legadoModelos) {
+    const curso = lm.tipo === 'direito' ? 'Bacharelado em Direito' : 'Bacharelado em Teologia'
+    const g = modelos.get(lm.tipo) ?? { modelo: { tipo: lm.tipo, curso } as ModeloHistorico, itens: [] }
+    g.itens.push(...lm.itens); modelos.set(lm.tipo, g)
   }
   const aberto = modeloAberto ? modelos.get(modeloAberto) : null
   return (

@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, History, Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
+import type { ItemOrigem } from './HistoricoEscolar'
 
 type Linha = {
   fonte: string; id_origem: string | null; ra_origem: string | null; nome_origem: string | null; aluno_id: number; match_tipo: string
@@ -35,9 +36,8 @@ function avaliacoes(l: Linha): string {
   return itens.map(([k, v]) => `${ROTULO_DET[k] ?? k.replace(/^corte/, 'Corte ').replace(/^recup/, 'Recup. ')} ${typeof v === 'number' ? fmt(v) : v}`).join(' · ')
 }
 
-export function HistoricoAnterior({ alunoId }: { alunoId: number }) {
-  const [aberto, setAberto] = useState(false)
-  const { data, isLoading, error } = useQuery({
+export function useHistoricoLegado(alunoId: number) {
+  return useQuery({
     queryKey: ['historico-legado', alunoId],
     queryFn: async () => {
       const { data, error } = await withTimeout(supabase.rpc('aluno_historico_legado', { p_aluno_id: alunoId }), 20000, 'Histórico anterior')
@@ -45,6 +45,38 @@ export function HistoricoAnterior({ alunoId }: { alunoId: number }) {
       return (data ?? []) as Linha[]
     },
   })
+}
+
+/**
+ * Histórico final do Prime e do Sponte antigo (só Teologia e Direito) no formato do Histórico Escolar: período pelo ciclo (P1…),
+ * ano/semestre da turma. As fontes parciais (por corte/avaliação) não entram: não têm situação final.
+ */
+export function legadoParaModelos(linhas: Linha[]): { tipo: 'direito' | 'teologia'; itens: ItemOrigem[] }[] {
+  const grupos = new Map<string, { tipo: 'direito' | 'teologia'; item: ItemOrigem }>()
+  linhas.forEach((l, i) => {
+    if (l.fonte !== 'prime_historico' && l.fonte !== 'sponte_historico') return
+    const txt = `${l.curso ?? ''} ${l.turma ?? ''}`
+    const tipo = /direito/i.test(txt) ? 'direito' : /teologia|\bteo\b/i.test(txt) ? 'teologia' : null
+    if (!tipo || !l.disciplina) return
+    const sit = l.situacao === 'APR' || /^aprovad/i.test(l.situacao ?? '') ? 'Aprovado'
+      : l.situacao === 'DSP' ? 'Aproveitamento de estudos'
+      : /^rep|^reprov|^rpv/i.test(l.situacao ?? '') ? 'Reprovado' : null
+    const m = (l.turma ?? '').match(/(20\d\d)\.(\d)/)
+    const periodo = m ? `${m[1]}.${m[2]}` : l.ano ? String(l.ano) : null
+    const aba = l.ciclo && /^\d+$/.test(l.ciclo) ? `P${l.ciclo}` : 'Geral'
+    const k = `${tipo}|${aba}|${periodo ?? ''}`
+    const g = grupos.get(k) ?? { tipo, item: { semestre: periodo, aba, linhas: [] } }
+    g.item.linhas.push({ chave: `legado-${i}`, disciplina: l.disciplina, notas: '', media: l.nota != null ? String(l.nota).replace('.', ',') : null, situacao: sit, moodle: false, legado: true })
+    grupos.set(k, g)
+  })
+  const out = new Map<'direito' | 'teologia', ItemOrigem[]>()
+  grupos.forEach((g) => out.set(g.tipo, [...(out.get(g.tipo) ?? []), g.item]))
+  return [...out].map(([tipo, itens]) => ({ tipo, itens }))
+}
+
+export function HistoricoAnterior({ alunoId }: { alunoId: number }) {
+  const [aberto, setAberto] = useState(false)
+  const { data, isLoading, error } = useHistoricoLegado(alunoId)
   const linhas = data ?? []
   if (isLoading) return <p className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><Loader2 className="h-3 w-3 animate-spin" />Carregando histórico anterior…</p>
   if (error) return <p className="text-xs text-red-500">Não foi possível carregar o histórico anterior.</p>
