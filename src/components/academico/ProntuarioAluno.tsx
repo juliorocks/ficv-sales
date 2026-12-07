@@ -19,7 +19,7 @@ import { LeadDialogById } from '../kanban/LeadDialogById'
 import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
-import { HistoricoEscolar } from './HistoricoEscolar'
+import { HistoricoEscolar, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
 export type AbaProntuario = 'resumo' | 'notas' | 'moodle' | 'ava' | 'financeiro' | 'atendimento'
@@ -491,7 +491,7 @@ const situacaoCalculada = (media: string | null, fechado: boolean) => {
 }
 
 function Notas({ h, moodle, matriculas, cadastro }: { h: any[]; moodle: any[]; matriculas: any[]; cadastro: any }) {
-  const [historicoAberto, setHistoricoAberto] = useState(false)
+  const [modeloAberto, setModeloAberto] = useState<string | null>(null)
   const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
   const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
   const naoZero = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? null : v)
@@ -537,15 +537,26 @@ function Notas({ h, moodle, matriculas, cadastro }: { h: any[]; moodle: any[]; m
     else itens.push({ dado: { turma: `${t.curso}${t.semestre ? ` - ${t.semestre}` : ''} - ${t.aba} (Moodle)`, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }
   if (!itens.length) return <Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco>
-  const itensDireito = itens.filter((i) => /direito/i.test(i.curso)).map((i) => ({ semestre: i.semestre, aba: i.aba, linhas: i.dado.linhas }))
+  // um botão por curso: Direito e Teologia têm modelo próprio; os demais usam o layout da Teologia
+  const modelos = new Map<string, { modelo: ModeloHistorico; itens: ItemOrigem[] }>()
+  for (const i of itens) {
+    const tipo = /direito|djireito/i.test(i.curso) ? 'direito' : /teologia/i.test(i.curso) ? 'teologia' : 'generico'
+    const chave = tipo === 'generico' ? i.curso.toLowerCase() : tipo
+    const curso = tipo === 'direito' ? 'Bacharelado em Direito' : tipo === 'teologia' ? 'Bacharelado em Teologia' : i.curso
+    const g = modelos.get(chave) ?? { modelo: { tipo, curso } as ModeloHistorico, itens: [] }
+    g.itens.push({ semestre: i.semestre, aba: i.aba, linhas: i.dado.linhas }); modelos.set(chave, g)
+  }
+  const aberto = modeloAberto ? modelos.get(modeloAberto) : null
   return (
     <div className="space-y-4">
-      {itensDireito.length > 0 && (
-        <div className="flex justify-end">
-          <button type="button" onClick={() => setHistoricoAberto(true)} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-white/5 px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/10"><GraduationCap className="h-4 w-4" />Gerar histórico escolar (Direito)</button>
+      {modelos.size > 0 && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {[...modelos].map(([k, g]) => (
+            <button key={k} type="button" onClick={() => setModeloAberto(k)} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-white/5 px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/10"><GraduationCap className="h-4 w-4" />Gerar histórico escolar · {g.modelo.curso}</button>
+          ))}
         </div>
       )}
-      {historicoAberto && <HistoricoEscolar c={cadastro} matriculas={matriculas} itens={itensDireito} onFechar={() => setHistoricoAberto(false)} />}
+      {aberto && <HistoricoEscolar c={cadastro} matriculas={matriculas} itens={aberto.itens} modelo={aberto.modelo} onFechar={() => setModeloAberto(null)} />}
       <CursosEmAbas itens={itens} renderAba={(dados) => (
         <div className="space-y-4">
           {dados.map((t) => (
