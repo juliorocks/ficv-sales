@@ -12,7 +12,7 @@ import { withTimeout } from '@/utils/withTimeout'
 import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
 import { parteNome } from '@/utils/cursoNome'
-import { ATALHOS } from './BuscaAlunoGlobal'
+import { ATALHOS, SituacaoBadge } from './BuscaAlunoGlobal'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
@@ -120,7 +120,7 @@ function ListaSegmento({ segmento, titulo, onFechar, onAbrir }: { segmento: stri
           {linhas.map((a) => (
             <button key={a.aluno_id} type="button" onClick={() => onAbrir(a.aluno_id)} className="w-full rounded-lg px-3 py-2 text-left hover:bg-[var(--bg-card-hover)]">
               <p className="text-sm font-medium text-[var(--text-main)]">{a.nome ?? `Aluno ${a.aluno_id}`}</p>
-              <p className="text-xs text-[var(--text-muted)]">{[a.curso, a.situacao, a.ra && `RA ${a.ra}`, a.cpf && mascaraCpf(a.cpf), a.celular].filter(Boolean).join(' · ')}</p>
+              <p className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-muted)]"><SituacaoBadge situacao={a.situacao} /><span className="truncate">{[a.curso, a.ra && `RA ${a.ra}`, a.cpf && mascaraCpf(a.cpf), a.celular].filter(Boolean).join(' · ')}</span></p>
             </button>
           ))}
           {linhas.length < total && (
@@ -230,7 +230,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
               <div key={a.aluno_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 hover:bg-[var(--bg-card-hover)]">
                 <button type="button" onClick={() => { setAlunoId(a.aluno_id); setAba('resumo'); setQ('') }} className="min-w-0 flex-1 text-left">
                   <p className="truncate text-sm font-semibold text-[var(--text-main)]">{a.nome}</p>
-                  <p className="truncate text-xs text-[var(--text-muted)]">{[a.curso, a.situacao, a.ra && `RA ${a.ra}`, a.cpf && mascaraCpf(a.cpf)].filter(Boolean).join(' · ')}</p>
+                  <p className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-muted)]"><SituacaoBadge situacao={a.situacao} /><span className="truncate">{[a.curso, a.ra && `RA ${a.ra}`, a.cpf && mascaraCpf(a.cpf)].filter(Boolean).join(' · ')}</span></p>
                 </button>
                 <div className="flex gap-1">
                   {ATALHOS.map(({ aba: ab, titulo, Icon }) => (

@@ -22,6 +22,17 @@ export const ATALHOS: { aba: AbaProntuario; titulo: string; Icon: React.ElementT
   { aba: 'atendimento', titulo: 'Atendimento', Icon: MessageSquare },
 ]
 
+const norm = (t?: string | null) => (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+// verde = vigente; laranja = pré-matrícula, trancado, encerrado; vermelho = cancelado, rescindido
+export function SituacaoBadge({ situacao }: { situacao?: string | null }) {
+  const t = norm(situacao)
+  const [cor, rotulo] = t.startsWith('vigente') ? ['bg-emerald-500/15 text-emerald-600', situacao]
+    : /pre|tranc|encerr/.test(t) ? ['bg-orange-500/15 text-orange-600', situacao]
+    : /cancel|rescind/.test(t) ? ['bg-red-500/15 text-red-600', situacao]
+    : ['bg-slate-500/15 text-[var(--text-muted)]', situacao || 'Sem matrícula']
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${cor}`}>{rotulo}</span>
+}
+
 const mascaraCpf = (c?: string | null) => { const d = (c ?? '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : (c ?? '') }
 
 export function BuscaAlunoGlobal({ aberta, onFechar, onAbrir }: { aberta: boolean; onFechar: () => void; onAbrir: (alunoId: number, aba: AbaProntuario) => void }) {
@@ -78,7 +89,7 @@ export function BuscaAlunoGlobal({ aberta, onFechar, onAbrir }: { aberta: boolea
               className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 ${i === sel ? 'bg-[var(--bg-card-hover)]' : ''}`}>
               <button type="button" onClick={() => abrir(a.aluno_id, 'resumo')} className="min-w-0 flex-1 text-left">
                 <p className="truncate text-sm font-semibold text-[var(--text-main)]">{a.nome}</p>
-                <p className="truncate text-xs text-[var(--text-muted)]">{[a.curso, a.situacao, a.ra && `RA ${a.ra}`, a.cpf && mascaraCpf(a.cpf)].filter(Boolean).join(' · ')}</p>
+                <p className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-muted)]"><SituacaoBadge situacao={a.situacao} /><span className="truncate">{[a.curso, a.ra && `RA ${a.ra}`, a.cpf && mascaraCpf(a.cpf)].filter(Boolean).join(' · ')}</span></p>
               </button>
               <div className="flex gap-1">
                 {ATALHOS.map(({ aba, titulo, Icon }) => (
