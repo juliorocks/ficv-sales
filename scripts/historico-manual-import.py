@@ -18,8 +18,12 @@ def celulas(r):
 def ler(f):
     x = zipfile.ZipFile(f).read('word/document.xml').decode()
     cab, linhas, soltos = {}, [], []
+    ident, em_ident = [], False
     for r in re.findall(r'<w:tr[ >].*?</w:tr>', x, flags=re.S):
         c = celulas(r)
+        if c == ['IDENTIFICAÇÃO']: em_ident = True; continue
+        if c == ['PROCESSO SELETIVO']: em_ident = False
+        if em_ident: ident.append(c)
         if len(c) == 7 and re.match(r'^\d{4}(\.\d)?$', c[0]):
             sem = re.match(r'(\d+)', c[1])
             linhas.append(dict(periodo=c[0], semestre=int(sem.group(1)) if sem else None, disciplina=c[2], ch=c[3], freq=c[4], media=c[5], sit=c[6]))
@@ -31,6 +35,7 @@ def ler(f):
                 if m: cab[m.group(1)] = m.group(2)
                 elif t: soltos.append(t)
     # linhas de total/ENADE vêm em células soltas sem rótulo na mesma linha; os rótulos "Total de Horas-Aula" etc. ficam em cab
+    cab['identificacao'] = ident  # linhas do bloco IDENTIFICAÇÃO como estão no .docx (rótulo e valor juntos)
     return cab, linhas
 
 def main():

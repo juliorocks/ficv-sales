@@ -16,7 +16,7 @@ export type ItemOrigem = { semestre: string | null; aba: string; linhas: LinhaOr
 type Linha = { manual?: boolean; revisar?: string; legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
 
 /** Histórico conferido à mão pela secretaria (tabela ac_historico_manual): vale mais que qualquer geração automática. */
-export type HistoricoManual = { curso: string; arquivo: string | null; cabecalho: Record<string, string>; linhas: { periodo: string; semestre: number | null; disciplina: string; ch: string; freq: string; media: string; sit: string }[] }
+export type HistoricoManual = { curso: string; arquivo: string | null; cabecalho: Record<string, any>; linhas: { periodo: string; semestre: number | null; disciplina: string; ch: string; freq: string; media: string; sit: string }[] }
 export function useHistoricoManual(alunoId: number) {
   return useQuery({
     queryKey: ['historico-manual', alunoId],
@@ -99,7 +99,7 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
 
 export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 
-function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[]) {
+function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[]) {
   const hoje = new Date()
   if (tipo !== 'direito') return htmlTeologia(d, linhas, hoje)
   const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${l.semestre ? `${l.semestre}° Semestre` : ''}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
@@ -112,7 +112,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}.nb td{border:none}
 <div class="cab"><img src="${location.origin}/email/logo-ficv.png" alt="FICV"></div>
 <div class="t"><h1>FACULDADE INTERNACIONAL CIDADE VIVA</h1><p>Rua Luzia Simões Bertolini, nº 100, Aeroclube, João Pessoa/PB, Brasil - CEP: 58036-630</p><p>(83) 3041-7471</p><p>Credenciada pela Portaria MEC nº 35 de 18 de janeiro de 2018, D.O.U. nº 14, Seção 1, pág. 16, publicado em 19/01/2018.</p></div>
 <div class="h2">HISTÓRICO ACADÊMICO</div>
-<table><tr><td class="sec" colspan="3">IDENTIFICAÇÃO</td></tr><tr><td colspan="3">Nome do aluno: ${esc(d.nome)}</td></tr><tr><td>Data de nascimento: ${esc(d.nasc)}</td><td colspan="2">Naturalidade: ${esc(d.natural)}</td></tr><tr><td>R.G: ${esc(d.rg)}</td><td>Nº matrícula: ${esc(d.mat)}</td><td>CPF: ${esc(d.cpf)}</td></tr></table>
+<table><tr><td class="sec" colspan="3">IDENTIFICAÇÃO</td></tr><tr><td colspan="3">Nome do aluno: ${esc(d.nome)}</td></tr><tr><td>Data de nascimento: ${esc(d.nasc)}</td>${(() => { const ex = [...(d.comNac ? [`Nacionalidade: ${d.nacDir ?? ''}`] : []), ...(d.comNatural === false ? [] : [`Naturalidade: ${d.natural}`])]; return ex.length === 2 ? `<td>${esc(ex[0])}</td><td>${esc(ex[1])}</td>` : `<td colspan="2">${esc(ex[0] ?? '')}</td>` })()}</tr><tr><td>R.G: ${esc(d.rg)}</td><td>Nº matrícula: ${esc(d.mat)}</td><td>CPF: ${esc(d.cpf)}</td></tr></table>
 <table><tr><td class="sec" colspan="2">PROCESSO SELETIVO</td></tr><tr><td>Ano/Semestre: ${esc(d.ano)}</td><td>Realizado em: ${esc(d.realizado)}</td></tr><tr><td colspan="2">Forma de Ingresso: ${esc(d.forma)}</td></tr></table>
 <table><tr><td class="sec" colspan="2">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr></table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:9%">Período</th><th style="width:11%">Semestre</th><th>Disciplina</th><th style="width:6%">C.H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
@@ -157,23 +157,37 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const [f, setF] = useState({
     curso: modelo.curso, natural: c?.cidade_natal ?? '', nome: c?.nome ?? '', nasc: brData(c?.data_nascimento), nac: 'Brasileiro(a)', rg: c?.rg ?? '', mat: c?.ra ?? '', cpf: cpfMasc(c?.cpf),
     ano: ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : '', realizado: '', forma: 'Seleção Simplificada', periodoCurso: '',
-    ativ: '', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: true,
-    ...(manual ? (() => { const k = manual.cabecalho; return {
-      natural: vazioManual(k['Naturalidade']) || (c?.cidade_natal ?? ''), ano: vazioManual(k['Ano/Semestre']), realizado: vazioManual(k['Realizado em']), forma: vazioManual(k['Forma de Ingresso']) || 'Seleção Simplificada',
-      periodoCurso: vazioManual(k['Período de realização do curso']), ativ: vazioManual(k['Atividades Complementares']), cra: vazioManual(k['Coeficiente de Rendimento (C.R.A)']), enade: vazioManual(k['Situação ENADE']) || 'Dispensado(a)',
+    ativ: '', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: true, nacDir: '', comNac: false, comNatural: true,
+    ...(manual ? (() => { const k = manual.cabecalho
+      // bloco IDENTIFICAÇÃO como está no docx: nome com acento, rótulo Nacionalidade e/ou Naturalidade conforme o arquivo
+      const cel = (manual.cabecalho.identificacao ?? []).flat().map((t: string) => String(t))
+      const val = (rot: string) => { const t = cel.find((x: string) => x.startsWith(`${rot}:`)); return t == null ? null : t.slice(rot.length + 1).trim() }
+      const comNac = val('Nacionalidade') != null, comNatural = val('Naturalidade') != null || !comNac
+      return {
+      nome: k['Nome do aluno'] || (c?.nome ?? ''), nasc: val('Data de nascimento') ?? brData(c?.data_nascimento), rg: val('R.G') ?? (c?.rg ?? ''), mat: val('Nº matrícula') ?? (c?.ra ?? ''), cpf: val('CPF') ?? cpfMasc(c?.cpf),
+      nacDir: val('Nacionalidade') ?? '', comNac, comNatural,
+      natural: vazioManual(val('Naturalidade') ?? k['Naturalidade']), ano: vazioManual(k['Ano/Semestre']), realizado: vazioManual(k['Realizado em']), forma: vazioManual(k['Forma de Ingresso']) || 'Seleção Simplificada',
+      periodoCurso: vazioManual(k['Período de realização do curso']), ativ: vazioManual(k['Atividades Complementares']), cra: '', enade: vazioManual(k['Situação ENADE']) || 'Dispensado(a)',
       conclusao: vazioManual(k['Data de Conclusão do curso']), colacao: vazioManual(k['Data de Colação de Grau']), expedicao: vazioManual(k['Data de Expedição do Diploma']), totalManual: vazioManual(k['Total de Horas-Aula']),
     } })() : {}),
   })
   const incl = linhas.filter((l) => l.incluir)
   const totalAuto = useMemo(() => String(incl.reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
   const total = f.totalManual || totalAuto
+  // C.R.A = média das notas ponderada pela carga horária (todas as disciplinas com nota numérica; conferido contra o 9,1 do Felipe)
+  const craAuto = useMemo(() => {
+    let num = 0, den = 0
+    for (const l of incl) { const n = Number(l.media.replace(',', '.')), ch = Number(l.ch); if (l.media.trim() && Number.isFinite(n) && ch > 0) { num += n * ch; den += ch } }
+    return den ? (Math.round((num / den) * 10) / 10).toFixed(1).replace('.', ',') : ''
+  }, [incl])
+  const cra = f.cra || craAuto
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }))
   const edit = (id: string, k: keyof Linha, v: string | boolean) => setLinhas((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)))
   const adicionar = () => setLinhas((ls) => [...ls, { id: `manual-${Date.now()}`, manual: true, incluir: true, legado: false, moodle: false, semTxt: '', periodo: '', semestre: null, disciplina: '', docente: '', ch: '', freq: 'FS', media: '', sit: 'AP', calculada: false }])
   function imprimir() {
     const w = window.open('', '_blank')
     if (!w) return
-    w.document.open(); w.document.write(html(tipo, { ...f, total }, ordenarLinhas(incl))); w.document.close()
+    w.document.open(); w.document.write(html(tipo, { ...f, total, cra }, ordenarLinhas(incl))); w.document.close()
   }
   const Inp = ({ k, rot, cls = '' }: { k: keyof typeof f; rot: string; cls?: string }) => (
     <label className={`block text-xs text-[var(--text-muted)] ${cls}`}>{rot}<input className={`${CAMPO} mt-0.5`} value={String(f[k])} onChange={(e) => set(k, e.target.value)} /></label>
@@ -193,8 +207,8 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
           </div>
         )}
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
-          <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" />{tipo !== 'direito' && <Inp k="nac" rot="Nacionalidade" />}
-          <Inp k="curso" rot="Curso" cls="sm:col-span-2" /><Inp k="natural" rot="Naturalidade" /><Inp k="rg" rot="R.G" /><Inp k="mat" rot="Nº matrícula" /><Inp k="cpf" rot="CPF" /><Inp k="ano" rot="Processo seletivo: ano/semestre" />
+          <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" />{tipo !== 'direito' && <Inp k="nac" rot="Nacionalidade" />}{tipo === 'direito' && f.comNac && <Inp k="nacDir" rot="Nacionalidade" />}
+          <Inp k="curso" rot="Curso" cls="sm:col-span-2" />{f.comNatural && <Inp k="natural" rot="Naturalidade" />}<Inp k="rg" rot="R.G" /><Inp k="mat" rot="Nº matrícula" /><Inp k="cpf" rot="CPF" /><Inp k="ano" rot="Processo seletivo: ano/semestre" />
           <Inp k="realizado" rot="Realizado em" /><Inp k="forma" rot="Forma de ingresso" /><Inp k="periodoCurso" rot="Período de realização do curso" cls="sm:col-span-2" />
         </div>
         <div className="glass-card overflow-x-auto p-4">
@@ -230,7 +244,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
           <Inp k="ativ" rot="Atividades complementares (h, se houver)" />
           <label className="block text-xs text-[var(--text-muted)]">Total de horas-aula (soma automática: {totalAuto})<input className={`${CAMPO} mt-0.5`} value={f.totalManual} placeholder={totalAuto} onChange={(e) => set('totalManual', e.target.value)} /></label>
-          <Inp k="cra" rot="C.R.A" /><Inp k="enade" rot="Situação ENADE" />
+          <label className="block text-xs text-[var(--text-muted)]">C.R.A (automático: {craAuto || '—'}, média ponderada pela C.H.)<input className={`${CAMPO} mt-0.5`} value={f.cra} placeholder={craAuto} onChange={(e) => set('cra', e.target.value)} /></label><Inp k="enade" rot="Situação ENADE" />
           <Inp k="conclusao" rot="Data de conclusão do curso" /><Inp k="colacao" rot="Data de colação de grau" /><Inp k="expedicao" rot="Data de expedição do diploma" />
         </div>
         <div className="flex justify-end gap-2">
