@@ -19,6 +19,7 @@ import {
 import { motion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { AlunosPortalList } from './AlunosPortalList';
+import { extractFnErrorMessage } from '@/utils/functionsError';
 
 // Funções: admin/agent = CRM; secretaria/tutor/atendente/biblioteca/coordenador = só Chamados do Portal do Aluno
 // (quem vê o quê: ticket_visible() no banco; filas em Gestão > Filas de Atendimento).
@@ -132,14 +133,20 @@ export const UserManagement: React.FC = () => {
             fetchProfiles();
         } catch (error: any) {
             console.error('Erro ao atualizar usuário:', error);
-            alert(`Erro ao atualizar usuário: ${error.message}`);
+            alert(`Erro ao atualizar usuário: ${traduzErro(await extractFnErrorMessage(error))}`);
         } finally {
             setEditLoading(false);
         }
     };
 
+    const criandoRef = React.useRef(false);
+    const traduzErro = (m: string) => /already been registered|already registered/i.test(m)
+        ? 'Este e-mail já tem cadastro. Procure a pessoa na lista e use Editar.' : m;
+
     const handleCreateUser = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (criandoRef.current) return;
+        criandoRef.current = true;
         setFormLoading(true);
 
         try {
@@ -155,8 +162,9 @@ export const UserManagement: React.FC = () => {
             fetchProfiles();
         } catch (error: any) {
             console.error('Erro ao criar usuário:', error);
-            alert(`Erro ao criar usuário: ${error.message}`);
+            alert(`Erro ao criar usuário: ${traduzErro(await extractFnErrorMessage(error))}`);
         } finally {
+            criandoRef.current = false;
             setFormLoading(false);
         }
     };
