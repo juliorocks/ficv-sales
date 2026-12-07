@@ -17,6 +17,7 @@ import {
     KeyRound
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { AlunosPortalList } from './AlunosPortalList';
 
 // Funções: admin/agent = CRM; secretaria/tutor/atendente/biblioteca/coordenador = só Chamados do Portal do Aluno
@@ -275,7 +276,7 @@ export const UserManagement: React.FC = () => {
 
             {/* Modal de Convite */}
             {isAddingUser && (
-                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+                createPortal(<div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
                     <motion.div
                         initial={{ scale: 0.9, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -360,12 +361,12 @@ export const UserManagement: React.FC = () => {
                             </div>
                         </form>
                     </motion.div>
-                </div>
+                </div>, document.body)
             )}
 
             {/* Modal de Edição */}
             {editingUser && (
-                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+                createPortal(<div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
                     <motion.div
                         initial={{ scale: 0.9, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -462,7 +463,7 @@ export const UserManagement: React.FC = () => {
                             </div>
                         </form>
                     </motion.div>
-                </div>
+                </div>, document.body)
             )}
         </div>
     );
