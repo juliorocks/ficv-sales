@@ -202,7 +202,8 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
       return data as any
     },
   })
-  const fecharFicha = () => { setAlunoId(null); setAba('resumo') }
+  const [chamadoAberto, setChamadoAberto] = useState(false)
+  const fecharFicha = () => { setAlunoId(null); setAba('resumo'); setChamadoAberto(false) }
   useEffect(() => {
     if (alunoId == null) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fecharFicha() }
@@ -251,7 +252,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
       </div>
 
       {alunoId != null && createPortal(
-        <div className="fixed inset-0 z-[150] flex items-start justify-center overflow-y-auto bg-black/50 p-3 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) fecharFicha() }}>
+        <div className={`fixed inset-0 z-[150] flex items-start ${chamadoAberto ? 'invisible' : ''} justify-center overflow-y-auto bg-black/50 p-3 sm:p-6`} onMouseDown={(e) => { if (e.target === e.currentTarget) fecharFicha() }}>
           <div className="relative w-full max-w-6xl space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-main,var(--bg-card))] p-4 shadow-2xl sm:p-5">
             <button type="button" onClick={fecharFicha} aria-label="Fechar" title="Fechar (Esc)" className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text-main)]"><X className="h-5 w-5" /></button>
       {alunoId != null && ficha.isLoading && <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</div>}
@@ -277,7 +278,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
           {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'ava' && <Ava a={d.ava} />}
           {aba === 'financeiro' && <Financeiro p={d.parcelas} />}
-          {aba === 'atendimento' && <Atendimento d={d} />}
+          {aba === 'atendimento' && <Atendimento d={d} onChamado={setChamadoAberto} />}
         </>
       )}
           </div>
@@ -582,8 +583,9 @@ function Financeiro({ p }: { p: any[] }) {
   )
 }
 
-function Atendimento({ d }: { d: any }) {
-  const [ticket, setTicket] = useState<Ticket | null>(null)
+function Atendimento({ d, onChamado }: { d: any; onChamado: (aberto: boolean) => void }) {
+  const [ticket, setTicketRaw] = useState<Ticket | null>(null)
+  const setTicket = (t: Ticket | null) => { setTicketRaw(t); onChamado(t != null) }
   const [abrindo, setAbrindo] = useState<string | null>(null)
   const abrir = async (id: string) => {
     setAbrindo(id)
