@@ -1,5 +1,6 @@
 // PDF do contrato assinado: texto do contrato + anexos + página de comprovante do aceite eletrônico.
 import { PDFDocument, PDFFont, PDFPage, rgb, StandardFonts } from "npm:pdf-lib@1.17.1";
+import QRCode from "npm:qrcode@1.5.4";
 import { blocosDoContrato } from "./contratoRender.ts";
 
 const W = 595.28, H = 841.89, M = 56, LARG = W - 2 * M;
@@ -10,6 +11,8 @@ const limpa = (s: string) => s.replace(/[^ -~ -ÿ–—‘’“”•…€]/g
 export type Comprovante = {
     numero: number | string; modelo: string; modeloHash: string; rascunho: boolean;
     nome: string; cpf: string; email: string; papel: string; ip: string; agente: string; aceitoEm: string; textoHash: string;
+    // código de verificação pública (documentos_emitidos): vira QR + link na página de comprovante
+    autenticidade?: { codigo: string; hash: string; url: string };
 };
 
 export async function gerarPdfContrato(textos: string[], titulo: string, c: Comprovante): Promise<Uint8Array> {
@@ -104,6 +107,21 @@ export async function gerarPdfContrato(textos: string[], titulo: string, c: Comp
         y -= 3;
     }
     y -= 6;
+    if (c.autenticidade) {
+        if (y < 190) nova();
+        const qr = QRCode.create(c.autenticidade.url, { errorCorrectionLevel: "M" });
+        const n = qr.modules.size, lado = 96, cel = lado / n, x0 = M, y0 = y - lado;
+        page.drawRectangle({ x: x0 - 4, y: y0 - 4, width: lado + 8, height: lado + 8, color: rgb(1, 1, 1) });
+        for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.modules.data[r * n + k]) page.drawRectangle({ x: x0 + k * cel, y: y0 + (n - 1 - r) * cel, width: cel + 0.2, height: cel + 0.2, color: rgb(0, 0, 0) });
+        const tx = M + lado + 16, larg = LARG - lado - 16;
+        let ty = y - 8;
+        const txt = (t: string, fonte: PDFFont, tam: number) => { for (const l of quebra(t, fonte, tam, larg)) { page.drawText(limpa(l), { x: tx, y: ty, size: tam, font: fonte }); ty -= tam + 3; } };
+        txt("VERIFICAÇÃO DE AUTENTICIDADE", b, 9.5);
+        txt(`Código: ${c.autenticidade.codigo}`, b, 10);
+        txt(`Confira em ${c.autenticidade.url} ou leia o QR code. A emissão deste contrato está registrada com data, IP e hash.`, f, 8.5);
+        txt(`Hash do registro (SHA-256): ${c.autenticidade.hash}`, f, 7.5);
+        y = y0 - 14;
+    }
     for (const l of quebra("O assinante declarou ter lido e concordado com todas as cláusulas deste contrato e do Anexo I, marcando o aceite em tela com a conclusão da matrícula. A impressão digital acima identifica de forma única o texto exato apresentado: qualquer alteração no texto muda o código. O texto aceito e os dados do aceite ficam guardados de forma imutável nos sistemas da FICV.", f, 9, LARG)) linha(l, f, 9, M, rgb(0.3, 0.3, 0.3));
 
     // numeração de páginas

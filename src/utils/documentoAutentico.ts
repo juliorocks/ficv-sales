@@ -37,3 +37,20 @@ Confira em <b>${esc(url)}</b> (ou leia o QR code).<br>
 <span style="word-break:break-all">Hash SHA-256: ${esc(doc.hash)}</span><br>
 Emitido pela Faculdade Internacional Cidade Viva. A emissão (data, IP e responsável) fica registrada; qualquer alteração no documento impresso invalida a verificação.</div></div>`
 }
+
+export const NOME_TIPO: Record<string, string> = {
+  historico_escolar: 'Histórico escolar', certificado_matricula: 'Certificado de matrícula', declaracao_matricula: 'Declaração de matrícula',
+  declaracao_falta: 'Declaração de falta', declaracao_provas: 'Declaração de provas', contrato_matricula: 'Contrato de matrícula',
+}
+
+/** Revoga um documento emitido (só admin): a verificação pública passa a mostrar "revogado". */
+export async function revogarDocumento(codigo: string, motivo: string): Promise<void> {
+  const { data: { session } } = await supabase.auth.getSession()
+  const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/documento-emitir`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${session?.access_token ?? ''}` },
+    body: JSON.stringify({ action: 'revogar', codigo, motivo }),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error ?? 'Não foi possível revogar.')
+}

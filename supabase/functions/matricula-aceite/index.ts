@@ -11,6 +11,7 @@
 import { pg } from "../_shared/db.ts";
 import { DadosContrato, montarVariaveis, OfertaContrato, Pessoa, renderContrato } from "../_shared/contratoRender.ts";
 import { gerarPdfContrato } from "../_shared/contratoPdf.ts";
+import { registrarDocumento } from "../_shared/documento.ts";
 import { cpfMascara } from "../_shared/contratoRender.ts";
 import { emailAssinou } from "../_shared/matricula.ts";
 
@@ -189,12 +190,23 @@ Deno.serve(async (req) => {
             if (eIns) return j({ error: "Não foi possível registrar o aceite." }, 500);
             await db.from("mat_matriculas").update({ status: "aguardando_pagamento", atualizado_em: aceitoEm }).eq("id", m.id).eq("status", "aguardando_aceite");
 
+            // código público de verificação (documentos_emitidos): amarra o registro ao texto aceito (texto_hash); falha aqui não desfaz o aceite
+            let autenticidade: { codigo: string; hash: string; url: string } | undefined;
+            try {
+                const reg = await registrarDocumento(db, {
+                    tipo: "contrato_matricula", alunoId: null, alunoNome: String(m.aluno?.nome ?? quem.nome ?? ""), curso: String(cond.oferta?.nome ?? cond.oferta?.curso ?? "") || null,
+                    conteudo: { matricula_numero: m.numero, modelo: `${modelo.titulo} - versão ${modelo.versao}`, modelo_hash: modelo.hash, texto_hash: hash, assinante: quem.nome, papel, aceito_em: aceitoEm, rascunho: !modelo.publicado_em },
+                    emitidoPorNome: `${quem.nome} (aceite eletrônico)`, ip, agente,
+                });
+                if (reg.ok) autenticidade = { codigo: reg.codigo, hash: reg.hash, url: `${cond.base_url ?? ""}/verificar/${reg.codigo}` };
+            } catch (e) { console.error("documento:", (e as Error).message); }
+
             // PDF: falha aqui não desfaz o aceite (já gravado e imutável); dá para gerar de novo depois
             let pdfOk = false;
             try {
                 const pdf = await gerarPdfContrato(textos, modelo.titulo, {
                     numero: m.numero, modelo: `${modelo.titulo} - versão ${modelo.versao}`, modeloHash: modelo.hash, rascunho: !modelo.publicado_em,
-                    nome: quem.nome, cpf: cpfMascara(quem.cpf), email: quem.email, papel, ip, agente, aceitoEm, textoHash: hash,
+                    nome: quem.nome, cpf: cpfMascara(quem.cpf), email: quem.email, papel, ip, agente, aceitoEm, textoHash: hash, autenticidade,
                 });
                 const caminho = `${m.numero}/contrato-${m.numero}.pdf`;
                 const { error: eUp } = await db.storage.from("contratos").upload(caminho, pdf, { contentType: "application/pdf", upsert: true });
