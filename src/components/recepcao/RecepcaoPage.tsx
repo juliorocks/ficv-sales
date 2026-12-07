@@ -236,6 +236,8 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                     <p className="rounded-xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">Nenhum pré-cadastro por aqui.</p>
                 ) : visiveis.map((p) => (
                     <article key={p.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-4">
+                        <div className="flex flex-col gap-4 sm:flex-row">
+                        <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-start gap-2">
                             <div className="mr-auto min-w-0">
                                 <p className="font-semibold text-[var(--text-main)]">{p.nome}</p>
@@ -257,16 +259,6 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                             {p.como_conheceu && <span className="text-[var(--text-muted)]"> — conheceu por: {p.como_conheceu}</span>}
                         </p>
                         {p.observacoes && <p className="mt-1 text-xs text-[var(--text-muted)]">{p.observacoes}</p>}
-                        {p.destino ? (
-                            <p className="mt-2 text-xs font-medium text-emerald-500">
-                                {p.destino === "comercial" ? `Enviado ao Comercial (lead #${p.lead_id})` : `Enviado à Secretaria (chamado #${p.ticket_id})`}
-                            </p>
-                        ) : (
-                            <div className="mt-2 flex flex-wrap gap-2">
-                                <button type="button" onClick={() => encaminhar(p, "comercial")} className="rounded-lg bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20">Enviar ao Comercial</button>
-                                <button type="button" onClick={() => encaminhar(p, "secretaria")} className="rounded-lg bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-500 hover:bg-violet-500/20">Enviar à Secretaria</button>
-                            </div>
-                        )}
                         {(p.status === "aguardando" || p.status === "em_atendimento") && (
                             <div className="mt-3 flex flex-wrap gap-2">
                                 {p.status === "aguardando" && <button type="button" onClick={() => mudarStatus(p, "em_atendimento")} className="rounded-lg border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-main)] hover:bg-white/5">Iniciar atendimento</button>}
@@ -274,6 +266,18 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                                 <button type="button" onClick={() => mudarStatus(p, "sem_atendimento")} className="flex items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-white/5"><UserX className="h-3 w-3" />Foi embora / sem atendimento</button>
                             </div>
                         )}
+                        </div>
+                        <div className="flex shrink-0 flex-col justify-center gap-2 sm:w-52">
+                            {p.destino ? (
+                                <p className="rounded-xl bg-emerald-500/10 px-3 py-3 text-center text-sm font-semibold text-emerald-500">
+                                    {p.destino === "comercial" ? `Enviado ao Comercial (lead #${p.lead_id})` : `Enviado à Secretaria (chamado #${p.ticket_id})`}
+                                </p>
+                            ) : (<>
+                                <button type="button" onClick={() => encaminhar(p, "comercial")} className="rounded-xl bg-primary px-4 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-90">Enviar ao Comercial</button>
+                                <button type="button" onClick={() => encaminhar(p, "secretaria")} className="rounded-xl bg-violet-600 px-4 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-90">Enviar à Secretaria</button>
+                            </>)}
+                        </div>
+                    </div>
                     </article>
                 ))}
             </section>
