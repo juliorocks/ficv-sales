@@ -50,6 +50,7 @@ def linhas(arq, aba=None):
 
 def familia(*textos):
     t = norm(" ".join(str(x or "") for x in textos))
+    if re.search(r"\bPOS\b|POSGRAD", t): return {"pos"}  # "Pós em Teologia" é pós, não graduação
     f = set()
     if re.search(r"DIREITO|\bDIR\b", t): f.add("direito")
     if re.search(r"TEOLOGIA|\bTEO\b", t): f.add("teologia")
@@ -184,6 +185,9 @@ Path(__file__).with_name("legado-revisao.json").write_text("") if False else Non
 json.dump([{"fonte": f, "nome": n, "motivo": m, "linhas": c} for (f, n, m), c in sem.items()], open("/tmp/legado-revisao.json", "w"), ensure_ascii=False)
 
 if GRAVAR:
+    # decisões da secretaria (tela de revisão) não são refeitas pela carga
+    travadas = {r["chave"] for r in todos("ac_historico_legado", "chave,match_tipo") if r["match_tipo"] in ("manual", "ignorado")}
+    R = [r for r in R if r["chave"] not in travadas]
     cols = ["chave", "fonte", "id_origem", "ra_origem", "nome_origem", "aluno_id", "match_tipo", "sugestao_alunos", "curso", "turma", "ciclo", "ano", "semestre",
             "disciplina", "nota", "frequencia", "situacao", "carga_horaria", "detalhes"]
     for i in range(0, len(R), 1000):

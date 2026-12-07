@@ -19,6 +19,7 @@ import { LeadDialogById } from '../kanban/LeadDialogById'
 import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
+import { LegadoRevisao } from './LegadoRevisao'
 import { HistoricoAnterior, legadoParaModelos, useHistoricoLegado } from './HistoricoAnterior'
 import { HistoricoEscolar, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
@@ -181,6 +182,8 @@ function ResumoAlunos({ onAbrir }: { onAbrir: (id: number) => void }) {
 }
 
 export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
+  const { user: usuario } = useAuth()
+  const [revisaoAberta, setRevisaoAberta] = useState(false)
   const [q, setQ] = useState('')
   const [alunoId, setAlunoId] = useState<number | null>(alvo?.id ?? null)
   const [aba, setAba] = useState<AbaProntuario>(alvo?.aba ?? 'resumo')
@@ -229,10 +232,16 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold text-[var(--text-main)]">Alunos</h2>
-        <p className="text-sm text-[var(--text-muted)]">Os números da base e, ao buscar, tudo do aluno em um lugar: cadastro, matrículas, notas, financeiro e atendimento.</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-xl font-semibold text-[var(--text-main)]">Alunos</h2>
+          <p className="text-sm text-[var(--text-muted)]">Os números da base e, ao buscar, tudo do aluno em um lugar: cadastro, matrículas, notas, financeiro e atendimento.</p>
+        </div>
+        {['admin', 'secretaria', 'coordenador'].includes(String(usuario?.role ?? '')) && (
+          <button type="button" onClick={() => setRevisaoAberta(true)} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--text-main)] hover:bg-white/10">Revisar histórico anterior</button>
+        )}
       </div>
+      {revisaoAberta && <LegadoRevisao onFechar={() => setRevisaoAberta(false)} onAbrirAluno={(id) => { setAlunoId(id); setAba('resumo') }} />}
 
       <ResumoAlunos onAbrir={(id) => { setAlunoId(id); setAba('resumo') }} />
 

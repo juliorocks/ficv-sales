@@ -24,7 +24,7 @@ const FONTES: Record<string, { nome: string; origem: string }> = {
   sponte_retroativo: { nome: 'Notas por turma', origem: 'Sponte antigo' },
 }
 const SITUACAO: Record<string, string> = { APR: 'Aprovado', REPN: 'Reprovado por nota', REPF: 'Reprovado por falta', REPNF: 'Reprovado por nota e falta', DSP: 'Dispensado', RPV: 'Reprovado (RPV)' }
-const MATCH: Record<string, string> = { ra: 'ligado pelo RA', nome: 'ligado pelo nome', nome_curso: 'ligado pelo nome e curso', id: 'ligado pelo ID' }
+const MATCH: Record<string, string> = { ra: 'ligado pelo RA', nome: 'ligado pelo nome', nome_curso: 'ligado pelo nome e curso', manual: 'ligado pela secretaria', id: 'ligado pelo ID' }
 
 const fmt = (n: number | null | undefined) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
 const ROTULO_DET: Record<string, string> = { Nota1: 'N1', Nota2: 'N2', Nota3: 'N3', Nota4: 'N4', Recuperacao1: 'Rec1', Recuperacao2: 'Rec2', RecuperacaoFinal: 'Rec. final', ExameFinal: 'Exame', Media: 'Média', TotalFaltas: 'Faltas' }
