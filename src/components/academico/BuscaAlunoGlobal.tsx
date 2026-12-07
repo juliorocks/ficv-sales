@@ -13,7 +13,7 @@ import type { AbaProntuario } from './ProntuarioAluno'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
 
-const ATALHOS: { aba: AbaProntuario; titulo: string; Icon: React.ElementType }[] = [
+export const ATALHOS: { aba: AbaProntuario; titulo: string; Icon: React.ElementType }[] = [
   { aba: 'resumo', titulo: 'Cadastro e matrículas', Icon: User },
   { aba: 'notas', titulo: 'Notas e histórico', Icon: GraduationCap },
   { aba: 'financeiro', titulo: 'Financeiro', Icon: Wallet },
