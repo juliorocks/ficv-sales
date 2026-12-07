@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download, Pencil } from 'lucide-react'
+import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download, Pencil, User, Camera, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/use-auth'
 import { showError, showSuccess } from '@/utils/toast'
@@ -204,6 +204,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
       return data as any
     },
   })
+  const qc = useQueryClient()
   const foto = useQuery({
     queryKey: ['aluno-foto', alunoId],
     enabled: alunoId != null,
@@ -275,10 +276,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
             <p className="text-lg font-semibold text-[var(--text-main)]">{nome}</p>
             <p className="text-sm text-[var(--text-muted)]">{[c?.ra && `RA ${c.ra}`, c?.cpf && mascaraCpf(c.cpf), `Código ${alunoId}`].filter(Boolean).join(' · ')}</p>
             {!c && <p className="text-xs text-amber-500">Cadastro completo ainda não carregado do Sponte.</p>}
-            {foto.data?.foto && (
-              <img src={foto.data.foto} alt={`Foto de ${nome}`} title={foto.data.origem === 'moodle' ? 'Foto do Moodle' : 'Foto do Portal do Aluno'}
-                className="ml-auto h-14 w-14 rounded-full object-cover ring-2 ring-[var(--border)]" />
-            )}
+            <FotoAluno alunoId={alunoId!} nome={nome} foto={foto.data ?? null} onMudou={() => { qc.invalidateQueries({ queryKey: ['aluno-foto', alunoId] }) }} />
           </div>
 
           <div className="flex gap-2 border-b border-[var(--border)]">
@@ -306,6 +304,53 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
 
 
 /** Curso (sem o termo entre parênteses e sem as variações de grafia) e aba (período, termo, reposição ou ano) de uma matrícula. */
+/** Foto redonda no cabeçalho da ficha; sem foto, ícone de pessoa. Admin, secretaria e coordenador trocam ou removem (a carga do Sponte/Moodle não sobrescreve). */
+function FotoAluno({ alunoId, nome, foto, onMudou }: { alunoId: number; nome: string; foto: { foto: string; origem: string } | null; onMudou: () => void }) {
+  const { user } = useAuth()
+  const pode = ['admin', 'secretaria', 'coordenador'].includes(user?.role ?? '')
+  const [aberto, setAberto] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+  const origem = foto?.origem === 'moodle' ? 'Foto do Moodle' : foto?.origem === 'secretaria' ? 'Foto enviada pela secretaria' : 'Foto do Portal do Aluno'
+  async function gravar(valor: string | null) {
+    setSalvando(true)
+    try {
+      await supabase.auth.getSession()
+      const { error } = await withTimeout(supabase.rpc('aluno_foto_salvar', { p_aluno_id: alunoId, p_foto: valor }), 20000, 'Foto')
+      if (error) throw error
+      showSuccess(valor ? 'Foto atualizada.' : 'Foto removida.'); onMudou(); setAberto(false)
+    } catch (e: any) { showError(e?.message ?? 'Não foi possível salvar a foto.') } finally { setSalvando(false) }
+  }
+  async function escolher(arq: File | undefined) {
+    if (!arq) return
+    if (!/^image\/(jpeg|png|webp)$/.test(arq.type)) { showError('Use uma imagem JPG, PNG ou WebP.'); return }
+    try {
+      const bmp = await createImageBitmap(arq)
+      const lado = Math.min(bmp.width, bmp.height), T = 400
+      const cv = document.createElement('canvas'); cv.width = T; cv.height = T
+      cv.getContext('2d')!.drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado, 0, 0, T, T)
+      await gravar(cv.toDataURL('image/jpeg', 0.85))
+    } catch { showError('Não foi possível ler essa imagem.') }
+  }
+  const circulo = foto?.foto
+    ? <img src={foto.foto} alt={`Foto de ${nome}`} title={origem} className="h-14 w-14 rounded-full object-cover ring-2 ring-[var(--border)]" />
+    : <span title={pode ? 'Sem foto: clique para enviar' : 'Sem foto'} className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--border)]/60 text-[var(--text-muted)] ring-2 ring-[var(--border)]"><User className="h-7 w-7" /></span>
+  return (
+    <div className="relative ml-auto">
+      {pode ? <button type="button" onClick={() => setAberto((v) => !v)} className="group relative block rounded-full" aria-label="Alterar foto">{circulo}<span className="absolute -bottom-1 -right-1 rounded-full bg-primary p-1 text-white shadow"><Camera className="h-3 w-3" /></span></button> : circulo}
+      {aberto && pode && (
+        <div className="absolute right-0 top-16 z-20 w-56 space-y-1 rounded-xl border border-[var(--border)] bg-[var(--bg-main,var(--bg-card))] p-2 text-sm shadow-xl">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--text-main)] hover:bg-white/10">
+            {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}{foto?.foto ? 'Trocar foto' : 'Enviar foto'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={salvando} onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          {foto?.foto && <button type="button" disabled={salvando} onClick={() => gravar(null)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-red-500 hover:bg-white/10"><Trash2 className="h-4 w-4" />Remover foto</button>}
+          <p className="px-2 pt-1 text-[11px] text-[var(--text-muted)]">{foto?.foto ? origem + '. ' : ''}A foto da secretaria não é sobrescrita pela carga do Sponte.</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function grupoMatricula(m: any): { curso: string; aba: string } {
   const bruto = String(m.nome_curso ?? '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim()
   const turma = String(m.nome_turma ?? '')
