@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2, Search, User } from 'lucide-react'
+import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { useDebounce } from '@/hooks/use-debounce'
@@ -39,6 +39,54 @@ const Vazio = ({ children }: { children: React.ReactNode }) => <p className="tex
 
 export type AlvoProntuario = { id: number; aba: AbaProntuario; n: number }
 
+type Resumo = Record<string, number | string | null>
+const nf = (v: unknown) => Number(v ?? 0).toLocaleString('pt-BR')
+const pct = (a: unknown, b: unknown) => (Number(b) ? `${Math.round((Number(a) / Number(b)) * 100)}%` : '–')
+
+function Numero({ icon: Icon, titulo, valor, nota, tom = 'text-primary' }: { icon: React.ElementType; titulo: string; valor: string; nota?: string; tom?: string }) {
+  return (
+    <div className="glass-card p-4">
+      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"><Icon className={`h-4 w-4 ${tom}`} />{titulo}</div>
+      <p className="mt-2 text-2xl font-bold text-[var(--text-main)]">{valor}</p>
+      {nota && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{nota}</p>}
+    </div>
+  )
+}
+
+function ResumoAlunos() {
+  const { data: r, isLoading, error } = useQuery({
+    queryKey: ['alunos-resumo'],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await withTimeout(supabase.rpc('alunos_resumo'), 20000, 'Resumo')
+      if (error) throw error
+      return data as Resumo
+    },
+  })
+  if (isLoading) return <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" />Carregando números…</div>
+  if (error || !r) return <p className="text-sm text-[var(--text-muted)]">Não foi possível carregar o resumo.</p>
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        <Numero icon={Users} titulo="Total na base" valor={nf(r.total_base)} nota={`${nf(r.cadastro_ativo)} ativos · ${nf(r.cadastro_inativo)} inativos`} />
+        <Numero icon={UserCheck} tom="text-emerald-500" titulo="Matriculados (vigentes)" valor={nf(r.vigentes)} nota={`${pct(r.vigentes, r.total_base)} da base`} />
+        <Numero icon={GraduationCap} titulo="Vigentes por nível" valor={`${nf(r.vigentes_graduacao)} / ${nf(r.vigentes_pos)}`} nota="graduação / pós-graduação" />
+        <Numero icon={Clock} tom="text-amber-500" titulo="Pré-matrícula" valor={nf(r.pre_matricula)} nota={`${nf(r.trancados)} trancados`} />
+        <Numero icon={Archive} tom="text-slate-400" titulo="Encerrados" valor={nf(r.encerrados)} nota="concluíram ou terminaram o período" />
+        <Numero icon={UserX} tom="text-red-500" titulo="Cancelados e rescindidos" valor={nf(Number(r.cancelados) + Number(r.rescindidos))} nota={`${nf(r.cancelados)} cancelados · ${nf(r.rescindidos)} rescindidos`} />
+        <Numero icon={Globe} tom="text-sky-500" titulo="Vigentes com acesso ao Portal" valor={nf(r.vigentes_com_portal)} nota={`${pct(r.vigentes_com_portal, r.vigentes)} dos vigentes`} />
+        <Numero icon={AlertTriangle} tom="text-orange-500" titulo="Vigentes inadimplentes" valor={nf(r.vigentes_inadimplentes)} nota={`${pct(r.vigentes_inadimplentes, r.vigentes)} dos vigentes`} />
+      </div>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
+        <span className="flex items-center gap-1"><UserPlus className="h-3 w-3" />{nf(r.novos_30d)} cadastros novos nos últimos 30 dias</span>
+        {Number(r.vigentes_sem_email) > 0 && <span>{nf(r.vigentes_sem_email)} vigentes sem e-mail</span>}
+        {Number(r.vigentes_sem_cpf) > 0 && <span>{nf(r.vigentes_sem_cpf)} vigentes sem CPF</span>}
+        {r.atualizado_em && <span>Cadastro do Sponte lido em {new Date(String(r.atualizado_em)).toLocaleDateString('pt-BR')}</span>}
+      </p>
+    </div>
+  )
+}
+
 export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
   const [q, setQ] = useState('')
   const [alunoId, setAlunoId] = useState<number | null>(alvo?.id ?? null)
@@ -71,13 +119,15 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold text-[var(--text-main)]">Prontuário do aluno</h2>
-        <p className="text-sm text-[var(--text-muted)]">Tudo do aluno em um lugar: cadastro, matrículas, notas, financeiro e atendimento.</p>
+        <h2 className="text-xl font-semibold text-[var(--text-main)]">Alunos</h2>
+        <p className="text-sm text-[var(--text-muted)]">Os números da base e, ao buscar, tudo do aluno em um lugar: cadastro, matrículas, notas, financeiro e atendimento.</p>
       </div>
 
-      <div className="relative max-w-xl">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
-        <Inp className="pl-9" placeholder="Nome, CPF, RA ou código do aluno" value={q} onChange={(e) => setQ(e.target.value)} />
+      {alunoId == null && <ResumoAlunos />}
+
+      <div className="relative">
+        <Search className="absolute left-4 top-3.5 h-5 w-5 text-[var(--text-muted)]" />
+        <Inp className="!h-12 pl-12 !text-base" placeholder="Buscar aluno por nome, CPF, RA ou código" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
         {qd.trim().length >= 2 && (busca.isFetching || busca.data) && (
           <div className="absolute z-20 mt-1 w-full glass-card max-h-80 overflow-auto p-1">
             {busca.isFetching && <p className="p-3 text-sm text-[var(--text-muted)]">Buscando…</p>}
@@ -94,7 +144,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
         )}
       </div>
 
-      {alunoId == null && <div className="glass-card p-8 text-center"><User className="mx-auto mb-2 h-8 w-8 text-[var(--text-muted)]" /><Vazio>Busque um aluno para abrir o prontuário.</Vazio></div>}
+      {alunoId != null && <button type="button" onClick={() => { setAlunoId(null); setAba('resumo') }} className="flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />Voltar ao resumo da base</button>}
       {alunoId != null && ficha.isLoading && <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</div>}
       {alunoId != null && ficha.error && <p className="text-sm text-red-500">Não foi possível abrir o prontuário.</p>}
 

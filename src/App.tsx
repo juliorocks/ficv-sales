@@ -1019,8 +1019,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                             {podeRecepcao && <NavItem collapsed={sidebarCollapsed} icon={UserPlus} label="Recepção" active={activeTab === 'recepcao'} onClick={() => setActiveTab('recepcao')} />}
                             {!ehProfessor && !ehRecepcao && <NavItem collapsed={sidebarCollapsed} icon={TicketIcon} label="Chamados" active={activeTab === 'tickets'} onClick={() => setActiveTab('tickets')} />}
                             {podeAva && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="AVA" active={activeTab === 'ava-gestao'} onClick={() => setActiveTab('ava-gestao')} />}
-                            {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={Search} label="Buscar aluno" active={false} onClick={() => setBuscaAlunoAberta(true)} />}
-                            {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Prontuário" active={activeTab === 'prontuario'} onClick={() => setActiveTab('prontuario')} />}
+                            {podeProntuario && <NavItem collapsed={sidebarCollapsed} icon={Search} label="Alunos" active={activeTab === 'prontuario'} onClick={() => { setAlvoProntuario(null); setActiveTab('prontuario'); }} />}
                             {podeInadimplencia && <NavItem collapsed={sidebarCollapsed} icon={DollarSign} label="Inadimplência" active={activeTab === 'inadimplencia'} onClick={() => setActiveTab('inadimplencia')} />}
                         </nav>
                         </>) : (<>
@@ -1113,10 +1112,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                                 <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Matrículas" active={activeTab === 'matriculas'} onClick={() => setActiveTab('matriculas')} />
                             )}
                             {podeProntuario && (
-                                <NavItem collapsed={sidebarCollapsed} icon={Search} label="Buscar aluno" active={false} onClick={() => setBuscaAlunoAberta(true)} />
-                            )}
-                            {podeProntuario && (
-                                <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Prontuário" active={activeTab === 'prontuario'} onClick={() => setActiveTab('prontuario')} />
+                                <NavItem collapsed={sidebarCollapsed} icon={Search} label="Alunos" active={activeTab === 'prontuario'} onClick={() => { setAlvoProntuario(null); setActiveTab('prontuario'); }} />
                             )}
                             {(ehComercial || podeInadimplencia) && (
                                 <NavItem collapsed={sidebarCollapsed} icon={DollarSign} label="Inadimplência" active={activeTab === 'inadimplencia'} onClick={() => setActiveTab('inadimplencia')} />
