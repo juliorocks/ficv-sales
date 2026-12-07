@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bell, BookOpen, GraduationCap, Home, LogOut, Moon, RefreshCw, Sun, Ticket as TicketIcon, Wallet } from 'lucide-react'
+import { Bell, BookOpen, GraduationCap, Home, LogOut, Moon, RefreshCw, Sun, UserRound, Ticket as TicketIcon, Wallet } from 'lucide-react'
 import { InstallAppButton } from '../tickets/InstallAppBanner'
 
-export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'estudos'
+export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'estudos'
 
 const CHAVE = 'ficv_portal_tema'
 
@@ -35,6 +35,7 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
     { id: 'financeiro', label: 'Financeiro', icon: Wallet },
     { id: 'notas', label: 'Notas', icon: BookOpen },
     { id: 'chamados', label: 'Chamados', icon: TicketIcon, badge: aguardando },
+    { id: 'cadastro', label: 'Cadastro', icon: UserRound, badge: 0 },
     ...(mostrarEstudos ? [{ id: 'estudos', label: 'Estudos', icon: GraduationCap, badge: 0 }] : []),
   ] as { id: PortalTab; label: string; icon: typeof Home; badge?: number }[]
 

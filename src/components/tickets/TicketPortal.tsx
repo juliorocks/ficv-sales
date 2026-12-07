@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog'
 import { TicketDetail } from './TicketDetail'
 import { InstallAppBanner } from './InstallAppBanner'
+import { AlunoCadastro } from '../portal/AlunoCadastro'
 import { PortalShell, type PortalTab } from '../portal/PortalShell'
 import { avaCall } from '../ava/avaApi'
 import { useNavigate } from 'react-router-dom'
@@ -425,9 +426,9 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   }, [])
   // 'declaracao' não entra na barra de baixo (tabs) — só acessível pelo botão em Início,
   // tela própria em branco (document), sem o header/nav escuro do portal por cima.
-  const [tab, setTab] = useState<'inicio' | 'financeiro' | 'notas' | 'chamados' | 'declaracao'>(() => {
+  const [tab, setTab] = useState<'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'declaracao'>(() => {
     const a = new URLSearchParams(window.location.search).get('aba')
-    return a === 'financeiro' || a === 'notas' || a === 'chamados' ? a : 'inicio'
+    return a === 'financeiro' || a === 'notas' || a === 'chamados' || a === 'cadastro' ? a : 'inicio'
   })
   // período tocado no Início → Notas abre já nele (some ao trocar de aba pelo menu)
   const [notasFoco, setNotasFoco] = useState<NotasFoco | null>(null)
@@ -494,6 +495,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
           {tab === 'inicio' && <AlunoInicio onGo={(t, foco) => { setNotasFoco(t === 'notas' ? foco ?? null : null); setTab(t); window.scrollTo({ top: 0 }); if (t === 'chamados') setShowNew(true) }} onDeclaracao={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }} />}
           {tab === 'financeiro' && <AlunoFinanceiro />}
           {tab === 'notas' && <AlunoNotas foco={notasFoco} />}
+          {tab === 'cadastro' && <AlunoCadastro />}
         </div>
       )}
 

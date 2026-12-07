@@ -31,6 +31,44 @@ Deno.serve(async (req) => {
     const { data: { user } } = await db.auth.getUser(jwt);
     if (!user?.email?.endsWith("@aluno.ficv.br")) return j({ error: "Sessão inválida." }, 401);
     const { data: aluno } = await db.from("alunos").select("id, nome, cpf, email, telefone, ra, sponte_aluno_id, nivel").eq("id", user.id).maybeSingle();
+    if (!aluno) return j({ error: "Sessão inválida." }, 401);
+
+    // Meu Cadastro: matrículas feitas pelo nosso fluxo (sem Sponte) e o contrato assinado. Não depende do Sponte.
+    {
+        const b0 = await req.clone().json().catch(() => ({}));
+        if (b0.action === "cadastro" || b0.action === "contrato_pdf") {
+            const cpf = String(aluno.cpf ?? "").replace(/\D/g, "");
+            if (cpf.length !== 11) return j({ matriculas: [] });
+            const { data: ms } = await db.from("mat_matriculas")
+                .select("id, numero, status, criado_em, aluno, responsavel, responsavel_e_aluno, condicoes")
+                .eq("aluno->>cpf", cpf).neq("status", "expirada").order("criado_em", { ascending: false });
+            if (b0.action === "contrato_pdf") {
+                const m = (ms ?? []).find((x: any) => x.id === b0.matricula_id);
+                if (!m) return j({ error: "Contrato não encontrado." }, 404);
+                const { data: ac } = await db.from("contrato_aceites").select("pdf_path").eq("matricula_id", m.id).not("pdf_path", "is", null).limit(1).maybeSingle();
+                if (!ac?.pdf_path) return j({ error: "Contrato ainda não assinado." }, 404);
+                const { data: arq } = await db.storage.from("contratos").download(ac.pdf_path);
+                if (!arq) return j({ error: "PDF indisponível." }, 404);
+                return new Response(await arq.arrayBuffer(), { headers: { ...cors, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="contrato-${m.numero}.pdf"` } });
+            }
+            const ids = (ms ?? []).map((m: any) => m.id);
+            const { data: acs } = ids.length ? await db.from("contrato_aceites").select("matricula_id, aceito_em, pdf_path, papel").in("matricula_id", ids) : { data: [] };
+            return j({
+                dados: { nome: aluno.nome, cpf, email: aluno.email, telefone: aluno.telefone, ra: aluno.ra },
+                matriculas: (ms ?? []).map((m: any) => {
+                    const a = (acs ?? []).find((x: any) => x.matricula_id === m.id);
+                    const o = m.condicoes?.oferta ?? {};
+                    return {
+                        id: m.id, numero: m.numero, status: m.status, criado_em: m.criado_em, aluno: m.aluno, responsavel: m.responsavel_e_aluno ? null : m.responsavel,
+                        curso: o.curso, semestre_letivo: o.semestre_letivo, periodo_letivo: o.periodo_letivo, turno: o.turno, modalidade: o.modalidade,
+                        data_inicio: o.data_inicio, valor_total: o.valor_total, num_parcelas: o.num_parcelas, valor_parcela: o.valor_parcela, dia_vencimento: o.dia_vencimento,
+                        aceito_em: a?.aceito_em ?? null, pdf: !!a?.pdf_path,
+                    };
+                }),
+            });
+        }
+    }
+
     if (!aluno?.sponte_aluno_id) return j({ error: "Sua conta ainda não está ligada ao Sponte. Procure a secretaria." }, 404);
     const A = aluno.sponte_aluno_id;
 

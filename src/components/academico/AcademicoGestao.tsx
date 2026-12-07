@@ -5,7 +5,8 @@
  */
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, Building2, FileText, GraduationCap, Layers, Loader2, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
+import { BookOpen, Building2, ClipboardList, FileText, GraduationCap, Layers, Loader2, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
+import { OfertasAdmin } from '../matricula/OfertasAdmin'
 import { ContratoPreview } from '../matricula/ContratoPreview'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
@@ -53,7 +54,7 @@ function useDados() {
   })
 }
 
-type Aba = 'turmas' | 'ofertas' | 'professores' | 'programas' | 'locais' | 'contrato'
+type Aba = 'turmas' | 'ofertas' | 'professores' | 'programas' | 'locais' | 'contrato' | 'matricula'
 
 export function AcademicoGestao() {
   const q = useDados()
@@ -64,7 +65,7 @@ export function AcademicoGestao() {
     onSuccess: r => { showSuccess(`Sincronizado: ${r.programas} cursos, ${r.turmas} turmas, ${r.professores} professores, ${r.ofertas} ofertas novas.`); qc.invalidateQueries({ queryKey: ['academico'] }) },
     onError: (e: Error) => showError(e.message),
   })
-  const abas: [Aba, string, typeof Users][] = [['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['programas', 'Cursos', Layers], ['locais', 'Salas e turnos', Building2], ['contrato', 'Contrato', FileText]]
+  const abas: [Aba, string, typeof Users][] = [['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['programas', 'Cursos', Layers], ['locais', 'Salas e turnos', Building2], ['matricula', 'Matrícula', ClipboardList], ['contrato', 'Contrato', FileText]]
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -88,6 +89,7 @@ export function AcademicoGestao() {
       {q.data && aba === 'professores' && <Professores d={q.data} />}
       {q.data && aba === 'programas' && <Programas d={q.data} />}
       {aba === 'contrato' && <ContratoPreview />}
+      {aba === 'matricula' && <OfertasAdmin />}
       {q.data && aba === 'locais' && <Locais d={q.data} />}
     </div>
   )
