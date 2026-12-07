@@ -5,9 +5,11 @@
  */
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useQuery } from '@tanstack/react-query'
-import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download, Pencil } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/hooks/use-auth'
+import { showError, showSuccess } from '@/utils/toast'
 import { withTimeout } from '@/utils/withTimeout'
 import { useDebounce } from '@/hooks/use-debounce'
 import { CAMPO, Inp } from '../cpa/cpaUi'
@@ -268,7 +270,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
             ))}
           </div>
 
-          {aba === 'resumo' && <Resumo d={d} />}
+          {aba === 'resumo' && <Resumo d={d} alunoId={alunoId!} />}
           {aba === 'notas' && <Notas h={d.historico} moodle={d.moodle?.cursos ?? []} matriculas={d.matriculas} />}
           {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'ava' && <Ava a={d.ava} />}
@@ -302,10 +304,103 @@ function grupoMatricula(m: any): { curso: string; aba: string } {
   return { curso: curso || 'Sem curso', aba }
 }
 
-function Resumo({ d }: { d: any }) {
+const ROTULO_CAMPO: Record<string, string> = {
+  nome: 'Nome', cpf: 'CPF', rg: 'RG', data_nascimento: 'Nascimento', sexo: 'Sexo', email: 'E-mail', telefone: 'Telefone', celular: 'Celular',
+  cep: 'CEP', endereco: 'Endereço', numero_endereco: 'Número', bairro: 'Bairro', cidade: 'Cidade', cidade_natal: 'Cidade natal', observacao: 'Observação',
+}
+const CAMPOS_EDITAVEIS = Object.keys(ROTULO_CAMPO)
+
+function EditorCadastro({ alunoId, c, onFechar }: { alunoId: number; c: any; onFechar: () => void }) {
+  const qc = useQueryClient()
+  const inicial = () => Object.fromEntries(CAMPOS_EDITAVEIS.map((k) => [k, c?.[k] ?? ''])) as Record<string, string>
+  const [f, setF] = useState<Record<string, string>>(inicial)
+  const [salvando, setSalvando] = useState(false)
+  const set = (k: string, v: string) => setF((a) => ({ ...a, [k]: v }))
+  const campo = (k: string, tipo = 'text', cls = '') => (
+    <label className={`block ${cls}`}>
+      <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">{ROTULO_CAMPO[k]}</span>
+      <Inp type={tipo} value={f[k] ?? ''} onChange={(e) => set(k, e.target.value)} />
+    </label>
+  )
+  async function salvar() {
+    const orig = inicial()
+    const mudou = Object.fromEntries(CAMPOS_EDITAVEIS.filter((k) => (f[k] ?? '').trim() !== String(orig[k] ?? '').trim()).map((k) => [k, f[k]]))
+    if (!Object.keys(mudou).length) return onFechar()
+    setSalvando(true)
+    try {
+      await supabase.auth.getSession()
+      const { error } = await withTimeout(supabase.rpc('aluno_editar', { p_aluno_id: alunoId, p_campos: mudou }), 20000, 'Salvar')
+      if (error) throw error
+      showSuccess('Cadastro atualizado.')
+      await qc.invalidateQueries({ queryKey: ['prontuario', alunoId] })
+      qc.invalidateQueries({ queryKey: ['aluno-edicoes', alunoId] })
+      onFechar()
+    } catch (e) { showError(e instanceof Error ? e.message : (e as { message?: string })?.message ?? 'Não foi possível salvar.') }
+    finally { setSalvando(false) }
+  }
+  return (
+    <div className="lg:col-span-2 glass-card space-y-4 border border-amber-500/50 p-5">
+      <p className="text-[11px] font-medium uppercase tracking-wider text-amber-500">Editando o cadastro</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {campo('nome', 'text', 'sm:col-span-2 lg:col-span-2')}{campo('data_nascimento', 'date')}
+        {campo('cpf')}{campo('rg')}
+        <label className="block"><span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Sexo</span>
+          <select className={CAMPO} value={f.sexo ?? ''} onChange={(e) => set('sexo', e.target.value)}>
+            <option value="">—</option><option>Masculino</option><option>Feminino</option>
+          </select></label>
+        {campo('celular')}{campo('telefone')}{campo('email', 'email', 'sm:col-span-2 lg:col-span-1')}
+        {campo('endereco', 'text', 'sm:col-span-2')}{campo('numero_endereco')}
+        {campo('bairro')}{campo('cidade')}{campo('cep')}
+        {campo('cidade_natal')}
+      </div>
+      <label className="block"><span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Observação do cadastro</span>
+        <textarea className={CAMPO} rows={4} value={f.observacao ?? ''} onChange={(e) => set('observacao', e.target.value)} /></label>
+      <p className="text-xs text-[var(--text-muted)]">A alteração vale no nosso sistema e fica registrada (quem, quando, valor anterior). O cadastro no Sponte não é alterado, mas o que você corrigir aqui não é desfeito pela atualização automática do Sponte.</p>
+      <div className="flex gap-2">
+        <button type="button" onClick={salvar} disabled={salvando} className="btn-primary px-5 py-2 text-sm">{salvando ? 'Salvando…' : 'Salvar alterações'}</button>
+        <button type="button" onClick={onFechar} disabled={salvando} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]">Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
+function HistoricoEdicoes({ alunoId }: { alunoId: number }) {
+  const { data } = useQuery({
+    queryKey: ['aluno-edicoes', alunoId],
+    queryFn: async () => {
+      const { data, error } = await withTimeout(supabase.rpc('aluno_edicoes', { p_aluno_id: alunoId }), 15000, 'Histórico')
+      if (error) throw error
+      return (data ?? []) as { campo: string; anterior: string | null; novo: string | null; por: string | null; em: string }[]
+    },
+  })
+  if (!data?.length) return null
+  return (
+    <details className="lg:col-span-2 glass-card p-4 text-sm">
+      <summary className="cursor-pointer text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Alterações feitas pela equipe ({data.length})</summary>
+      <ul className="mt-3 space-y-1 text-xs text-[var(--text-main)]">
+        {data.map((e, i) => (
+          <li key={i}><span className="text-[var(--text-muted)]">{new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {e.por ?? 'sistema'} ·</span> {ROTULO_CAMPO[e.campo] ?? e.campo}: <span className="line-through opacity-60">{e.anterior || '—'}</span> → <b>{e.novo || '—'}</b></li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function Resumo({ d, alunoId }: { d: any; alunoId: number }) {
   const c = d.cadastro
+  const { user } = useAuth()
+  const podeEditar = ['admin', 'secretaria', 'coordenador'].includes(String(user?.role ?? ''))
+  const [editando, setEditando] = useState(false)
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      {podeEditar && !editando && (
+        <div className="lg:col-span-2 flex items-center justify-end gap-3">
+          {c?.campos_editados?.length > 0 && <span className="text-xs text-amber-500">Corrigido pela equipe: {c.campos_editados.map((k: string) => ROTULO_CAMPO[k] ?? k).join(', ')}</span>}
+          <button type="button" onClick={() => setEditando(true)} className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/5"><Pencil className="h-3.5 w-3.5" />Editar cadastro</button>
+        </div>
+      )}
+      {editando && <EditorCadastro alunoId={alunoId} c={c} onFechar={() => setEditando(false)} />}
+      {!editando && <>
       <Bloco titulo="Dados pessoais">
         <div className="grid grid-cols-2 gap-3">
           <Campo rotulo="Nascimento" valor={brData(c?.data_nascimento)} /><Campo rotulo="Sexo" valor={c?.sexo} />
@@ -329,6 +424,8 @@ function Resumo({ d }: { d: any }) {
         ) : <Vazio>Ainda não tem conta no Portal.</Vazio>}
       </Bloco>
       {c?.observacao && <Bloco titulo="Observação do cadastro"><p className="text-sm whitespace-pre-wrap text-[var(--text-main)]">{c.observacao}</p></Bloco>}
+      </>}
+      <HistoricoEdicoes alunoId={alunoId} />
       <div className="lg:col-span-2 space-y-2">
         <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Matrículas ({d.matriculas.length})</p>
         {d.matriculas.length === 0 ? <Bloco titulo="Matrículas"><Vazio>Nenhuma matrícula.</Vazio></Bloco> : (
