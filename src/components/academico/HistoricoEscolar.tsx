@@ -26,7 +26,8 @@ function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: b
     const pn = it.aba.match(/^P(\d+)$/i)
     for (const l of it.linhas) {
       const sit = SIT(l.situacao)
-      if (!sit) continue
+      // só o que foi realmente cursado e tem nota (aproveitamento de estudos não tem nota)
+      if (!sit || sit === 'CURS' || (sit !== 'AE' && !(l.media ?? '').trim())) continue
       const mat = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null
       if (ehOptativa(l.disciplina) && !mat) continue
       const chave = mat ? mat.nome : sa(l.disciplina)
@@ -63,7 +64,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}.nb td{border:none}
 <table><tr><td class="sec" colspan="2">PROCESSO SELETIVO</td></tr><tr><td>Ano/Semestre: ${esc(d.ano)}</td><td>Realizado em: ${esc(d.realizado)}</td></tr><tr><td colspan="2">Forma de Ingresso: ${esc(d.forma)}</td></tr></table>
 <table><tr><td class="sec" colspan="2">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr></table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:9%">Período</th><th style="width:11%">Semestre</th><th>Disciplina</th><th style="width:6%">C.H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
-<tr><td colspan="4" class="c"><b>Atividades Complementares:</b></td><td colspan="3" class="c">${esc(d.ativ)}</td></tr><tr><td colspan="4" class="c"><b>Total de Horas-Aula:</b></td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c"><b>Coeficiente de Rendimento (C.R.A):</b></td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
+${d.ativ.trim() ? `<tr><td colspan="4" class="c"><b>Atividades Complementares:</b></td><td colspan="3" class="c">${esc(d.ativ)}</td></tr>` : ''}<tr><td colspan="4" class="c"><b>Total de Horas-Aula:</b></td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c"><b>Coeficiente de Rendimento (C.R.A):</b></td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
 <table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td><b>RF</b> - Reprovado(a) por falta</td><td><b>RM</b> - Reprovado(a) por média</td><td><b>MAT</b> - Matriculado(a)</td><td><b>DNC</b> - Disciplina não cursada</td><td><b>CURS</b> - Cursando</td></tr><tr><td><b>FS</b> - Frequência Suficiente</td><td><b>FI</b> - Frequência Insuficiente</td><td><b>AP</b> - Aprovado(a)</td><td><b>AE</b> - Aproveitamento de Estudos</td><td><b>TRANC</b> - Trancado</td></tr>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5"><b>Situação ENADE:</b> ${esc(d.enade)}</td></tr><tr><td colspan="5"><b>Data de Conclusão do curso:</b> ${esc(d.conclusao)}</td></tr><tr><td colspan="5"><b>Data de Colação de Grau:</b> ${esc(d.colacao)}</td></tr><tr><td colspan="5"><b>Data de Expedição do Diploma:</b> ${esc(d.expedicao)}</td></tr></table>
 <p class="t" style="margin-top:18px">JOÃO PESSOA/PB, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}</p>
@@ -85,7 +86,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}
 <table><tr><td colspan="2" style="background:#eee">PROCESSO SELETIVO</td></tr><tr><td>Ano/Semestre: ${esc(d.ano)}</td><td>Realizado em: ${esc(d.realizado)}</td></tr><tr><td colspan="2">Forma de Ingresso: ${esc(d.forma)}</td></tr></table>
 <table><tr><td colspan="2" style="background:#eee">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr></table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:8%">Período</th><th style="width:9%">Semestre</th><th>Disciplina<br>Docente/Titulação</th><th style="width:8%">C. H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
-<tr><td colspan="4" class="c">Atividades Complementares:</td><td colspan="3" class="c">${esc(d.ativ)}</td></tr><tr><td colspan="4" class="c">Total de Horas-Aula:</td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c">Coeficiente de Rendimento (C.R.A):</td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
+${d.ativ.trim() ? `<tr><td colspan="4" class="c">Atividades Complementares:</td><td colspan="3" class="c">${esc(d.ativ)}</td></tr>` : ''}<tr><td colspan="4" class="c">Total de Horas-Aula:</td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c">Coeficiente de Rendimento (C.R.A):</td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
 <table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td>RF – Reprovado(a) por falta</td><td>RM – Reprovado(a) por média</td><td>MAT – Matriculado(a)</td><td>DNC – Disciplina não cursada</td><td>CURS – Cursando</td></tr><tr><td>FS – Frequência Suficiente</td><td>FI – Frequência Insuficiente</td><td>AP – Aprovado(a)</td><td>AE – Aproveitamento de Estudos</td><td>TRANC – Trancado</td></tr>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5">Situação ENADE: ${esc(d.enade)}</td></tr><tr><td colspan="5">Data de Conclusão do curso: ${esc(d.conclusao)}</td></tr><tr><td colspan="5">Data da Colação de Grau: ${esc(d.colacao)}</td></tr><tr><td colspan="5">Data da Expedição do Diploma: ${esc(d.expedicao)}</td></tr></table>
 <p class="t" style="margin-top:18px">João Pessoa/PB, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}.</p>
@@ -103,7 +104,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
   const [f, setF] = useState({
     curso: modelo.curso, natural: c?.cidade_natal ?? '', nome: c?.nome ?? '', nasc: brData(c?.data_nascimento), nac: 'Brasileiro(a)', rg: c?.rg ?? '', mat: c?.ra ?? '', cpf: cpfMasc(c?.cpf),
     ano: ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : '', realizado: '', forma: 'Seleção Simplificada', periodoCurso: '',
-    ativ: '200', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: tipo !== 'direito',
+    ativ: '', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: true,
   })
   const incl = linhas.filter((l) => l.incluir)
   const totalAuto = useMemo(() => String(incl.reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
@@ -124,7 +125,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
         <button type="button" onClick={onFechar} aria-label="Fechar" className="absolute right-3 top-3 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/10"><X className="h-5 w-5" /></button>
         <div>
           <h3 className="text-lg font-semibold text-[var(--text-main)]">Histórico escolar · {f.curso}</h3>
-          <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Montado das notas do prontuário. Confira e ajuste o que precisar antes de imprimir; nada aqui altera o cadastro do aluno.</p>
+          <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram só as disciplinas cursadas e com nota. Confira e ajuste o que precisar antes de imprimir; nada aqui altera o cadastro do aluno.</p>
         </div>
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
           <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" /><Inp k="nac" rot="Nacionalidade" />
@@ -139,7 +140,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
                 <select className={`${CAMPO} !w-auto`} value={ead ? 'ead' : 'pres'} onChange={(e) => { const v = e.target.value === 'ead'; setEad(v); setLinhas(montarLinhas(itens, tipo, v)) }}><option value="pres">Presencial</option><option value="ead">EAD</option></select>
               </label>
             )}
-            <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><input type="checkbox" checked={f.mostrarMedia} onChange={(e) => set('mostrarMedia', e.target.checked)} />Mostrar a média (Direito deixa em branco, Teologia mostra)</label>
+            <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><input type="checkbox" checked={f.mostrarMedia} onChange={(e) => set('mostrarMedia', e.target.checked)} />Mostrar a média (aparece no PDF)</label>
           </div>
           {linhas.length === 0 && <p className="text-sm text-[var(--text-muted)]">Nenhuma disciplina de Direito com situação (aprovado, reprovado ou cursando) para listar.</p>}
           <table className="w-full text-sm">
@@ -161,7 +162,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
           </table>
         </div>
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
-          <Inp k="ativ" rot="Atividades complementares (h)" />
+          <Inp k="ativ" rot="Atividades complementares (h, se houver)" />
           <label className="block text-xs text-[var(--text-muted)]">Total de horas-aula (soma automática: {totalAuto})<input className={`${CAMPO} mt-0.5`} value={f.totalManual} placeholder={totalAuto} onChange={(e) => set('totalManual', e.target.value)} /></label>
           <Inp k="cra" rot="C.R.A" /><Inp k="enade" rot="Situação ENADE" />
           <Inp k="conclusao" rot="Data de conclusão do curso" /><Inp k="colacao" rot="Data de colação de grau" /><Inp k="expedicao" rot="Data de expedição do diploma" />
