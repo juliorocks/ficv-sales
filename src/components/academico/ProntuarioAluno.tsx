@@ -329,9 +329,9 @@ function EditorCadastro({ alunoId, c, onFechar }: { alunoId: number; c: any; onF
     setSalvando(true)
     try {
       await supabase.auth.getSession()
-      const { error } = await withTimeout(supabase.rpc('aluno_editar', { p_aluno_id: alunoId, p_campos: mudou }), 20000, 'Salvar')
+      const { data, error } = await withTimeout(supabase.rpc('aluno_editar', { p_aluno_id: alunoId, p_campos: mudou }), 20000, 'Salvar')
       if (error) throw error
-      showSuccess('Cadastro atualizado.')
+      showSuccess((data as { portal?: boolean } | null)?.portal ? 'Cadastro atualizado, inclusive a conta do Portal.' : 'Cadastro atualizado.')
       await qc.invalidateQueries({ queryKey: ['prontuario', alunoId] })
       qc.invalidateQueries({ queryKey: ['aluno-edicoes', alunoId] })
       onFechar()
@@ -355,7 +355,7 @@ function EditorCadastro({ alunoId, c, onFechar }: { alunoId: number; c: any; onF
       </div>
       <label className="block"><span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Observação do cadastro</span>
         <textarea className={CAMPO} rows={4} value={f.observacao ?? ''} onChange={(e) => set('observacao', e.target.value)} /></label>
-      <p className="text-xs text-[var(--text-muted)]">A alteração vale no nosso sistema e fica registrada (quem, quando, valor anterior). O cadastro no Sponte não é alterado, mas o que você corrigir aqui não é desfeito pela atualização automática do Sponte.</p>
+      <p className="text-xs text-[var(--text-muted)]">A alteração vale no nosso sistema e fica registrada (quem, quando, valor anterior). O e-mail e o celular também atualizam a conta do Portal do aluno (o login continua pelo CPF). O Sponte e o Moodle não são alterados, e o que você corrigir aqui não é desfeito pela atualização automática do Sponte.</p>
       <div className="flex gap-2">
         <button type="button" onClick={salvar} disabled={salvando} className="btn-primary px-5 py-2 text-sm">{salvando ? 'Salvando…' : 'Salvar alterações'}</button>
         <button type="button" onClick={onFechar} disabled={salvando} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]">Cancelar</button>
