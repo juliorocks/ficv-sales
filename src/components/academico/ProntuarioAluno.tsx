@@ -21,7 +21,7 @@ import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { LegadoRevisao } from './LegadoRevisao'
 import { HistoricoAnterior, legadoParaModelos, useHistoricoLegado } from './HistoricoAnterior'
-import { HistoricoEscolar, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
+import { HistoricoEscolar, useHistoricoManual, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
 export type AbaProntuario = 'resumo' | 'notas' | 'moodle' | 'ava' | 'financeiro' | 'atendimento'
@@ -549,6 +549,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
   const [modeloAberto, setModeloAberto] = useState<string | null>(null)
   const legado = useHistoricoLegado(alunoId).data
   const legadoModelos = legadoParaModelos(legado ?? [])
+  const manualDireito = (useHistoricoManual(alunoId).data ?? []).find((m) => m.curso === 'direito') ?? null
   const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
   const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
   const naoZero = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? null : v)
@@ -593,7 +594,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
     if (existente) existente.dado.linhas.push(...linhas)
     else itens.push({ dado: { turma: `${t.curso}${t.semestre ? ` - ${t.semestre}` : ''} - ${t.aba} (Moodle)`, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }
-  if (!itens.length && !legadoModelos.length) return <div className="space-y-4"><Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco><HistoricoAnterior alunoId={alunoId} /></div>
+  if (!itens.length && !legadoModelos.length && !manualDireito) return <div className="space-y-4"><Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco><HistoricoAnterior alunoId={alunoId} /></div>
   // um botão por curso: Direito e Teologia têm modelo próprio; os demais usam o layout da Teologia
   const modelos = new Map<string, { modelo: ModeloHistorico; itens: ItemOrigem[] }>()
   for (const i of itens) {
@@ -609,6 +610,8 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
     const g = modelos.get(lm.tipo) ?? { modelo: { tipo: lm.tipo, curso } as ModeloHistorico, itens: [] }
     g.itens.push(...lm.itens); modelos.set(lm.tipo, g)
   }
+  // histórico de Direito conferido à mão: o botão existe mesmo sem nota no Sponte atual
+  if (manualDireito && !modelos.has('direito')) modelos.set('direito', { modelo: { tipo: 'direito', curso: 'Bacharelado em Direito' } as ModeloHistorico, itens: [] })
   const aberto = modeloAberto ? modelos.get(modeloAberto) : null
   return (
     <div className="space-y-4">
@@ -619,7 +622,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
           ))}
         </div>
       )}
-      {aberto && <HistoricoEscolar c={cadastro} matriculas={matriculas} itens={aberto.itens} modelo={aberto.modelo} onFechar={() => setModeloAberto(null)} />}
+      {aberto && <HistoricoEscolar c={cadastro} matriculas={matriculas} itens={aberto.itens} modelo={aberto.modelo} manual={aberto.modelo.tipo === 'direito' ? manualDireito : null} onFechar={() => setModeloAberto(null)} />}
       <CursosEmAbas itens={itens} renderAba={(dados) => (
         <div className="space-y-4">
           {dados.map((t) => (

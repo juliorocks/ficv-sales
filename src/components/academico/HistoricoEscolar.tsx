@@ -3,6 +3,9 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase'
+import { withTimeout } from '@/utils/withTimeout'
 import { CAMPO } from '../cpa/cpaUi'
 import { acharNaMatriz, ehOptativa, MATRIZ_DIREITO, MATRIZ_TEOLOGIA } from '@/utils/historicoDireito'
 
@@ -11,6 +14,26 @@ export type ModeloHistorico = { tipo: 'direito' | 'teologia' | 'generico'; curso
 export type LinhaOrigem = { notas?: string; chave: string; disciplina: string; media: string | null; situacao: string | null; moodle: boolean; calculada?: boolean; legado?: boolean }
 export type ItemOrigem = { semestre: string | null; aba: string; linhas: LinhaOrigem[] }
 type Linha = { manual?: boolean; revisar?: string; legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
+
+/** Histórico conferido à mão pela secretaria (tabela ac_historico_manual): vale mais que qualquer geração automática. */
+export type HistoricoManual = { curso: string; arquivo: string | null; cabecalho: Record<string, string>; linhas: { periodo: string; semestre: number | null; disciplina: string; ch: string; freq: string; media: string; sit: string }[] }
+export function useHistoricoManual(alunoId: number) {
+  return useQuery({
+    queryKey: ['historico-manual', alunoId],
+    queryFn: async () => {
+      const { data, error } = await withTimeout(supabase.rpc('aluno_historico_manual', { p_aluno_id: alunoId }), 15000, 'Histórico conferido')
+      if (error) throw error
+      return (data ?? []) as HistoricoManual[]
+    },
+  })
+}
+const vazioManual = (v?: string | null) => { const t = (v ?? '').trim(); return !t || t === '-' || t === '0' ? '' : t }
+function linhasDoManual(m: HistoricoManual): Linha[] {
+  return m.linhas.map((l, i) => ({
+    id: `conferido-${i}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: l.periodo, semestre: l.semestre, semTxt: l.semestre ? `${l.semestre}° Semestre` : '',
+    disciplina: l.disciplina, docente: acharNaMatriz(l.disciplina, l.semestre, MATRIZ_DIREITO)?.docente ?? '', ch: l.ch, freq: l.freq, media: l.media, sit: l.sit,
+  }))
+}
 
 const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 const SIT = (s: string | null): string | null => (/^aprovad/i.test(s ?? '') ? 'AP' : /^reprovad/i.test(s ?? '') ? 'RM' : /cursand/i.test(s ?? '') ? 'CURS' : /aproveit/i.test(s ?? '') ? 'AE' : null)
@@ -123,10 +146,11 @@ ${d.ativ.trim() ? `<tr><td colspan="4" class="c">Atividades Complementares:</td>
 <script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
 }
 
-export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; onFechar: () => void }) {
+export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFechar }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void }) {
   const { tipo } = modelo
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
-  const [linhas, setLinhas] = useState<Linha[]>(() => montarLinhas(itens, tipo, ead))
+  const [usaManual, setUsaManual] = useState(!!manual)
+  const [linhas, setLinhas] = useState<Linha[]>(() => (manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, ead)))
   const chaveCurso = tipo === 'direito' ? /direito/i : tipo === 'teologia' ? /teologia/i : new RegExp(modelo.curso.replace(/[^\wÀ-ú]+/g, '.*'), 'i')
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
@@ -134,6 +158,11 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
     curso: modelo.curso, natural: c?.cidade_natal ?? '', nome: c?.nome ?? '', nasc: brData(c?.data_nascimento), nac: 'Brasileiro(a)', rg: c?.rg ?? '', mat: c?.ra ?? '', cpf: cpfMasc(c?.cpf),
     ano: ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : '', realizado: '', forma: 'Seleção Simplificada', periodoCurso: '',
     ativ: '', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: true,
+    ...(manual ? (() => { const k = manual.cabecalho; return {
+      natural: vazioManual(k['Naturalidade']) || (c?.cidade_natal ?? ''), ano: vazioManual(k['Ano/Semestre']), realizado: vazioManual(k['Realizado em']), forma: vazioManual(k['Forma de Ingresso']) || 'Seleção Simplificada',
+      periodoCurso: vazioManual(k['Período de realização do curso']), ativ: vazioManual(k['Atividades Complementares']), cra: vazioManual(k['Coeficiente de Rendimento (C.R.A)']), enade: vazioManual(k['Situação ENADE']) || 'Dispensado(a)',
+      conclusao: vazioManual(k['Data de Conclusão do curso']), colacao: vazioManual(k['Data de Colação de Grau']), expedicao: vazioManual(k['Data de Expedição do Diploma']), totalManual: vazioManual(k['Total de Horas-Aula']),
+    } })() : {}),
   })
   const incl = linhas.filter((l) => l.incluir)
   const totalAuto = useMemo(() => String(incl.reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
@@ -157,6 +186,12 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, onFechar }: { c
           <h3 className="text-lg font-semibold text-[var(--text-main)]">Histórico escolar · {f.curso}</h3>
           <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram só as disciplinas cursadas e com nota. Confira e ajuste o que precisar antes de imprimir; nada aqui altera o cadastro do aluno.</p>
         </div>
+        {manual && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-[var(--text-main)]">
+            <span>{usaManual ? <>Aberto com o histórico <b>conferido pela secretaria</b> ({manual.arquivo}), com todas as disciplinas do modelo. Docente e C.H. vêm da matriz quando faltam.</> : 'Mostrando o que o sistema gera pelos dados (não é o histórico conferido).'}</span>
+            <button type="button" className="rounded-lg border border-[var(--border)] px-3 py-1 hover:bg-white/10" onClick={() => { const v = !usaManual; setUsaManual(v); setLinhas(v ? linhasDoManual(manual) : montarLinhas(itens, tipo, ead)) }}>{usaManual ? 'Ver o que o sistema gera' : 'Voltar ao conferido'}</button>
+          </div>
+        )}
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
           <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" />{tipo !== 'direito' && <Inp k="nac" rot="Nacionalidade" />}
           <Inp k="curso" rot="Curso" cls="sm:col-span-2" /><Inp k="natural" rot="Naturalidade" /><Inp k="rg" rot="R.G" /><Inp k="mat" rot="Nº matrícula" /><Inp k="cpf" rot="CPF" /><Inp k="ano" rot="Processo seletivo: ano/semestre" />
