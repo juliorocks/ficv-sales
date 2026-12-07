@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
 import { showError, showSuccess } from "@/utils/toast"
 import { telefoneInvalido } from "@/utils/telefone"
+import { useDebounce } from "@/hooks/use-debounce"
 
 type Status = "aguardando" | "em_atendimento" | "atendido" | "sem_atendimento"
 type PreCadastro = {
@@ -39,6 +40,27 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
     const [periodo, setPeriodo] = useState<"hoje" | "7d" | "tudo">("hoje")
     const [filtroStatus, setFiltroStatus] = useState<Status | "todos">("todos")
     const [busca, setBusca] = useState("")
+    const [buscaAluno, setBuscaAluno] = useState("")
+    const qAluno = useDebounce(buscaAluno.trim(), 350)
+    const { data: achados = [], isFetching: buscandoAluno } = useQuery({
+        queryKey: ["recepcao-buscar-aluno", qAluno],
+        enabled: qAluno.length >= 3,
+        queryFn: async () => {
+            const { data, error } = await withTimeout(supabase.rpc("recepcao_buscar_aluno", { p_q: qAluno }), 15000, "Busca")
+            if (error) throw error
+            return (data ?? []) as { aluno_id: number; nome: string; situacao: string | null; curso: string | null; celular: string | null; email: string | null; cidade: string | null; ra: string | null }[]
+        },
+    })
+    function usarAluno(a: (typeof achados)[number]) {
+        const pos = /^p[oó]s/i.test(a.curso ?? "")
+        setF((x) => ({
+            ...x, nome: a.nome ?? x.nome, telefone: a.celular ?? x.telefone, email: a.email ?? x.email, cidade: a.cidade ?? x.cidade,
+            nivel: a.curso ? (pos ? "Pós-graduação" : "Graduação") : x.nivel,
+            motivo: "Documentos / Secretaria",
+            obs: [`Já é aluno(a): ${a.situacao ?? "situação não encontrada"}${a.curso ? ` · ${a.curso}` : ""}${a.ra ? ` · RA ${a.ra}` : ""}`, x.obs].filter(Boolean).join("\n"),
+        }))
+        setBuscaAluno("")
+    }
     const set = (k: keyof typeof VAZIO, v: string | boolean) => setF((a) => ({ ...a, [k]: v }))
 
     const { data: cursos = [] } = useQuery({
@@ -160,8 +182,25 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                     <h2 className="text-lg font-bold text-[var(--text-main)]">{editandoId ? "Editando pré-cadastro" : "Novo pré-cadastro"}</h2>
                     <p className="text-xs text-[var(--text-muted)]">Registre quem chegou perguntando sobre a faculdade. Só nome e um contato são obrigatórios.</p>
                 </div>
+                {!editandoId && (
+                    <div className="relative">
+                        <input className={CAMPO} placeholder="Já é aluno? Busque por nome, CPF ou RA" value={buscaAluno} onChange={(e) => setBuscaAluno(e.target.value)} />
+                        {qAluno.length >= 3 && buscaAluno.trim() !== "" && (
+                            <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg-card)] shadow-xl">
+                                {buscandoAluno && <p className="p-3 text-xs text-[var(--text-muted)]">Buscando…</p>}
+                                {!buscandoAluno && achados.length === 0 && <p className="p-3 text-xs text-[var(--text-muted)]">Nenhum aluno encontrado. Preencha abaixo como visitante.</p>}
+                                {achados.map((a) => (
+                                    <button key={a.aluno_id} type="button" onClick={() => usarAluno(a)} className="block w-full px-3 py-2 text-left hover:bg-[var(--bg-card-hover)]">
+                                        <span className="block text-sm font-medium text-[var(--text-main)]">{a.nome}</span>
+                                        <span className="block text-xs text-[var(--text-muted)]">{[a.situacao, a.curso, a.ra && `RA ${a.ra}`].filter(Boolean).join(" · ")}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
                 <label className="block text-xs font-medium text-[var(--text-muted)]">Nome completo *
-                    <input className={CAMPO} value={f.nome} onChange={(e) => set("nome", e.target.value)} autoFocus />
+                    <input className={CAMPO} value={f.nome} onChange={(e) => set("nome", e.target.value)} />
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                     <label className="block text-xs font-medium text-[var(--text-muted)]">WhatsApp / telefone
