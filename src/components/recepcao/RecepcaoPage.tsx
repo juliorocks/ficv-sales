@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Loader2, Phone, UserCheck, UserX, Mail, MapPin, Clock } from "lucide-react"
+import { Check, Loader2, Phone, UserCheck, UserX, Mail, MapPin, Clock, Pencil, Trash2, X } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
 import { showError, showSuccess } from "@/utils/toast"
@@ -10,7 +10,7 @@ type Status = "aguardando" | "em_atendimento" | "atendido" | "sem_atendimento"
 type PreCadastro = {
     id: number; nome: string; telefone: string | null; email: string | null; cidade: string | null
     nivel: string | null; curso_interesse: string | null; motivo: string | null; como_conheceu: string | null
-    observacoes: string | null; lead_id: number | null; quer_atendimento: boolean; status: Status; created_at: string
+    observacoes: string | null; lead_id: number | null; ticket_id: number | null; destino: "comercial" | "secretaria" | null; quer_atendimento: boolean; status: Status; created_at: string
     autor: { full_name: string | null } | null
 }
 
@@ -31,6 +31,8 @@ const VAZIO = { nome: "", telefone: "", email: "", cidade: "", nivel: "", curso:
 export function RecepcaoPage({ userId, role }: { userId: string; role?: string }) {
     const qc = useQueryClient()
     const ehRecepcao = role === "recepcao"
+    const ehAdmin = role === "admin"
+    const [editandoId, setEditandoId] = useState<number | null>(null)
     const [f, setF] = useState(VAZIO)
     const [salvando, setSalvando] = useState(false)
     const [periodo, setPeriodo] = useState<"hoje" | "7d" | "tudo">("hoje")
@@ -52,7 +54,7 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
         refetchInterval: 30_000,
         queryFn: async () => {
             let q = supabase.from("pre_cadastros")
-                .select("id,nome,telefone,email,cidade,nivel,curso_interesse,motivo,como_conheceu,observacoes,lead_id,quer_atendimento,status,created_at,autor:profiles!pre_cadastros_created_by_fkey(full_name)")
+                .select("id,nome,telefone,email,cidade,nivel,curso_interesse,motivo,como_conheceu,observacoes,lead_id,ticket_id,destino,quer_atendimento,status,created_at,autor:profiles!pre_cadastros_created_by_fkey(full_name)")
                 .order("created_at", { ascending: false }).limit(500)
             if (periodo !== "tudo" && !ehRecepcao) {
                 const d = new Date(); d.setHours(0, 0, 0, 0)
@@ -80,16 +82,19 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
         setSalvando(true)
         try {
             await supabase.auth.getSession()
-            const { data, error } = await withTimeout(supabase.from("pre_cadastros").insert({
+            const campos = {
                 nome: f.nome.trim(), telefone: f.telefone.trim() || null, email: f.email.trim() || null,
                 cidade: f.cidade.trim() || null, nivel: f.nivel || null, curso_interesse: f.curso || null,
                 motivo: f.motivo || null, como_conheceu: f.como || null, observacoes: f.obs.trim() || null,
-                quer_atendimento: f.quer, status: f.quer ? "aguardando" : "sem_atendimento", created_by: userId,
-            }).select("id"))
+                quer_atendimento: f.quer,
+            }
+            const { data, error } = await withTimeout(editandoId
+                ? supabase.from("pre_cadastros").update(campos).eq("id", editandoId).select("id")
+                : supabase.from("pre_cadastros").insert({ ...campos, status: f.quer ? "aguardando" : "sem_atendimento", created_by: userId }).select("id"))
             if (error) throw error
             if (!data?.length) throw new Error("O cadastro não foi salvo. Saia e entre de novo no sistema.")
-            showSuccess("Pré-cadastro salvo.")
-            setF(VAZIO)
+            showSuccess(editandoId ? "Alterações salvas." : "Pré-cadastro salvo.")
+            setF(VAZIO); setEditandoId(null)
             qc.invalidateQueries({ queryKey: ["pre-cadastros"] })
         } catch (err) {
             showError(err instanceof Error ? err.message : "Não foi possível salvar.")
@@ -109,14 +114,34 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
         } catch (err) { showError(err instanceof Error ? err.message : "Não foi possível atualizar.") }
     }
 
-    async function enviarComercial(p: PreCadastro) {
+    async function encaminhar(p: PreCadastro, destino: "comercial" | "secretaria") {
         try {
             await supabase.auth.getSession()
-            const { data, error } = await withTimeout(supabase.rpc("pre_cadastro_enviar_comercial", { p_id: p.id }))
+            const { data, error } = await withTimeout(supabase.rpc("pre_cadastro_encaminhar", { p_id: p.id, p_destino: destino }))
             if (error) throw error
-            showSuccess((data as { criado?: boolean })?.criado ? "Enviado ao Comercial (Entrada)." : "Já existia um lead dessa pessoa; vinculado.")
+            showSuccess(destino === "secretaria" ? "Enviado à Secretaria (chamado aberto)."
+                : (data as { criado?: boolean })?.criado ? "Enviado ao Comercial (Kanban, coluna Entrada)." : "Já existia um lead dessa pessoa; vinculado.")
             qc.invalidateQueries({ queryKey: ["pre-cadastros"] })
-        } catch (err) { showError(err instanceof Error ? err.message : "Não foi possível enviar ao Comercial.") }
+        } catch (err) { showError(err instanceof Error ? err.message : "Não foi possível encaminhar.") }
+    }
+
+    function editar(p: PreCadastro) {
+        setEditandoId(p.id)
+        setF({ nome: p.nome, telefone: p.telefone ?? "", email: p.email ?? "", cidade: p.cidade ?? "", nivel: p.nivel ?? "",
+            curso: p.curso_interesse ?? "", motivo: p.motivo ?? MOTIVOS[0], como: p.como_conheceu ?? "", obs: p.observacoes ?? "", quer: p.quer_atendimento })
+        window.scrollTo({ top: 0, behavior: "smooth" })
+    }
+
+    async function excluir(p: PreCadastro) {
+        if (!window.confirm(`Excluir o pré-cadastro de ${p.nome}? Isso não apaga o lead nem o chamado já criados.`)) return
+        try {
+            await supabase.auth.getSession()
+            const { data, error } = await withTimeout(supabase.from("pre_cadastros").delete().eq("id", p.id).select("id"))
+            if (error) throw error
+            if (!data?.length) throw new Error("Sem permissão para excluir.")
+            if (editandoId === p.id) { setEditandoId(null); setF(VAZIO) }
+            qc.invalidateQueries({ queryKey: ["pre-cadastros"] })
+        } catch (err) { showError(err instanceof Error ? err.message : "Não foi possível excluir.") }
     }
 
     const aguardando = lista.filter((p) => p.status === "aguardando").length
@@ -125,7 +150,7 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
         <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
             <form onSubmit={salvar} className="h-fit space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5">
                 <div>
-                    <h2 className="text-lg font-bold text-[var(--text-main)]">Novo pré-cadastro</h2>
+                    <h2 className="text-lg font-bold text-[var(--text-main)]">{editandoId ? "Editar pré-cadastro" : "Novo pré-cadastro"}</h2>
                     <p className="text-xs text-[var(--text-muted)]">Registre quem chegou perguntando sobre a faculdade. Só nome e um contato são obrigatórios.</p>
                 </div>
                 <label className="block text-xs font-medium text-[var(--text-muted)]">Nome completo *
@@ -174,8 +199,9 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                     Quer ser atendida(o) agora
                 </label>
                 <button type="submit" disabled={salvando} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">
-                    {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Salvar pré-cadastro
+                    {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {editandoId ? "Salvar alterações" : "Salvar pré-cadastro"}
                 </button>
+                {editandoId && <button type="button" onClick={() => { setEditandoId(null); setF(VAZIO) }} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]"><X className="h-4 w-4" />Cancelar edição</button>}
                 <p className="text-[11px] leading-snug text-[var(--text-muted)]">Dados usados apenas para atendimento e contato sobre os cursos da FICV (LGPD).</p>
             </form>
 
@@ -211,15 +237,26 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
                                 </p>
                             </div>
                             <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS[p.status].cor}`}>{STATUS[p.status].label}</span>
+                            {ehAdmin && (<>
+                                <button type="button" title="Editar" onClick={() => editar(p)} className="rounded-md p-1 text-[var(--text-muted)] hover:bg-white/5 hover:text-[var(--text-main)]"><Pencil className="h-3.5 w-3.5" /></button>
+                                <button type="button" title="Excluir" onClick={() => excluir(p)} className="rounded-md p-1 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                            </>)}
                         </div>
                         <p className="mt-2 text-sm text-[var(--text-main)]">
                             {[p.nivel, p.curso_interesse, p.motivo].filter(Boolean).join(" · ")}
                             {p.como_conheceu && <span className="text-[var(--text-muted)]"> — conheceu por: {p.como_conheceu}</span>}
                         </p>
                         {p.observacoes && <p className="mt-1 text-xs text-[var(--text-muted)]">{p.observacoes}</p>}
-                        {!ehRecepcao && (p.lead_id
-                            ? <p className="mt-2 text-xs font-medium text-emerald-500">No Comercial (lead #{p.lead_id})</p>
-                            : <button type="button" onClick={() => enviarComercial(p)} className="mt-2 rounded-lg bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20">Enviar ao Comercial</button>)}
+                        {p.destino ? (
+                            <p className="mt-2 text-xs font-medium text-emerald-500">
+                                {p.destino === "comercial" ? `Enviado ao Comercial (lead #${p.lead_id})` : `Enviado à Secretaria (chamado #${p.ticket_id})`}
+                            </p>
+                        ) : (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                <button type="button" onClick={() => encaminhar(p, "comercial")} className="rounded-lg bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20">Enviar ao Comercial</button>
+                                <button type="button" onClick={() => encaminhar(p, "secretaria")} className="rounded-lg bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-500 hover:bg-violet-500/20">Enviar à Secretaria</button>
+                            </div>
+                        )}
                         {(p.status === "aguardando" || p.status === "em_atendimento") && (
                             <div className="mt-3 flex flex-wrap gap-2">
                                 {p.status === "aguardando" && <button type="button" onClick={() => mudarStatus(p, "em_atendimento")} className="rounded-lg border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-main)] hover:bg-white/5">Iniciar atendimento</button>}
