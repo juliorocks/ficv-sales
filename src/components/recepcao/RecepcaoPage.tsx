@@ -38,12 +38,6 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
     const [periodo, setPeriodo] = useState<"hoje" | "7d" | "tudo">("hoje")
     const [filtroStatus, setFiltroStatus] = useState<Status | "todos">("todos")
     const [busca, setBusca] = useState("")
-    const tipoDoNivel: Record<string, string> = { "Graduação": "Graduação", "Pós-graduação": "Pós-Graduação" }
-    const cursosDoNivel = useMemo(() => {
-        if (f.nivel === "Curso livre") return []
-        const tipo = tipoDoNivel[f.nivel]
-        return cursos.filter((c) => !tipo || c.type === tipo).map((c) => c.name)
-    }, [cursos, f.nivel])
     const set = (k: keyof typeof VAZIO, v: string | boolean) => setF((a) => ({ ...a, [k]: v }))
 
     const { data: cursos = [] } = useQuery({
@@ -55,6 +49,12 @@ export function RecepcaoPage({ userId, role }: { userId: string; role?: string }
         },
     })
 
+    const tipoDoNivel: Record<string, string> = { "Graduação": "Graduação", "Pós-graduação": "Pós-Graduação" }
+    const cursosDoNivel = useMemo(() => {
+        if (f.nivel === "Curso livre") return []
+        const tipo = tipoDoNivel[f.nivel]
+        return cursos.filter((c) => !tipo || c.type === tipo).map((c) => c.name)
+    }, [cursos, f.nivel])
     const { data: lista = [], isLoading } = useQuery({
         queryKey: ["pre-cadastros", periodo, ehRecepcao],
         refetchInterval: 30_000,
