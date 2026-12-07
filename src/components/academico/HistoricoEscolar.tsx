@@ -6,6 +6,8 @@ import { Printer, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
+import { showError } from '@/utils/toast'
+import { emitirDocumento, rodapeAutenticidade } from '@/utils/documentoAutentico'
 import { CAMPO } from '../cpa/cpaUi'
 import { acharNaMatriz, ehOptativa, MATRIZ_DIREITO, MATRIZ_TEOLOGIA } from '@/utils/historicoDireito'
 
@@ -99,9 +101,9 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
 
 export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 
-function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[]) {
+function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
   const hoje = new Date()
-  if (tipo !== 'direito') return htmlTeologia(d, linhas, hoje)
+  if (tipo !== 'direito') return htmlTeologia(d, linhas, hoje, rodape)
   const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${l.semestre ? `${l.semestre}° Semestre` : ''}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico acadêmico - ${esc(d.nome)}</title><style>
 @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#000;margin:0}
@@ -120,10 +122,10 @@ ${d.ativ.trim() ? `<tr><td colspan="4" class="c"><b>Atividades Complementares:</
 <table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td><b>RF</b> - Reprovado(a) por falta</td><td><b>RM</b> - Reprovado(a) por média</td><td><b>MAT</b> - Matriculado(a)</td><td><b>DNC</b> - Disciplina não cursada</td><td><b>CURS</b> - Cursando</td></tr><tr><td><b>FS</b> - Frequência Suficiente</td><td><b>FI</b> - Frequência Insuficiente</td><td><b>AP</b> - Aprovado(a)</td><td><b>AE</b> - Aproveitamento de Estudos</td><td><b>TRANC</b> - Trancado</td></tr>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5"><b>Situação ENADE:</b> ${esc(d.enade)}</td></tr><tr><td colspan="5"><b>Data de Conclusão do curso:</b> ${esc(d.conclusao)}</td></tr><tr><td colspan="5"><b>Data de Colação de Grau:</b> ${esc(d.colacao)}</td></tr><tr><td colspan="5"><b>Data de Expedição do Diploma:</b> ${esc(d.expedicao)}</td></tr></table>
 <p class="t" style="margin-top:18px">JOÃO PESSOA/PB, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}</p>
-<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
+${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
 }
 
-function htmlTeologia(d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[], hoje: Date) {
+function htmlTeologia(d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[], hoje: Date, rodape = '') {
   const rows = linhas.map((l) => `<tr><td class="c"></td><td class="c sm">${esc(l.semTxt.replace('° Semestre', 'º Sem'))}</td><td>${esc(l.disciplina)}${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td>${l.ch ? esc(l.ch) + 'h/a' : ''}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico escolar - ${esc(d.nome)}</title><style>
 @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11px;color:#000;margin:0}
@@ -143,7 +145,7 @@ ${d.ativ.trim() ? `<tr><td colspan="4" class="c">Atividades Complementares:</td>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5">Situação ENADE: ${esc(d.enade)}</td></tr><tr><td colspan="5">Data de Conclusão do curso: ${esc(d.conclusao)}</td></tr><tr><td colspan="5">Data da Colação de Grau: ${esc(d.colacao)}</td></tr><tr><td colspan="5">Data da Expedição do Diploma: ${esc(d.expedicao)}</td></tr></table>
 <p class="t" style="margin-top:18px">João Pessoa/PB, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}.</p>
 <p class="t" style="margin-top:50px">______________________________<br>Secretaria Acadêmica<br>Faculdade Internacional Cidade Viva</p>
-<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
+${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
 }
 
 export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFechar }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void }) {
@@ -184,10 +186,22 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }))
   const edit = (id: string, k: keyof Linha, v: string | boolean) => setLinhas((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)))
   const adicionar = () => setLinhas((ls) => [...ls, { id: `manual-${Date.now()}`, manual: true, incluir: true, legado: false, moodle: false, semTxt: '', periodo: '', semestre: null, disciplina: '', docente: '', ch: '', freq: 'FS', media: '', sit: 'AP', calculada: false }])
-  function imprimir() {
-    const w = window.open('', '_blank')
-    if (!w) return
-    w.document.open(); w.document.write(html(tipo, { ...f, total, cra }, ordenarLinhas(incl))); w.document.close()
+  async function imprimir() {
+    const w = window.open('', '_blank') // abre já, no clique, para o navegador não bloquear
+    if (!w) { showError('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
+    w.document.write('<p style="font-family:sans-serif;padding:24px">Gerando o documento com código de autenticidade…</p>')
+    try {
+      const ls = ordenarLinhas(incl)
+      const dados = { ...f, total, cra }
+      const doc = await emitirDocumento({
+        tipo: 'historico_escolar', alunoId: c?.aluno_id ?? null, alunoNome: f.nome, curso: f.curso,
+        conteudo: { modelo: tipo, dados, linhas: ls.map((l) => ({ periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
+      })
+      const rodape = await rodapeAutenticidade(doc)
+      w.document.open(); w.document.write(html(tipo, dados, ls, rodape)); w.document.close()
+    } catch (e: any) {
+      w.close(); showError(e?.message ?? 'Não foi possível gerar o documento.')
+    }
   }
   const Inp = ({ k, rot, cls = '' }: { k: keyof typeof f; rot: string; cls?: string }) => (
     <label className={`block text-xs text-[var(--text-muted)] ${cls}`}>{rot}<input className={`${CAMPO} mt-0.5`} value={String(f[k])} onChange={(e) => set(k, e.target.value)} /></label>

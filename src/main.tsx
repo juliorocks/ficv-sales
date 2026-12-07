@@ -22,6 +22,10 @@ const CpaFormPage = React.lazy(() =>
 const MatriculaPublica = React.lazy(() =>
     import('./components/matricula/MatriculaPublica').then((m) => ({ default: m.MatriculaPublica })))
 
+// verificação pública de documentos emitidos (/verificar/:codigo)
+const VerificarDocumento = React.lazy(() =>
+    import('./components/documentos/VerificarDocumento').then((m) => ({ default: m.VerificarDocumento })))
+
 // AVA (ambiente de estudos, fase de teste): rota /ava, fora de qualquer menu
 const AvaPage = React.lazy(() =>
     import('./components/ava/AvaPage').then((m) => ({ default: m.AvaPage })))
@@ -37,7 +41,7 @@ const AvaPage = React.lazy(() =>
 // o admin gerou o código (achado ao vivo 08/10: snippet gerado em portal.ficv.edu.br/connect caía
 // no catch-all do portal, que não tem a rota /f e renderizava o login do aluno no lugar do form).
 const isPortalHost = /^portal\./i.test(window.location.hostname)
-const isCrmPath = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula)(\/|$)/.test(window.location.pathname)
+const isCrmPath = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula|verificar)(\/|$)/.test(window.location.pathname)
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
@@ -57,6 +61,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                     <Route path="/avaliacao" element={<AlunoPortalPage />} />
                     <Route path="/avaliacao/:token" element={<Suspense fallback={null}><CpaFormPage /></Suspense>} />
                     <Route path="/matricula/:slug" element={<Suspense fallback={null}><MatriculaPublica /></Suspense>} />
+                    <Route path="/verificar/:codigo?" element={<Suspense fallback={null}><VerificarDocumento /></Suspense>} />
                     <Route path="/ava/*" element={<Suspense fallback={null}><AvaPage /></Suspense>} />
                     <Route path="/f/:slug" element={<Suspense fallback={null}><PublicMarketingFormPage /></Suspense>} />
                     <Route path="/*" element={<App />} />

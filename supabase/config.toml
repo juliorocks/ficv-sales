@@ -444,3 +444,6 @@ verify_jwt = false
 verify_jwt = false
 [functions.escola-sponte-sync]
 verify_jwt = false
+
+[functions.documento-verificar]
+verify_jwt = false
