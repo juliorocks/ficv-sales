@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Play, LogOut, GraduationCap } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, ListChecks, Loader2, Monitor, Play, GraduationCap, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { AvaCarregando } from './AvaCarregando'
-import { avaCall, AVA_BG, periodoDisponivel, programaDe, type AvaCursoResumo } from './avaApi'
+import { avaCall, AVA_BG, haQuanto, periodoDisponivel, programaDe, type AvaAviso, type AvaCurso, type AvaCursoResumo } from './avaApi'
 
 const GOLD = '#C9A84C'
 
@@ -105,6 +105,10 @@ export function AvaHome({ nome }: { nome: string }) {
       return [sem, itens] as [string, [string, AvaCursoResumo[]][]]
     })
   }, [visiveis])
+  const periodos = useMemo<Periodo[]>(() => {
+    if (ehGrad) return gradGrupos.map(([g, l, cur]) => ({ key: g, label: rotuloPeriodo(g), cursos: l, atual: cur }))
+    return grupos.flatMap(([sem, itens]) => itens.map(([g, l]) => ({ key: `${sem}|${g}`, label: `${rotuloPeriodo(g)}${sem === 'sem' ? '' : ` · ${sem}`}`, cursos: l, atual: false }))).map((p, i) => ({ ...p, atual: i === 0 }))
+  }, [ehGrad, gradGrupos, grupos])
   const continuar = useMemo(
     () => [...(atual ? doPrograma : cursos)].filter(c => c.ultimo_acesso && pct(c) < 100).sort((a, b) => (b.ultimo_acesso! > a.ultimo_acesso! ? 1 : -1)),
     [cursos, doPrograma, atual],
@@ -129,20 +133,14 @@ export function AvaHome({ nome }: { nome: string }) {
           </div>
         )}
 
-        {q.data && cursos.length > 0 && (atual || !chave) && (
+        {q.data && cursos.length > 0 && atual && (
+          <Programa key={atual.key} atual={atual} periodos={periodos} temOutros={programas.length > 1} destaque={destaque} />
+        )}
+
+        {q.data && cursos.length > 0 && !chave && (
           <>
-            {atual ? (
-              <div className="mt-5">
-                <Link to={programas.length > 1 ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-[var(--ava-soft)] hover:text-[var(--ava-text)] -ml-1 py-1"><ChevronLeft className="w-5 h-5" /> {programas.length > 1 ? 'Meus cursos' : 'Portal do Aluno'}</Link>
-                <p className="ava-mono text-[11px] text-[var(--ava-gold)] mt-2">{atual.nivel}</p>
-                <h1 className="text-2xl font-semibold leading-tight">{atual.label}</h1>
-              </div>
-            ) : (
-              <>
-                <h1 className="text-2xl font-semibold mt-6">Olá{nome ? `, ${nome}` : ''}</h1>
-                <p className="text-sm text-[var(--ava-muted)] mt-1">Escolha o curso que você quer estudar.</p>
-              </>
-            )}
+            <h1 className="text-2xl font-semibold mt-6">Olá{nome ? `, ${nome}` : ''}</h1>
+            <p className="text-sm text-[var(--ava-muted)] mt-1">Escolha o curso que você quer estudar.</p>
 
             {destaque && (
               <Link to={`/ava/curso/${destaque.id}`} className="mt-5 block rounded-3xl overflow-hidden relative group border border-white/10">
@@ -158,7 +156,7 @@ export function AvaHome({ nome }: { nome: string }) {
               </Link>
             )}
 
-            {!atual && (
+            {(
               <section className="mt-8">
                 <h3 className="text-base font-semibold mb-3">Meus cursos</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
@@ -167,32 +165,6 @@ export function AvaHome({ nome }: { nome: string }) {
               </section>
             )}
 
-            {atual && (
-              <section className="mt-6">
-                {ehGrad && gradGrupos.map(([g, lista, cursando]) => (
-                  <div key={g} className="mt-6">
-                    <h4 className="text-lg font-semibold">{rotuloGrupo(g, true)}{cursando && <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider rounded px-1.5 py-0.5" style={{ background: GOLD, color: '#111' }}>Cursando</span>} <span className="text-sm text-[#8A8A9A] font-normal">· {lista.length} {lista.length === 1 ? 'disciplina' : 'disciplinas'}</span></h4>
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 mt-3">
-                      {lista.map(c => <CartaoCurso key={c.id} c={c} grad />)}
-                    </div>
-                  </div>
-                ))}
-                {!ehGrad && <Chips opcoes={['todos', ...semestres]} valor={filtro} onChange={setFiltro} rotulo={x => (x === 'todos' ? 'Todos os semestres' : x)} />}
-                {!ehGrad && grupos.map(([sem, porGrupo]) => (
-                  <div key={sem} className="mt-5">
-                    <h4 className="text-lg font-semibold">{sem === 'sem' ? 'Sem semestre' : `Semestre ${sem}`}</h4>
-                    {porGrupo.map(([g, lista]) => (
-                      <div key={g} className="mt-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--ava-gold)] mb-2.5">{rotuloGrupo(g)} <span className="text-[var(--ava-muted)] font-normal normal-case tracking-normal">· {lista.length} {lista.length === 1 ? 'disciplina' : 'disciplinas'}</span></p>
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                          {lista.map(c => <CartaoCurso key={c.id} c={c} />)}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </section>
-            )}
           </>
         )}
       </main>
@@ -248,18 +220,6 @@ function CartaoCurso({ c, className = '', grad = false }: { c: AvaCursoResumo; c
   )
 }
 
-function Chips({ opcoes, valor, onChange, rotulo }: { opcoes: string[]; valor: string; onChange: (v: string) => void; rotulo: (v: string) => string }) {
-  if (opcoes.length <= 2) return null
-  return (
-    <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-2.5 [scrollbar-width:none]">
-      {opcoes.map(o => (
-        <button key={o} onClick={() => onChange(o)} className="shrink-0 text-xs rounded-full px-3.5 py-1.5 border transition-colors"
-          style={valor === o ? { background: GOLD, color: '#111', borderColor: GOLD } : { borderColor: 'var(--ava-line)', color: 'var(--ava-soft)' }}>{rotulo(o)}</button>
-      ))}
-    </div>
-  )
-}
-
 const normTitulo = (t: string) => t.split(/\s+-\s+/)[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean)
 const contem = (a: string[], b: string[]) => {
   const [curto, longo] = a.length <= b.length ? [a, b] : [b, a]
@@ -276,4 +236,181 @@ function semRepetidas(cursos: AvaCursoResumo[]): AvaCursoResumo[] {
     if (!igual) mantidos.push(c)
   }
   return mantidos
+}
+
+type Periodo = { key: string; label: string; cursos: AvaCursoResumo[]; atual: boolean }
+const rotuloPeriodo = (g: string) => { const m = g.match(/^P(\d+)$/i); return m ? `${m[1]}º Período` : rotuloGrupo(g) }
+const dCurta = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+function faixa(cs: AvaCursoResumo[]): string {
+  const ini = cs.map(c => c.inicio).filter(Boolean).sort()[0]
+  const fins = cs.map(c => c.fim).filter(Boolean).sort()
+  const fim = fins[fins.length - 1]
+  return ini && fim ? `${dCurta(ini)} a ${dCurta(fim)}` : ini ? `Início ${dCurta(ini)}` : ''
+}
+const concluida = (c: AvaCursoResumo) => c.total_aulas > 0 && c.concluidas >= c.total_aulas
+
+function Programa({ atual, periodos, temOutros, destaque }: { atual: Programa; periodos: Periodo[]; temOutros: boolean; destaque?: AvaCursoResumo }) {
+  const [sel, setSel] = useState<string | null>(null)
+  const [aba, setAba] = useState<'disc' | 'det'>('disc')
+  const ativo = periodos.find(p => p.key === sel) ?? periodos.find(p => p.atual) ?? periodos[0]
+  const turma = [...new Set(atual.cursos.map(c => c.semestre).filter(Boolean) as string[])].sort().reverse()[0]
+  const capa = atual.cursos.find(c => c.capa_url)?.capa_url
+  const feitas = ativo ? ativo.cursos.filter(concluida).length : 0
+  const pctP = ativo?.cursos.length ? Math.round((feitas / ativo.cursos.length) * 100) : 0
+  const primeiro = atual.cursos.find(c => c.inscrito) ?? atual.cursos[0]
+  const avisos = useQuery({ queryKey: ['ava-avisos', primeiro?.id], enabled: !!primeiro, queryFn: () => avaCall<{ avisos: AvaAviso[] }>('avisos_listar', { curso_id: primeiro.id }), staleTime: 300_000 })
+  const lista = avisos.data?.avisos ?? []
+
+  return (
+    <div className="pt-4">
+      <Link to={temOutros ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-[var(--ava-soft)] hover:text-[var(--ava-text)] -ml-1 py-1"><ChevronLeft className="w-5 h-5" /> {temOutros ? 'Meus cursos' : 'Portal do Aluno'}</Link>
+
+      <section className="grid lg:grid-cols-[1.1fr_1fr] gap-8 items-center py-6 lg:py-10">
+        <div>
+          <p className="ava-mono text-[13px] sm:text-sm text-[var(--ava-soft)]">{atual.nivel} em</p>
+          <h1 className="text-4xl sm:text-6xl font-extrabold uppercase leading-[1.02] tracking-tight mt-2 text-[var(--ava-text)]">{atual.label}</h1>
+          <div className="flex flex-wrap gap-2.5 mt-5">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-2 text-sm font-medium"><Monitor className="w-4 h-4" /> Online</span>
+            {turma && <span className="inline-flex items-center gap-2 rounded-full border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-2 text-sm font-medium"><Users className="w-4 h-4" /> Turma {turma}</span>}
+          </div>
+          {periodos.length > 0 && (
+            <div className="mt-7 max-w-sm">
+              <label htmlFor="ava-periodo" className="text-sm font-semibold">Selecione o período</label>
+              <div className="relative mt-2">
+                <select id="ava-periodo" value={ativo?.key} onChange={e => setSel(e.target.value)}
+                  className="w-full appearance-none rounded-2xl border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-3.5 pr-11 text-base font-medium outline-none focus:border-[var(--ava-text)]">
+                  {periodos.map(p => <option key={p.key} value={p.key}>{p.label}{p.atual ? ' · atual' : ''}</option>)}
+                </select>
+                <ChevronDown className="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--ava-soft)]" />
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="relative hidden sm:block">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[2.5rem] rounded-tl-xl shadow-xl" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
+            {capa ? <img src={capa} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <img src="/ficv-simbolo.png" alt="" className="absolute left-8 top-8 h-20 w-20 object-contain opacity-50" />}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+          </div>
+        </div>
+      </section>
+
+      {lista.length > 0 && (
+        <section className="pb-6">
+          <h2 className="text-lg font-bold">Avisos <span className="text-sm font-normal text-[var(--ava-muted)]">{lista.length}</span></h2>
+          <div className="flex gap-4 overflow-x-auto mt-3 pb-2 snap-x [scrollbar-width:none]">
+            {lista.slice(0, 8).map(a => (
+              <div key={a.id} className="snap-start shrink-0 w-[min(88vw,380px)] rounded-3xl border border-[var(--ava-line)] bg-[var(--ava-panel)] p-5">
+                <p className="text-xs text-[var(--ava-muted)]">{a.autor_nome ?? 'FICV'} · {haQuanto(a.criado_em)}</p>
+                <p className="text-base font-bold mt-1.5 leading-snug">{a.titulo}</p>
+                <p className="text-sm text-[var(--ava-soft)] mt-1.5 line-clamp-3 whitespace-pre-line">{a.texto}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="border-b border-[var(--ava-line)] flex gap-6 text-[15px] overflow-x-auto [scrollbar-width:none]">
+        {([['disc', 'Disciplinas', BookOpen], ['det', 'Detalhes do curso', Info]] as const).map(([k, t, Ic]) => (
+          <button key={k} onClick={() => setAba(k)} className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] whitespace-nowrap font-semibold"
+            style={aba === k ? { borderColor: 'var(--ava-text)', color: 'var(--ava-text)' } : { borderColor: 'transparent', color: 'var(--ava-soft)' }}><Ic className="w-[18px] h-[18px]" /> {t}</button>
+        ))}
+        <Link to="/aluno?aba=notas" className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] border-transparent whitespace-nowrap font-semibold text-[var(--ava-soft)] hover:text-[var(--ava-text)]"><ListChecks className="w-[18px] h-[18px]" /> Mural de notas</Link>
+      </div>
+
+      {aba === 'disc' && ativo && (
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-8 mt-8">
+          <section>
+            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+              <div>
+                <h2 className="text-3xl font-extrabold tracking-tight">{ativo.label}</h2>
+                {faixa(ativo.cursos) && <p className="text-sm text-[var(--ava-muted)] mt-1">{faixa(ativo.cursos)}</p>}
+              </div>
+              <div className="flex-1 min-w-[220px] max-w-md">
+                <div className="flex justify-between text-sm text-[var(--ava-soft)]"><span>{feitas} de {ativo.cursos.length} {ativo.cursos.length === 1 ? 'disciplina concluída' : 'disciplinas concluídas'}</span><span className="font-semibold text-[var(--ava-text)]">{pctP}%</span></div>
+                <div className="h-1.5 rounded-full bg-[var(--ava-surface)] mt-2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pctP}%`, background: pctP >= 100 ? '#22c55e' : 'var(--ava-text)' }} /></div>
+              </div>
+            </div>
+            <div className="mt-6 space-y-4">
+              {ativo.cursos.map(c => <DisciplinaItem key={c.id} c={c} />)}
+            </div>
+          </section>
+          <aside className="space-y-4">
+            {destaque && (
+              <Link to={`/ava/curso/${destaque.id}`} className="block rounded-3xl p-6 text-white relative overflow-hidden" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
+                <p className="ava-mono text-[11px] text-[#E9B64A]">Continue de onde parou</p>
+                <p className="text-lg font-bold leading-snug mt-2">{destaque.titulo}</p>
+                <p className="text-sm text-white/70 mt-1">{pct(destaque)}% concluído</p>
+                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#E9B64A] text-[#0d1431] text-sm font-bold px-5 py-2.5"><Play className="w-4 h-4 fill-current" /> Retomar</span>
+              </Link>
+            )}
+          </aside>
+        </div>
+      )}
+
+      {aba === 'det' && (
+        <div className="mt-8 max-w-2xl rounded-3xl border border-[var(--ava-line)] bg-[var(--ava-panel)] p-6 space-y-3 text-sm">
+          {([['Curso', atual.label], ['Nível', atual.nivel], ['Modalidade', 'Online'], ['Turma', turma ?? '—'], ['Disciplinas', String(atual.cursos.length)],
+            ['Aulas concluídas', `${atual.cursos.reduce((n, c) => n + c.concluidas, 0)} de ${atual.cursos.reduce((n, c) => n + c.total_aulas, 0)}`],
+            ['Acesso', periodoDisponivel(atual.cursos) || '—']] as const).map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-6 border-b border-[var(--ava-line)] pb-3 last:border-0 last:pb-0"><span className="text-[var(--ava-muted)]">{k}</span><span className="font-semibold text-right">{v}</span></div>
+          ))}
+        </div>
+      )}
+      <div className="h-8" />
+    </div>
+  )
+}
+
+function DisciplinaItem({ c }: { c: AvaCursoResumo }) {
+  const [aberta, setAberta] = useState(false)
+  const p = pct(c)
+  const feita = concluida(c)
+  const q = useQuery({ queryKey: ['ava-curso', String(c.id)], enabled: aberta, queryFn: () => avaCall<AvaCurso>('curso', { curso_id: c.id }), staleTime: 120_000 })
+  const unidades = useMemo(() => {
+    if (!q.data) return []
+    const ok = new Set(q.data.progresso.filter(x => x.concluida).map(x => x.aula_id))
+    return q.data.secoes.map(s => {
+      const aulas = q.data!.aulas.filter(a => a.secao_id === s.id)
+      const feitas = aulas.filter(a => ok.has(a.id)).length
+      return { s, aulas, feitas, pend: aulas.find(a => !ok.has(a.id)) ?? aulas[0] }
+    }).filter(u => u.aulas.length)
+  }, [q.data])
+  return (
+    <div className="rounded-3xl border border-[var(--ava-line)] bg-[var(--ava-panel)] overflow-hidden">
+      <button onClick={() => setAberta(a => !a)} className="w-full flex items-center gap-4 p-5 text-left">
+        <span className="w-12 h-12 shrink-0 rounded-2xl grid place-items-center" style={{ background: feita ? 'rgba(34,197,94,.15)' : 'var(--ava-surface)', color: feita ? '#16a34a' : 'var(--ava-soft)' }}>{feita ? <CheckCircle2 className="w-6 h-6" /> : <BookOpen className="w-6 h-6" />}</span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-lg font-bold leading-snug">{c.titulo}</span>
+          <span className="block text-sm text-[var(--ava-muted)] mt-0.5">{c.total_aulas === 0 ? 'Sem videoaulas' : feita ? 'Disciplina concluída' : `${c.concluidas} de ${c.total_aulas} aulas concluídas`}{c.professor ? ` · ${c.professor}` : ''}</span>
+        </span>
+        <span className="hidden sm:flex items-center gap-3 shrink-0 w-52">
+          <span className="flex-1 h-1.5 rounded-full bg-[var(--ava-surface)] overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${p}%`, background: feita ? '#22c55e' : 'var(--ava-text)' }} /></span>
+          <span className="text-sm font-semibold w-10 text-right">{p}%</span>
+        </span>
+        <ChevronDown className={`w-5 h-5 shrink-0 text-[var(--ava-soft)] transition-transform ${aberta ? 'rotate-180' : ''}`} />
+      </button>
+      {aberta && (
+        <div className="px-5 pb-5">
+          <div className="rounded-2xl border border-[var(--ava-line)] overflow-hidden divide-y divide-[var(--ava-line)]">
+            {q.isLoading && <div className="p-5 text-sm text-[var(--ava-muted)] flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando as unidades…</div>}
+            {q.isError && <div className="p-5 text-sm text-[var(--ava-muted)]">Não foi possível carregar agora.</div>}
+            {unidades.map((u, i) => {
+              const ok = u.feitas === u.aulas.length
+              return (
+                <Link key={u.s.id} to={`/ava/curso/${c.id}/aula/${u.pend.id}`} className="flex items-center gap-4 px-4 py-3.5 hover:bg-[var(--ava-surface)] transition-colors">
+                  <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center text-sm font-bold" style={ok ? { background: 'rgba(34,197,94,.15)', color: '#16a34a' } : { background: 'var(--ava-text)', color: 'var(--ava-panel)' }}>{ok ? <Check className="w-4 h-4" strokeWidth={3} /> : i + 1}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-xs text-[var(--ava-muted)]">Unidade {i + 1} · {ok ? 'Concluída' : u.feitas > 0 ? 'Em andamento' : 'Liberada'}</span>
+                    <span className="block text-[15px] font-semibold leading-snug">{u.s.nome}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold shrink-0">Acessar <ArrowRight className="w-4 h-4" /></span>
+                </Link>
+              )
+            })}
+          </div>
+          <Link to={`/ava/curso/${c.id}`} className="inline-flex mt-4 rounded-full px-5 py-2.5 text-sm font-bold bg-[var(--ava-text)] text-[var(--ava-panel)]">Abrir disciplina</Link>
+        </div>
+      )}
+    </div>
+  )
 }

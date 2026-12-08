@@ -94,6 +94,9 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
 
   if (!aulaAtual) return <div className="min-h-dvh p-8 text-[var(--ava-muted)]" style={{ background: AVA_BG }}>Esta disciplina ainda não tem conteúdo.</div>
 
+  const secoesComAula = secoes.filter(sc => aulas.some(a => a.secao_id === sc.id))
+  const iu = secoesComAula.findIndex(sc => sc.id === aulaAtual.secao_id)
+  const unidadeAtual = iu >= 0 ? { n: iu + 1, nome: secoesComAula[iu].nome } : null
   const voltar = `/ava/c/${programaDe(curso).key}`
   const concluidaAtual = !!prog[aulaAtual.id]?.concluida
   const lista = (
@@ -104,14 +107,17 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
 
   return (
     <div className="min-h-[calc(100dvh-4rem)] lg:min-h-0 text-[var(--ava-text)]" style={{ background: AVA_BG }}>
-      <header className="hidden lg:flex h-14 items-center gap-4 px-5 border-b border-[var(--ava-line)]" style={{ background: 'var(--ava-panel)' }}>
-        <Link to={voltar} className="flex items-center gap-2 text-sm text-[var(--ava-soft)] hover:text-[var(--ava-text)]"><ChevronLeft className="w-4 h-4" /> Disciplinas</Link>
-        <span className="w-px h-5 bg-[var(--ava-surface)]" />
-        <div className="flex-1 min-w-0"><h1 className="text-sm font-semibold truncate">{curso.titulo}</h1>{curso.professor && <p className="text-[11px] text-[var(--ava-muted)] truncate">Prof. {curso.professor}</p>}</div>
+      <header className="hidden lg:flex h-[5.5rem] items-center gap-5 px-8 border-b border-[var(--ava-line)]" style={{ background: 'var(--ava-panel)' }}>
+        <Link to={voltar} aria-label="Voltar às disciplinas" className="w-12 h-12 shrink-0 rounded-full border-2 border-[var(--ava-text)] grid place-items-center text-[var(--ava-text)] hover:bg-[var(--ava-surface)]"><ChevronLeft className="w-5 h-5" /></Link>
+        <span className="w-3 h-14 -skew-x-12 rounded-sm shrink-0" style={{ background: 'rgba(233,182,74,.55)' }} />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm text-[var(--ava-soft)] truncate">{curso.titulo}</p>
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight leading-tight truncate">{unidadeAtual ? `Unidade ${unidadeAtual.n} · ${unidadeAtual.nome}` : curso.titulo}</h1>
+        </div>
         <Progresso pct={pct} feitas={feitas} total={total} />
       </header>
 
-      <div className={`relative lg:grid lg:h-[calc(100dvh-10.25rem)] ${recolhida ? 'lg:grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_380px]'}`}>
+      <div className={`relative lg:grid lg:h-[calc(100dvh-12.25rem)] ${recolhida ? 'lg:grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_380px]'}`}>
         <div className="lg:overflow-y-auto">
           {/* mídia: fixa no topo no celular */}
           <div className="sticky top-[53px] sm:top-[61px] z-20 lg:static bg-black lg:bg-transparent lg:px-8 lg:pt-6">
@@ -130,11 +136,12 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
           </div>
 
           <div className={`px-4 lg:px-8 py-4 ${recolhida ? 'max-w-6xl' : 'max-w-4xl'}`}>
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-4">
+              <span className="hidden sm:grid w-14 h-14 shrink-0 rounded-2xl border border-[var(--ava-line)] bg-[var(--ava-panel)] place-items-center text-[var(--ava-text)]"><IconeAula a={aulaAtual} feita={false} atual /></span>
               <div className="flex-1 min-w-0">
-                <p className="ava-mono text-[11px] text-[var(--ava-muted)]">{secoes.find(s => s.id === aulaAtual.secao_id)?.nome}</p>
-                <h2 className="text-xl lg:text-2xl font-bold tracking-tight leading-snug mt-0.5">{aulaAtual.titulo}</h2>
-                {curso.professor && <p className="text-[13px] text-[var(--ava-soft)] mt-1">Prof. <span className="text-[var(--ava-gold)]">{curso.professor}</span></p>}
+                <p className="ava-mono text-[11px] text-[var(--ava-muted)]">{aulaAtual.tipo === 'video' ? 'Vídeo' : aulaAtual.tipo === 'quiz' ? 'Avaliação' : aulaAtual.tipo === 'material' ? 'Material' : aulaAtual.tipo === 'link' ? 'Link' : 'Texto'}</p>
+                <h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug mt-0.5">{aulaAtual.titulo}</h2>
+                {curso.professor && <p className="text-sm text-[var(--ava-muted)] mt-1">Professor(a): {curso.professor}</p>}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-3">
@@ -152,7 +159,7 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
             <div className="mt-5 border-b border-[var(--ava-line)] flex items-stretch gap-1 text-[15px] overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0">
               <button onClick={() => { setBusca(b => (b === null ? '' : null)); if (!recolhida && desktop) setLateral('conteudo'); else setAba('conteudo') }} aria-label="Buscar aula"
                 className="px-3 shrink-0 text-[var(--ava-soft)] hover:text-[var(--ava-text)]"><Search className="w-[18px] h-[18px]" /></button>
-              {([['conteudo', 'Conteúdo', recolhida ? '' : 'lg:hidden'], ['assistente', 'Assistente IA', recolhida ? '' : 'lg:hidden'], ['geral', 'Visão geral', ''], ['perguntas', 'Perguntas e respostas', ''], ['anotacoes', 'Anotações', ''], ['avisos', 'Anúncios', '']] as const).map(([k, t, extra]) => (
+              {([['conteudo', 'Conteúdo', recolhida ? '' : 'lg:hidden'], ['assistente', 'Assistente IA', recolhida ? '' : 'lg:hidden'], ['geral', 'Descrição', ''], ['perguntas', 'Perguntas e respostas', ''], ['anotacoes', 'Anotações', ''], ['avisos', 'Anúncios', '']] as const).map(([k, t, extra]) => (
                 <button key={k} onClick={() => setAba(k)} className={`px-3 pb-3 pt-2.5 -mb-px border-b-[3px] whitespace-nowrap shrink-0 ${extra} ${aba === k ? 'font-bold' : 'font-medium'}`}
                   style={aba === k ? { borderColor: 'var(--ava-text)', color: 'var(--ava-text)' } : { borderColor: 'transparent', color: 'var(--ava-soft)' }}>{t}</button>
               ))}
