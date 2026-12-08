@@ -99,7 +99,7 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
   const lista = (
     <Curriculo secoes={secoes} aulas={aulas} prog={prog} atual={aulaAtual.id} abertas={abertas}
       alternar={id => setAbertas(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })} ir={ir}
-      marcar={a => salvar(a, prog[a.id]?.posicao_seg ?? 0, a.duracao_seg ?? 0, !prog[a.id]?.concluida)} />
+      marcar={a => salvar(a, prog[a.id]?.posicao_seg ?? 0, a.duracao_seg ?? 0, !prog[a.id]?.concluida)} pct={pct} feitas={feitas} total={total} />
   )
 
   return (
@@ -114,13 +114,13 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
       <div className={`relative lg:grid lg:h-[calc(100dvh-10.25rem)] ${recolhida ? 'lg:grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_380px]'}`}>
         <div className="lg:overflow-y-auto">
           {/* mídia: fixa no topo no celular */}
-          <div className="sticky top-[53px] sm:top-[61px] z-20 lg:static bg-black">
+          <div className="sticky top-[53px] sm:top-[61px] z-20 lg:static bg-black lg:bg-transparent lg:px-8 lg:pt-6">
             <div className="lg:hidden flex items-center gap-2 px-2 h-11 border-b border-[var(--ava-line)]" style={{ background: 'var(--ava-panel)' }}>
               <Link to={voltar} aria-label="Voltar" className="p-2 text-[var(--ava-soft)]"><ChevronLeft className="w-5 h-5" /></Link>
               <span className="text-[13px] font-medium truncate flex-1">{curso.titulo}</span>
               <span className="text-[11px] text-[var(--ava-muted)] pr-2">{pct}%</span>
             </div>
-            <div className={`relative w-full aspect-video bg-black mx-auto ${recolhida ? 'lg:max-h-[82dvh]' : 'lg:max-h-[72dvh]'}`}>
+            <div className={`relative w-full aspect-video bg-black mx-auto lg:rounded-3xl lg:overflow-hidden lg:shadow-xl ${recolhida ? 'lg:max-h-[82dvh]' : 'lg:max-h-[72dvh]'}`}>
               {aulaAtual.tipo === 'video' && aulaAtual.video_id
                 ? <VimeoPlayer key={`${aulaAtual.id}-${tUrl}`} playerRef={playerRef} videoId={aulaAtual.video_id} hash={aulaAtual.video_hash} inicio={inicio}
                     onProgresso={(pos, dur, fim) => salvar(aulaAtual, pos, dur, fim ? true : undefined)}
@@ -132,19 +132,19 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
           <div className={`px-4 lg:px-8 py-4 ${recolhida ? 'max-w-6xl' : 'max-w-4xl'}`}>
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
-                <p className="text-[11px] uppercase tracking-wider text-[var(--ava-muted)]">{secoes.find(s => s.id === aulaAtual.secao_id)?.nome}</p>
-                <h2 className="text-lg font-semibold leading-snug mt-0.5">{aulaAtual.titulo}</h2>
+                <p className="ava-mono text-[11px] text-[var(--ava-muted)]">{secoes.find(s => s.id === aulaAtual.secao_id)?.nome}</p>
+                <h2 className="text-xl lg:text-2xl font-bold tracking-tight leading-snug mt-0.5">{aulaAtual.titulo}</h2>
                 {curso.professor && <p className="text-[13px] text-[var(--ava-soft)] mt-1">Prof. <span className="text-[var(--ava-gold)]">{curso.professor}</span></p>}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <button onClick={() => anterior && ir(anterior)} disabled={!anterior} aria-label="Aula anterior"
-                className="h-10 w-10 rounded-lg border border-[var(--ava-line)] flex items-center justify-center disabled:opacity-30"><ChevronLeft className="w-5 h-5" /></button>
+                className="h-10 w-10 rounded-full border border-[var(--ava-line)] flex items-center justify-center disabled:opacity-30"><ChevronLeft className="w-5 h-5" /></button>
               <button onClick={() => proxima && ir(proxima)} disabled={!proxima}
-                className="h-10 px-4 rounded-lg text-sm font-semibold flex items-center gap-1.5 disabled:opacity-30" style={{ background: GOLD, color: '#111' }}>
+                className="h-10 px-5 rounded-full text-sm font-semibold flex items-center gap-1.5 disabled:opacity-30" style={{ background: GOLD, color: '#111' }}>
                 Próxima <ChevronRight className="w-4 h-4" /></button>
               <button onClick={() => salvar(aulaAtual, prog[aulaAtual.id]?.posicao_seg ?? 0, aulaAtual.duracao_seg ?? 0, !concluidaAtual)}
-                className="h-10 px-3.5 rounded-lg border text-sm flex items-center gap-1.5"
+                className="h-10 px-4 rounded-full border text-sm flex items-center gap-1.5"
                 style={concluidaAtual ? { borderColor: GOLD, color: GOLD } : { borderColor: 'var(--ava-line)', color: 'var(--ava-soft)' }}>
                 <Check className="w-4 h-4" /> {concluidaAtual ? 'Concluída' : 'Marcar como concluída'}</button>
             </div>
@@ -223,43 +223,48 @@ function Progresso({ pct, feitas, total }: { pct: number; feitas: number; total:
   )
 }
 
-function Curriculo({ secoes, aulas, prog, atual, abertas, alternar, ir, marcar }: {
+function Curriculo({ secoes, aulas, prog, atual, abertas, alternar, ir, marcar, pct, feitas, total }: {
   secoes: AvaCurso['secoes']; aulas: AvaAula[]; prog: Prog; atual: number; abertas: Set<number>; alternar: (id: number) => void; ir: (a: AvaAula) => void; marcar: (a: AvaAula) => void
+  pct: number; feitas: number; total: number
 }) {
+  const rotuloTipo = (a: AvaAula) => a.tipo === 'video' ? 'Vídeo' : a.tipo === 'quiz' ? 'Avaliação' : a.tipo === 'material' ? 'Material' : a.tipo === 'link' ? 'Link' : 'Texto'
   return (
-    <div>
+    <div className="p-3 space-y-3">
+      <div className="flex items-center gap-3 rounded-2xl border border-[var(--ava-line)] bg-[var(--ava-panel)] p-3.5">
+        <div className="relative w-12 h-12 shrink-0 rounded-full grid place-items-center text-[11px] font-bold" style={{ background: `conic-gradient(${GOLD} ${pct * 3.6}deg, var(--ava-surface) 0)` }}>
+          <span className="absolute inset-[4px] rounded-full bg-[var(--ava-panel)]" /><span className="relative">{feitas}/{total}</span>
+        </div>
+        <div><p className="text-sm font-semibold">Seu progresso</p><p className="text-xs text-[var(--ava-muted)]">{feitas}/{total} concluídas</p></div>
+      </div>
       {secoes.map(s => {
         const doS = aulas.filter(a => a.secao_id === s.id)
         if (!doS.length) return null
-        const feitas = doS.filter(a => prog[a.id]?.concluida).length
+        const feitasS = doS.filter(a => prog[a.id]?.concluida).length
         const seg = doS.reduce((n, a) => n + (a.duracao_seg ?? 0), 0)
         const aberta = abertas.has(s.id)
         return (
-          <div key={s.id} className="border-b border-[var(--ava-line)]">
-            <button onClick={() => alternar(s.id)} className="w-full flex items-center gap-3 px-4 py-3.5 text-left" style={{ background: aberta ? 'rgba(201,168,76,.08)' : 'var(--ava-surface)' }}>
+          <div key={s.id} className="space-y-2">
+            <button onClick={() => alternar(s.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-2xl" style={{ background: aberta ? 'rgba(233,182,74,.16)' : 'var(--ava-surface)' }}>
               <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-semibold truncate" style={{ color: aberta ? 'var(--ava-gold)' : undefined }}>{s.nome}</p>
-                <p className="text-[11px] text-[var(--ava-muted)] mt-0.5">{feitas}/{doS.length} concluídas{seg ? ` | ${fmtDuracao(seg)}` : ''}</p>
+                <p className="text-[13px] font-bold truncate">{s.nome}</p>
+                <p className="ava-mono text-[10px] text-[var(--ava-muted)] mt-0.5">{feitasS}/{doS.length} concluídas{seg ? ` · ${fmtDuracao(seg)}` : ''}</p>
               </div>
-              <ChevronDown className={`w-4 h-4 transition-transform ${aberta ? 'rotate-180' : ''}`} style={{ color: aberta ? 'var(--ava-gold)' : 'var(--ava-muted)' }} />
+              <ChevronDown className={`w-4 h-4 transition-transform ${aberta ? 'rotate-180' : ''}`} style={{ color: 'var(--ava-muted)' }} />
             </button>
             {aberta && doS.map(a => {
               const ehAtual = a.id === atual
               const feita = !!prog[a.id]?.concluida
               return (
-                <div key={a.id} className="flex items-start gap-3 px-4 py-3 active:bg-[var(--ava-surface)] cursor-pointer" onClick={() => ir(a)}
-                  style={ehAtual ? { background: 'rgba(201,168,76,.12)' } : undefined}>
+                <div key={a.id} className="flex items-center gap-3 rounded-2xl border bg-[var(--ava-panel)] px-3.5 py-3 cursor-pointer transition-all hover:shadow-md"
+                  style={{ borderColor: ehAtual ? 'var(--ava-text)' : 'var(--ava-line)' }} onClick={() => ir(a)}>
                   <button onClick={e => { e.stopPropagation(); marcar(a) }} aria-label={feita ? 'Desmarcar como concluída' : 'Marcar como concluída'}
-                    className="mt-0.5 w-[18px] h-[18px] shrink-0 rounded border flex items-center justify-center"
-                    style={feita ? { background: GOLD, borderColor: GOLD, color: '#111' } : { borderColor: 'var(--ava-muted)' }}>
-                    {feita && <Check className="w-3 h-3" strokeWidth={3} />}
+                    className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center"
+                    style={feita ? { background: 'rgba(21,122,74,.15)', color: '#157a4a' } : ehAtual ? { background: 'var(--ava-text)', color: 'var(--ava-panel)' } : { background: 'var(--ava-surface)', color: 'var(--ava-muted)' }}>
+                    {feita ? <Check className="w-4 h-4" strokeWidth={3} /> : <IconeAula a={a} feita={false} atual={false} />}
                   </button>
                   <span className="flex-1 min-w-0">
-                    <span className={`block text-[13px] leading-snug ${ehAtual ? 'text-[var(--ava-text)] font-medium' : 'text-[var(--ava-soft)]'}`}>{a.titulo}</span>
-                    <span className="flex items-center gap-1.5 text-[11px] text-[var(--ava-muted)] mt-1">
-                      <IconeAula a={a} feita={false} atual={false} />
-                      {a.tipo === 'video' ? fmtDuracao(a.duracao_seg) || 'Vídeo' : a.tipo === 'quiz' ? 'Avaliação' : a.tipo === 'material' ? 'Material' : a.tipo === 'link' ? 'Link' : 'Leitura'}
-                    </span>
+                    <span className="ava-mono block text-[10px] text-[var(--ava-muted)]">{rotuloTipo(a)}{a.tipo === 'video' && fmtDuracao(a.duracao_seg) ? ` · ${fmtDuracao(a.duracao_seg)}` : ''}</span>
+                    <span className={`block text-[13px] leading-snug mt-0.5 ${ehAtual ? 'font-bold' : 'font-medium text-[var(--ava-soft)]'}`}>{a.titulo}</span>
                   </span>
                 </div>
               )
@@ -274,7 +279,7 @@ function Curriculo({ secoes, aulas, prog, atual, abertas, alternar, ir, marcar }
 function PainelNaoVideo({ aula }: { aula: AvaAula }) {
   const rotulo = aula.tipo === 'quiz' ? 'Fazer avaliação' : aula.tipo === 'material' ? 'Abrir material' : 'Abrir link'
   return (
-    <div className="absolute inset-0 overflow-y-auto flex flex-col items-center justify-center text-center px-6 gap-3" style={{ background: 'linear-gradient(135deg,#171b25,#0f1218)' }}>
+    <div className="absolute inset-0 overflow-y-auto flex flex-col items-center justify-center text-center px-6 gap-3" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)', color: '#F2F0EA' }}>
       {aula.tipo === 'texto'
         ? <p className="text-sm text-[var(--ava-soft)] whitespace-pre-line text-left max-w-xl py-6">{aula.descricao}</p>
         : <>

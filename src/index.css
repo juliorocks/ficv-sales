@@ -204,8 +204,9 @@ html:not(.dark) .placeholder\:text-amber-200::placeholder,
 html:not(.dark) .placeholder\:text-amber-300::placeholder { color: #b45309; }
 
 /* Ambiente de Estudos (AVA): escuro por padrão; segue o tema claro/escuro do Portal (classe `dark` no <html>) */
-.ava-tema { --ava-bg:#F4F5F7; --ava-text:#1b1d24; --ava-muted:#6b7280; --ava-soft:#3f4350; --ava-line:rgba(0,0,0,.12); --ava-surface:rgba(0,0,0,.045); --ava-panel:#ffffff; --ava-panel2:#fafafa; --ava-gold:#8A6A12; }
-.dark .ava-tema { --ava-bg:#0B0D12; --ava-text:#F0EDE8; --ava-muted:#8A8A9A; --ava-soft:#cfcfd6; --ava-line:rgba(255,255,255,.1); --ava-surface:rgba(255,255,255,.05); --ava-panel:#13161D; --ava-panel2:#101319; --ava-gold:#E0BF6A; }
+.ava-tema { --ava-bg:#F3F5FC; --ava-text:#0d1431; --ava-muted:#5c6384; --ava-soft:#2c3358; --ava-line:rgba(13,20,49,.11); --ava-surface:rgba(13,20,49,.045); --ava-panel:#ffffff; --ava-panel2:#F8F9FE; --ava-gold:#8A6A12; --ava-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
+.dark .ava-tema { --ava-bg:#0A0F24; --ava-text:#F2F0EA; --ava-muted:#97a0c2; --ava-soft:#d3d8ee; --ava-line:rgba(255,255,255,.11); --ava-surface:rgba(255,255,255,.06); --ava-panel:#121a3a; --ava-panel2:#0e1530; --ava-gold:#E9B64A; }
+.ava-mono { font-family: var(--ava-mono); letter-spacing: .08em; text-transform: uppercase; }
 
 @keyframes ava-barra { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
 .ava-barra { animation: ava-barra 1.4s ease-in-out infinite; }

@@ -41,11 +41,11 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
 
   return (
     <div className="min-h-screen bg-[var(--bg-main)] overflow-x-clip">
-      <header className="sticky top-0 z-30 border-b border-[#2A2D36] bg-[#13161D] px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-30 border-b border-[rgba(255,255,255,.12)] bg-[#0d1431] px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img src="https://siteficv.vercel.app/images/test-logo.png" alt="FICV" className="h-8 sm:h-9 w-auto object-contain"
             onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
-          <div className="border-l border-[#2A2D36] pl-3">
+          <div className="border-l border-[rgba(255,255,255,.12)] pl-3">
             <p className="text-xs font-semibold text-[#F0EDE8]">Portal do Aluno</p>
           </div>
         </div>
@@ -53,7 +53,7 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
           <button onClick={() => onTab('chamados')} aria-label="Notificações" className="relative text-[#8A8A9A] hover:text-[#F0EDE8] transition-colors">
             <Bell className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
             {aguardando > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#C9A84C] text-[9px] font-bold text-[#13161D]">{aguardando}</span>
+              <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#E9B64A] text-[9px] font-bold text-[#0d1431]">{aguardando}</span>
             )}
           </button>
           <button onClick={alternar} aria-label={escuro ? 'Tema claro' : 'Tema escuro'} title={escuro ? 'Tema claro' : 'Tema escuro'}
@@ -72,11 +72,11 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
         </div>
       </header>
 
-      <nav className="hidden sm:block border-b border-[#2A2D36] bg-[#13161D] px-6">
+      <nav className="hidden sm:block border-b border-[rgba(255,255,255,.12)] bg-[#0d1431] px-6">
         <div className="max-w-3xl mx-auto flex gap-1">
           {tabs.map(t => (
             <button key={t.id} onClick={() => onTab(t.id)}
-              className={`relative flex items-center gap-1.5 px-3 py-3 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === t.id ? 'border-[#C9A84C] text-[#F0EDE8] font-semibold' : 'border-transparent text-[#8A8A9A] hover:text-[#F0EDE8]'}`}>
+              className={`relative flex items-center gap-1.5 px-3 py-3 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === t.id ? 'border-[#E9B64A] text-[#F0EDE8] font-semibold' : 'border-transparent text-[#8A8A9A] hover:text-[#F0EDE8]'}`}>
               <t.icon className="w-4 h-4" /> {t.label}
               {!!t.badge && t.badge > 0 && <span className="ml-0.5 text-[10px] bg-purple-500 text-white rounded-full px-1.5">{t.badge}</span>}
             </button>
@@ -86,12 +86,12 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
 
       {children}
 
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#2A2D36] bg-[#13161D]/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[rgba(255,255,255,.12)] bg-[#0d1431]/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map(t => (
             <button key={t.id} onClick={() => { onTab(t.id); window.scrollTo({ top: 0 }) }}
-              className={`relative flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] transition-colors ${tab === t.id ? 'text-[#C9A84C] font-semibold' : 'text-[#8A8A9A]'}`}>
-              {tab === t.id && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#C9A84C]" />}
+              className={`relative flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] transition-colors ${tab === t.id ? 'text-[#E9B64A] font-semibold' : 'text-[#8A8A9A]'}`}>
+              {tab === t.id && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#E9B64A]" />}
               <span className="relative">
                 <t.icon className="w-[22px] h-[22px]" />
                 {!!t.badge && t.badge > 0 && <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] text-[10px] leading-[18px] text-center bg-purple-500 text-white rounded-full px-1">{t.badge}</span>}

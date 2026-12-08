@@ -130,7 +130,7 @@ export function AvaHome({ nome }: { nome: string }) {
             {atual ? (
               <div className="mt-5">
                 <Link to={programas.length > 1 ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-[var(--ava-soft)] hover:text-[var(--ava-text)] -ml-1 py-1"><ChevronLeft className="w-5 h-5" /> {programas.length > 1 ? 'Meus cursos' : 'Portal do Aluno'}</Link>
-                <p className="text-[11px] uppercase tracking-widest text-[var(--ava-gold)] mt-2">{atual.nivel}</p>
+                <p className="ava-mono text-[11px] text-[var(--ava-gold)] mt-2">{atual.nivel}</p>
                 <h1 className="text-2xl font-semibold leading-tight">{atual.label}</h1>
               </div>
             ) : (
@@ -141,13 +141,13 @@ export function AvaHome({ nome }: { nome: string }) {
             )}
 
             {destaque && (
-              <Link to={`/ava/curso/${destaque.id}`} className="mt-5 block rounded-2xl overflow-hidden relative group border border-white/10">
+              <Link to={`/ava/curso/${destaque.id}`} className="mt-5 block rounded-3xl overflow-hidden relative group border border-white/10">
                 <Capa c={destaque} className="h-44 sm:h-60" />
                 <div className="absolute inset-0 p-5 flex flex-col justify-end text-white">
                   <span className="text-[11px] uppercase tracking-widest text-[#E0BF6A]">Continuar assistindo</span>
                   <h2 className="text-xl sm:text-3xl font-semibold leading-tight mt-1 max-w-2xl">{destaque.titulo}</h2>
                   <div className="flex items-center gap-3 mt-3">
-                    <span className="inline-flex items-center gap-2 bg-white text-black text-sm font-semibold rounded-md px-4 py-2 group-hover:bg-[#E0BF6A] transition-colors"><Play className="w-4 h-4 fill-current" /> Retomar</span>
+                    <span className="inline-flex items-center gap-2 bg-white text-black text-sm font-semibold rounded-full px-5 py-2.5 group-hover:bg-[#E0BF6A] transition-colors"><Play className="w-4 h-4 fill-current" /> Retomar</span>
                     <span className="text-xs text-white/80">{[programaDe(destaque).label, `${pct(destaque)}% concluído`].join(' · ')}</span>
                   </div>
                 </div>
@@ -201,7 +201,7 @@ function CartaoPrograma({ p }: { p: Programa }) {
   const feitas = p.cursos.reduce((n, c) => n + c.concluidas, 0)
   const pr = total ? Math.round((feitas / total) * 100) : 0
   return (
-    <Link to={`/ava/c/${p.key}`} className="group relative block rounded-2xl overflow-hidden border border-white/10 hover:border-[#C9A84C]/60 transition-colors">
+    <Link to={`/ava/c/${p.key}`} className="group relative block rounded-3xl overflow-hidden border border-white/10 shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors">
       <Capa c={p.cursos[0]} className="h-36 sm:h-44" />
       <div className="absolute inset-0 p-4 flex flex-col justify-end text-white">
         <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A]">{p.nivel}</span>
@@ -218,7 +218,7 @@ function CartaoCurso({ c, className = '', grad = false }: { c: AvaCursoResumo; c
   const concluida = c.total_aulas > 0 && c.concluidas >= c.total_aulas
   const andamento = !concluida && (c.concluidas > 0 || !!c.ultimo_acesso)
   return (
-    <Link to={`/ava/curso/${c.id}`} className={`group block rounded-xl overflow-hidden border bg-[var(--ava-panel)] hover:border-[#C9A84C]/60 transition-colors ${concluida ? 'border-[#C9A84C]/50' : 'border-[var(--ava-line)]'} ${className}`}>
+    <Link to={`/ava/curso/${c.id}`} className={`group block rounded-3xl overflow-hidden border bg-[var(--ava-panel)] shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors ${concluida ? 'border-[#C9A84C]/50' : 'border-[var(--ava-line)]'} ${className}`}>
       <div className="relative">
         <Capa c={c} className="aspect-video" />
         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
