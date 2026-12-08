@@ -206,12 +206,12 @@ function CartaoPrograma({ p }: { p: Programa }) {
   const pr = total ? Math.min(100, Math.round((feitas / total) * 100)) : 0
   return (
     <Link to={`/ava/c/${p.key}`} className="group relative block rounded-3xl overflow-hidden border border-white/10 shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors">
-      <Capa c={p.cursos[0]} className="h-36 sm:h-44" />
-      <div className="absolute inset-0 p-4 flex flex-col justify-end text-white">
+      <Capa c={p.cursos[0]} className="aspect-[4/5] sm:aspect-[3/4]" />
+      <div className="absolute inset-0 p-6 flex flex-col justify-end text-white">
         <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A]">{p.nivel}</span>
-        <h3 className="text-lg font-semibold leading-snug">{p.label}</h3>
-        <p className="text-xs text-white/70 mt-1 flex items-center gap-1">{p.cursos.length} disciplinas{pr > 0 ? ` · ${pr}% concluído` : ''} <ChevronRight className="w-3.5 h-3.5 ml-auto" /></p>
-        {periodoDisponivel(p.cursos) && <p className="text-[11px] text-white/60 mt-0.5">{periodoDisponivel(p.cursos)}</p>}
+        <h3 className="text-xl font-semibold leading-snug mt-2">{p.label}</h3>
+        <p className="text-sm text-white/75 mt-3 flex items-center gap-1">{p.cursos.length} disciplinas{pr > 0 ? ` · ${pr}% concluído` : ''} <ChevronRight className="w-3.5 h-3.5 ml-auto" /></p>
+        {periodoDisponivel(p.cursos) && <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1">{periodoDisponivel(p.cursos).replace(' · ', '\n')}</p>}
       </div>
       {pr > 0 && <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div className="h-full" style={{ width: `${pr}%`, background: GOLD }} /></div>}
     </Link>
