@@ -181,9 +181,11 @@ async function escreve(caminho, html, { sitemap = true, prioridade = "0.6", mod 
 const semPrefixo = (n) => String(n).replace(/^(Pós-graduação|Pós-Graduação|Graduação|Bacharelado|Licenciatura|MBA) (em |de )?/, "")
 async function cartao(c) {
     const im = await media(c.imagem_url)
-    const fatos = [["Modalidade", MODAL[c.modalidade]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`]].filter((x) => x[1])
-    const pr = c.valor_parcela ? `<div><dt>Investimento</dt><dd class="pr">${c.num_parcelas > 1 ? `${c.num_parcelas}× ` : ""}${brl(c.valor_parcela)}</dd></div>` : ""
-    return `<a class="cc rv" href="/cursos/${esc(c.slug)}/">${im ? `<div class="im"><img src="${esc(im)}" alt="" loading="lazy" width="640" height="360"></div>` : ""}<span class="lb">${esc(NIVEL[c.nivel])} em</span><h3>${esc(semPrefixo(c.nome))}</h3><p>${esc(corta(c.resumo, 120))}</p><dl class="mt">${fatos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${pr}</dl><span class="go">Conhecer o curso →</span></a>`
+    const mat = chamaMatricula(c)
+    const sel = [MODAL[c.modalidade]].filter(Boolean).map((x) => `<span class="tg">${esc(x)}</span>`).join("")
+    const fatos = [["Certificação", NIVEL[c.nivel]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`], ["Investimento", c.valor_parcela && `${c.num_parcelas > 1 ? `${c.num_parcelas}× ` : ""}${brl(c.valor_parcela)}`]].filter((x) => x[1])
+    const fundo = im ? `<img src="${esc(im)}" alt="" loading="lazy" width="640" height="800">` : `<img class="sm" src="/img/simbolo.png" alt="" width="96" height="96">`
+    return `<article class="cp rv${im ? "" : " sf"}"><div class="fd">${fundo}</div><div class="tx">${sel ? `<div class="tgs">${sel}</div>` : ""}<h3><a href="/cursos/${esc(c.slug)}/">${esc(semPrefixo(c.nome))}</a></h3><dl>${fatos.map(([k, v]) => `<div><dt>${k}:</dt><dd>${esc(v)}</dd></div>`).join("")}</dl><div class="ac"><a class="bt s" href="/cursos/${esc(c.slug)}/">Saiba mais</a><a class="bt p" href="${mat ? esc(mat) : `/cursos/${esc(c.slug)}/#informacoes`}">Inscreva-se</a></div></div></article>`
 }
 const grade = async (lista) => `<div class="grade">${(await Promise.all(lista.map(cartao))).join("")}</div>`
 
