@@ -200,7 +200,7 @@ export function AvaHome({ nome }: { nome: string }) {
 function CartaoPrograma({ p }: { p: Programa }) {
   const total = p.cursos.reduce((n, c) => n + c.total_aulas, 0)
   const feitas = p.cursos.reduce((n, c) => n + c.concluidas, 0)
-  const pr = total ? Math.round((feitas / total) * 100) : 0
+  const pr = total ? Math.min(100, Math.round((feitas / total) * 100)) : 0
   return (
     <Link to={`/ava/c/${p.key}`} className="group relative block rounded-3xl overflow-hidden border border-white/10 shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors">
       <Capa c={p.cursos[0]} className="h-36 sm:h-44" />
