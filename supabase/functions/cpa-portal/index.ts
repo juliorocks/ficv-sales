@@ -174,9 +174,15 @@ Deno.serve(async (req) => {
             hashes.set(`${it.formulario_id}|${it.contexto}`, hash);
             chaves.push({ formulario_id: it.formulario_id, contexto: it.contexto, hash });
         }
-        const { data: feitas } = chaves.length
-            ? await db.from("cpa_participacoes").select("formulario_id, contexto, respondente_hash").in("respondente_hash", chaves.map((c) => c.hash))
-            : { data: [] };
+        // pelo HMAC e também pelo aluno_id gravado na participação: se a chave do servidor mudar, o HMAC deixa de casar
+        // e o aluno voltaria a ver como pendente o que já respondeu
+        const [{ data: feitasHash }, { data: feitasAluno }] = chaves.length
+            ? await Promise.all([
+                db.from("cpa_participacoes").select("formulario_id, contexto").in("respondente_hash", chaves.map((c) => c.hash)),
+                db.from("cpa_participacoes").select("formulario_id, contexto").eq("aluno_id", A).in("formulario_id", [...new Set(chaves.map((c) => c.formulario_id))]),
+            ])
+            : [{ data: [] }, { data: [] }];
+        const feitas = [...(feitasHash ?? []), ...(feitasAluno ?? [])];
         const respondido = (fid: number, ctx: string) => (feitas ?? []).some((p: any) => p.formulario_id === fid && p.contexto === ctx); // eslint-disable-line @typescript-eslint/no-explicit-any
 
         if (acao === "pendencias") {
