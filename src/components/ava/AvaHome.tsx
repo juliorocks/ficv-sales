@@ -222,27 +222,28 @@ function CartaoCurso({ c, className = '', grad = false }: { c: AvaCursoResumo; c
   const p = pct(c)
   const concluida = c.total_aulas > 0 && c.concluidas >= c.total_aulas
   const andamento = !concluida && (c.concluidas > 0 || !!c.ultimo_acesso)
+  const periodo = periodoDisponivel([c])
+  const rotulo = grad ? [rotuloGrupo(grupoDe(c), true), c.semestre].filter(Boolean).join(' · ') : rotuloGrupo(grupoDe(c))
   return (
-    <Link to={`/ava/curso/${c.id}`} className={`group block rounded-3xl overflow-hidden border bg-[var(--ava-panel)] shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors ${concluida ? 'border-[#C9A84C]/50' : 'border-[var(--ava-line)]'} ${className}`}>
-      <div className="relative">
-        <Capa c={c} className="aspect-video" />
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-          <span className="w-11 h-11 rounded-full bg-white/90 flex items-center justify-center"><Play className="w-5 h-5 text-black fill-black ml-0.5" /></span>
-        </div>
-        {concluida && <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ background: GOLD, color: '#111' }}><CheckCircle2 className="w-3 h-3" /> Concluída</span>}
-        {andamento && <span className="absolute top-2.5 right-2.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-black/55 text-[#E0BF6A] border border-[#C9A84C]/40">Em andamento</span>}
-        <div className="absolute bottom-0 inset-x-0 h-1 bg-white/15"><div className="h-full" style={{ width: `${p}%`, background: concluida ? '#22c55e' : GOLD }} /></div>
+    <Link to={`/ava/curso/${c.id}`} className={`group relative block rounded-3xl overflow-hidden border shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors ${concluida ? 'border-[#C9A84C]/50' : 'border-white/10'} ${className}`}>
+      <Capa c={c} className="aspect-[4/5] sm:aspect-[3/4]" />
+      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+        <span className="w-12 h-12 rounded-full bg-white/90 flex items-center justify-center"><Play className="w-5 h-5 text-black fill-black ml-0.5" /></span>
       </div>
-      <div className="p-3">
-        <p className="text-[10px] uppercase tracking-wider text-[#8A8A9A] truncate">{(grad ? [rotuloGrupo(grupoDe(c), true), c.semestre].filter(Boolean).join(' · ') : rotuloGrupo(grupoDe(c)))}</p>
-        <h4 className="text-sm font-medium leading-snug mt-1 line-clamp-2 min-h-[2.5rem]">{c.titulo}</h4>
-        <p className="text-[11px] mt-1.5" style={{ color: concluida ? '#E0BF6A' : '#8A8A9A' }}>
+      {concluida && <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide" style={{ background: GOLD, color: '#111' }}><CheckCircle2 className="w-3 h-3" /> Concluída</span>}
+      {andamento && <span className="absolute top-3 right-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide bg-black/55 text-[#E0BF6A] border border-[#C9A84C]/40">Em andamento</span>}
+      <div className="absolute inset-0 p-5 flex flex-col justify-end text-white">
+        <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A] truncate">{rotulo}</span>
+        <h4 className="text-lg font-semibold leading-snug mt-2 line-clamp-3">{c.titulo}</h4>
+        <p className="text-sm mt-3" style={{ color: concluida ? '#E0BF6A' : 'rgba(255,255,255,.75)' }}>
           {c.total_aulas === 0 ? 'Sem videoaulas'
             : concluida ? `${c.total_aulas} de ${c.total_aulas} aulas assistidas`
             : c.concluidas > 0 ? `${c.concluidas} de ${c.total_aulas} aulas · ${p}%`
             : `${c.total_aulas} ${c.total_aulas === 1 ? 'aula' : 'aulas'} · não iniciada`}
         </p>
+        {periodo && <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1">{periodo.replace(' · ', '\n')}</p>}
       </div>
+      <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div className="h-full" style={{ width: `${p}%`, background: concluida ? '#22c55e' : GOLD }} /></div>
     </Link>
   )
 }
