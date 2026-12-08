@@ -115,13 +115,14 @@ export function AvaHome({ nome }: { nome: string }) {
     [cursos, doPrograma, atual],
   )
   const destaque = continuar[0]
+  const capaDestaque = destaque ? q.data?.capas?.[grupoDoCurso(destaque.nome).chave] : undefined
 
   // um único curso: pula a tela de escolha
   if (q.data && !chave && programas.length === 1) return <Navigate to={`/ava/c/${programas[0].key}`} replace />
   if (q.data && chave && !atual) return <Navigate to="/ava" replace />
 
   return (
-    <div className="min-h-dvh text-[var(--ava-text)]" style={{ background: AVA_BG }}>
+    <div className="min-h-dvh text-[var(--ava-text)] overflow-x-clip" style={{ background: AVA_BG }}>
 
       <main className="max-w-7xl mx-auto px-4 pb-16">
         {q.isLoading && <AvaCarregando compacto />}
@@ -140,21 +141,29 @@ export function AvaHome({ nome }: { nome: string }) {
 
         {q.data && cursos.length > 0 && !chave && (
           <>
-            <h1 className="text-2xl font-semibold mt-6">Olá{nome ? `, ${nome}` : ''}</h1>
-            <p className="text-sm text-[var(--ava-muted)] mt-1">Escolha o curso que você quer estudar.</p>
-
-            {destaque && (
-              <Link to={`/ava/curso/${destaque.id}`} className="mt-5 block rounded-3xl overflow-hidden relative group border border-white/10">
-                <Capa c={destaque} className="h-44 sm:h-60" />
-                <div className="absolute inset-0 p-5 flex flex-col justify-end text-white">
-                  <span className="text-[11px] uppercase tracking-widest text-[#E0BF6A]">Continuar assistindo</span>
-                  <h2 className="text-xl sm:text-3xl font-semibold leading-tight mt-1 max-w-2xl">{destaque.titulo}</h2>
-                  <div className="flex items-center gap-3 mt-3">
-                    <span className="inline-flex items-center gap-2 bg-white text-black text-sm font-semibold rounded-full px-5 py-2.5 group-hover:bg-[#E0BF6A] transition-colors"><Play className="w-4 h-4 fill-current" /> Retomar</span>
-                    <span className="text-xs text-white/80">{[programaDe(destaque).label, `${pct(destaque)}% concluído`].join(' · ')}</span>
+            {destaque ? (
+              <section className="relative left-1/2 -translate-x-1/2 w-screen -mt-px overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
+                {capaDestaque && <img src={capaDestaque} alt="" className="absolute inset-0 w-full h-full object-cover" />}
+                <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' }} />
+                <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[var(--ava-bg)] to-transparent opacity-30" />
+                {!capaDestaque && <img src="/ficv-simbolo.png" alt="" className="absolute right-[8%] top-1/2 -translate-y-1/2 h-48 w-48 object-contain opacity-15" />}
+                <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-24 min-h-[320px] sm:min-h-[460px] flex flex-col justify-end">
+                  <p className="text-sm text-white/70">Olá{nome ? `, ${nome}` : ''}</p>
+                  <span className="ava-mono text-[11px] sm:text-xs text-[#E9B64A] mt-4">Continuar assistindo</span>
+                  <h2 className="text-3xl sm:text-6xl font-extrabold leading-[1.05] tracking-tight mt-2 max-w-3xl">{destaque.titulo}</h2>
+                  <p className="text-sm sm:text-base text-white/80 mt-3">{[programaDe(destaque).label, destaque.periodo ? rotuloPeriodo(destaque.periodo) : '', `${pct(destaque)}% concluído`].filter(Boolean).join(' · ')}</p>
+                  <div className="h-1 w-full max-w-md rounded-full bg-white/20 mt-4 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct(destaque)}%`, background: '#E9B64A' }} /></div>
+                  <div className="flex flex-wrap items-center gap-3 mt-6">
+                    <Link to={`/ava/curso/${destaque.id}`} className="inline-flex items-center gap-2 bg-white text-[#0d1431] text-base font-bold rounded-full px-7 py-3.5 hover:bg-[#E9B64A] transition-colors"><Play className="w-5 h-5 fill-current" /> Retomar</Link>
+                    <Link to={`/ava/c/${programaDe(destaque).key}`} className="inline-flex items-center gap-2 bg-white/15 backdrop-blur text-white text-base font-semibold rounded-full px-6 py-3.5 hover:bg-white/25 transition-colors"><Info className="w-5 h-5" /> Ver curso</Link>
                   </div>
                 </div>
-              </Link>
+              </section>
+            ) : (
+              <>
+                <h1 className="text-2xl font-semibold mt-6">Olá{nome ? `, ${nome}` : ''}</h1>
+                <p className="text-sm text-[var(--ava-muted)] mt-1">Escolha o curso que você quer estudar.</p>
+              </>
             )}
 
             {(
