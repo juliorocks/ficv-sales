@@ -209,9 +209,9 @@ function CartaoPrograma({ p }: { p: Programa }) {
       <Capa c={p.cursos[0]} className="aspect-[4/5] sm:aspect-[3/4]" />
       <div className="absolute inset-0 p-6 flex flex-col justify-end text-white">
         <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A]">{p.nivel}</span>
-        <h3 className="text-xl font-semibold leading-snug mt-2">{p.label}</h3>
+        <h3 className="text-xl font-semibold leading-snug mt-2 line-clamp-2 h-[3.5rem]">{p.label}</h3>
         <p className="text-sm text-white/75 mt-3 flex items-center gap-1">{p.cursos.length} disciplinas{pr > 0 ? ` · ${pr}% concluído` : ''} <ChevronRight className="w-3.5 h-3.5 ml-auto" /></p>
-        {periodoDisponivel(p.cursos) && <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1">{periodoDisponivel(p.cursos).replace(' · ', '\n')}</p>}
+        <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1 min-h-[3.9rem]">{periodoDisponivel(p.cursos).replace(' · ', '\n')}</p>
       </div>
       {pr > 0 && <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div className="h-full" style={{ width: `${pr}%`, background: pr >= 100 ? '#22c55e' : GOLD }} /></div>}
     </Link>
@@ -234,14 +234,14 @@ function CartaoCurso({ c, className = '', grad = false }: { c: AvaCursoResumo; c
       {andamento && <span className="absolute top-3 right-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide bg-black/55 text-[#E0BF6A] border border-[#C9A84C]/40">Em andamento</span>}
       <div className="absolute inset-0 p-5 flex flex-col justify-end text-white">
         <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A] truncate">{rotulo}</span>
-        <h4 className="text-lg font-semibold leading-snug mt-2 line-clamp-3">{c.titulo}</h4>
+        <h4 className="text-lg font-semibold leading-snug mt-2 line-clamp-2 h-[3.1rem]">{c.titulo}</h4>
         <p className="text-sm mt-3" style={{ color: concluida ? '#E0BF6A' : 'rgba(255,255,255,.75)' }}>
           {c.total_aulas === 0 ? 'Sem videoaulas'
             : concluida ? `${c.total_aulas} de ${c.total_aulas} aulas assistidas`
             : c.concluidas > 0 ? `${c.concluidas} de ${c.total_aulas} aulas · ${p}%`
             : `${c.total_aulas} ${c.total_aulas === 1 ? 'aula' : 'aulas'} · não iniciada`}
         </p>
-        {periodo && <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1">{periodo.replace(' · ', '\n')}</p>}
+        <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1 min-h-[3.9rem]">{periodo.replace(' · ', '\n')}</p>
       </div>
       <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div className="h-full" style={{ width: `${p}%`, background: concluida ? '#22c55e' : GOLD }} /></div>
     </Link>
