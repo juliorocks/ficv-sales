@@ -272,14 +272,14 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
   const lista = avisos.data?.avisos ?? []
 
   return (
-    <div className="pt-4">
-      <Link to={temOutros ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-[var(--ava-soft)] hover:text-[var(--ava-text)] -ml-1 py-1"><ChevronLeft className="w-5 h-5" /> {temOutros ? 'Meus cursos' : 'Portal do Aluno'}</Link>
-
-      <section className="relative mt-3 mb-8 overflow-hidden rounded-[2.5rem] rounded-tl-xl shadow-xl text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
+    <div>
+      <section className="relative left-1/2 -translate-x-1/2 w-screen mb-8 overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
         {capa && <img src={capa} alt="" className="absolute inset-0 w-full h-full object-cover" />}
-        <div className="absolute inset-0" style={{ background: capa ? 'linear-gradient(90deg,rgba(13,20,49,.92) 0%,rgba(13,20,49,.72) 45%,rgba(13,20,49,.25) 100%)' : 'transparent' }} />
-        {!capa && <img src="/ficv-simbolo.png" alt="" className="absolute right-10 top-1/2 -translate-y-1/2 h-40 w-40 object-contain opacity-20" />}
-        <div className="relative px-6 py-10 sm:px-12 sm:py-16 max-w-2xl">
+        <div className="absolute inset-0" style={{ background: capa ? 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' : 'transparent' }} />
+        {!capa && <img src="/ficv-simbolo.png" alt="" className="absolute right-[8%] top-1/2 -translate-y-1/2 h-48 w-48 object-contain opacity-15" />}
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-12 sm:pb-20 min-h-[360px] sm:min-h-[500px] flex flex-col">
+          <Link to={temOutros ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> {temOutros ? 'Meus cursos' : 'Portal do Aluno'}</Link>
+          <div className="mt-auto pt-10 max-w-2xl">
           <p className="ava-mono text-[13px] sm:text-sm text-white/80">{atual.nivel} em</p>
           <h1 className="text-4xl sm:text-6xl font-extrabold uppercase leading-[1.02] tracking-tight mt-2">{atual.label}</h1>
           <div className="flex flex-wrap gap-2.5 mt-5">
@@ -298,6 +298,7 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
               </div>
             </div>
           )}
+          </div>
         </div>
       </section>
 
