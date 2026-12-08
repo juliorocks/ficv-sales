@@ -1,6 +1,7 @@
 #!/bin/bash
 # Publica o sistema no servidor AWS (homologação ou produção).
-# Uso: scripts/deploy-aws.sh <hml|prod> [tudo|site|escola|funcoes|migrations] [--sim]
+# Uso: scripts/deploy-aws.sh <hml|prod> [tudo|site|escola|sitepublico|funcoes|migrations] [--sim]
+#   sitepublico = gera o site institucional (pasta site-publico/, lê as tabelas site_*) e publica em ~/ficv-stack/site-publico. Na hml o endereço é <ip>.sslip.io (noindex); na produção exige SITE_URL=https://... no ambiente.
 #   tudo (padrão) = migrations + funções + site + escola (site da Escola, pasta escola/, domínio próprio). --sim pula a confirmação (produção sempre pede, a menos que --sim).
 # Nada de segredo aqui: a chave anon vem do .env do próprio servidor, a chave SSH é ~/.ssh/chave-erp-<hml|prod>.pem.
 # Servidor = DNS (sistema-hml / sistema do cidadeviva.org); IP nunca entra no repositório.
@@ -12,9 +13,9 @@ for a in "$@"; do [ "$a" = "--sim" ] && SIM=1; done
 case "$AMB" in
   hml)  HOST="sistema-hml.cidadeviva.org"; API="https://api-hml.cidadeviva.org"; HOST_ESCOLA="escola-hml.cidadeviva.org" ;;
   prod) HOST="sistema.cidadeviva.org";     API="https://api.cidadeviva.org";     HOST_ESCOLA="portal.escolacidadeviva.org" ;;
-  *) echo "Uso: $0 <hml|prod> [tudo|site|escola|funcoes|migrations] [--sim]"; exit 1 ;;
+  *) echo "Uso: $0 <hml|prod> [tudo|site|escola|sitepublico|funcoes|migrations] [--sim]"; exit 1 ;;
 esac
-case "$ALVO" in tudo|site|escola|funcoes|migrations|--sim) ;; *) echo "alvo inválido: $ALVO"; exit 1 ;; esac
+case "$ALVO" in tudo|site|escola|sitepublico|funcoes|migrations|--sim) ;; *) echo "alvo inválido: $ALVO"; exit 1 ;; esac
 [ "$ALVO" = "--sim" ] && ALVO=tudo
 
 KEY="${DEPLOY_KEY:-$HOME/.ssh/chave-erp-$AMB.pem}"
@@ -103,6 +104,26 @@ escola() {
   echo "   site da Escola publicado"
 }
 
+# ---------- site institucional (gerado a partir das tabelas site_*) ----------
+sitepublico() {
+  echo "-- site institucional"
+  ANON=$(srv "grep '^ANON_KEY=' $STACK/.env | cut -d= -f2-")
+  SERVICE=$(srv "grep '^SERVICE_ROLE_KEY=' $STACK/.env | cut -d= -f2-")
+  [ -n "$ANON" ] && [ -n "$SERVICE" ] || { echo "Chaves não encontradas no servidor."; exit 1; }
+  if [ "$AMB" = "hml" ]; then
+    SITE_URL="https://$(dig +short "$HOST" | tail -1 | tr . -).sslip.io"; NOINDEX=1
+  else
+    SITE_URL="${SITE_URL:-}"; NOINDEX=0
+    [ -n "$SITE_URL" ] || { echo "Produção: informe SITE_URL=https://ficv.edu.br no ambiente."; exit 1; }
+  fi
+  OUT=$(mktemp -d)
+  SUPABASE_URL="$API" SERVICE_KEY="$SERVICE" ANON_KEY="$ANON" SITE_URL="$SITE_URL" NOINDEX="$NOINDEX" MATRICULA_BASE="https://$HOST/matricula" node site-publico/build.mjs "$OUT"
+  srv "mkdir -p ficv-stack/site-publico"
+  rsync -az --delete -e "ssh ${SSH_OPTS[*]}" "$OUT/" "ubuntu@$HOST:ficv-stack/site-publico/"
+  rm -rf "$OUT"
+  echo "   publicado em $SITE_URL"
+}
+
 # ---------- verificação ----------
 verificar() {
   echo "-- verificação"
@@ -125,6 +146,7 @@ case "$ALVO" in
   migrations) migrations ;;
   funcoes) funcoes ;;
   site) site ;;
+  sitepublico) sitepublico ;;
 esac
 verificar
 echo "== concluído"

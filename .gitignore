@@ -39,3 +39,4 @@ _migration-backups/
 
 # Instalador/pacote licenciado do VivaConnect (Z-PRO) — nunca versionar (786MB, código licenciado ZDG)
 vivaconnect/
+site-publico/dist/
