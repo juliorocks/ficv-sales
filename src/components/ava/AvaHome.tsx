@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, ListChecks, Loader2, Monitor, Play, GraduationCap, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { AvaCarregando } from './AvaCarregando'
+import { grupoDoCurso } from '../../utils/cursoNome'
 import { avaCall, AVA_BG, haQuanto, periodoDisponivel, programaDe, type AvaAviso, type AvaCurso, type AvaCursoResumo } from './avaApi'
 
 const GOLD = '#C9A84C'
@@ -42,7 +43,7 @@ type Programa = { key: string; label: string; nivel: string; cursos: AvaCursoRes
 
 export function AvaHome({ nome }: { nome: string }) {
   const { programa: chave } = useParams()
-  const q = useQuery({ queryKey: ['ava-cursos'], queryFn: () => avaCall<{ cursos: AvaCursoResumo[] }>('meus_cursos', { todos: window.location.search.includes('todos') }), staleTime: 120_000 })
+  const q = useQuery({ queryKey: ['ava-cursos'], queryFn: () => avaCall<{ cursos: AvaCursoResumo[]; capas?: Record<string, string> }>('meus_cursos', { todos: window.location.search.includes('todos') }), staleTime: 120_000 })
   const qc = useQueryClient()
   const carregou = q.isSuccess
   useEffect(() => {
@@ -134,7 +135,7 @@ export function AvaHome({ nome }: { nome: string }) {
         )}
 
         {q.data && cursos.length > 0 && atual && (
-          <Programa key={atual.key} atual={atual} periodos={periodos} temOutros={programas.length > 1} destaque={destaque} />
+          <Programa key={atual.key} atual={atual} periodos={periodos} temOutros={programas.length > 1} destaque={destaque} capas={q.data?.capas ?? {}} />
         )}
 
         {q.data && cursos.length > 0 && !chave && (
@@ -249,12 +250,12 @@ function faixa(cs: AvaCursoResumo[]): string {
 }
 const concluida = (c: AvaCursoResumo) => c.total_aulas > 0 && c.concluidas >= c.total_aulas
 
-function Programa({ atual, periodos, temOutros, destaque }: { atual: Programa; periodos: Periodo[]; temOutros: boolean; destaque?: AvaCursoResumo }) {
+function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Programa; periodos: Periodo[]; temOutros: boolean; destaque?: AvaCursoResumo; capas: Record<string, string> }) {
   const [sel, setSel] = useState<string | null>(null)
   const [aba, setAba] = useState<'disc' | 'det'>('disc')
   const ativo = periodos.find(p => p.key === sel) ?? periodos.find(p => p.atual) ?? periodos[0]
   const turma = [...new Set(atual.cursos.map(c => c.semestre).filter(Boolean) as string[])].sort().reverse()[0]
-  const capa = atual.cursos.find(c => c.capa_url)?.capa_url
+  const capa = atual.cursos.map(c => capas[grupoDoCurso(c.nome).chave]).find(Boolean)
   const feitas = ativo ? ativo.cursos.filter(concluida).length : 0
   const pctP = ativo?.cursos.length ? Math.round((feitas / ativo.cursos.length) * 100) : 0
   const primeiro = atual.cursos.find(c => c.inscrito) ?? atual.cursos[0]
@@ -265,32 +266,29 @@ function Programa({ atual, periodos, temOutros, destaque }: { atual: Programa; p
     <div className="pt-4">
       <Link to={temOutros ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-[var(--ava-soft)] hover:text-[var(--ava-text)] -ml-1 py-1"><ChevronLeft className="w-5 h-5" /> {temOutros ? 'Meus cursos' : 'Portal do Aluno'}</Link>
 
-      <section className="grid lg:grid-cols-[1.1fr_1fr] gap-8 items-center py-6 lg:py-10">
-        <div>
-          <p className="ava-mono text-[13px] sm:text-sm text-[var(--ava-soft)]">{atual.nivel} em</p>
-          <h1 className="text-4xl sm:text-6xl font-extrabold uppercase leading-[1.02] tracking-tight mt-2 text-[var(--ava-text)]">{atual.label}</h1>
+      <section className="relative mt-3 mb-8 overflow-hidden rounded-[2.5rem] rounded-tl-xl shadow-xl text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
+        {capa && <img src={capa} alt="" className="absolute inset-0 w-full h-full object-cover" />}
+        <div className="absolute inset-0" style={{ background: capa ? 'linear-gradient(90deg,rgba(13,20,49,.92) 0%,rgba(13,20,49,.72) 45%,rgba(13,20,49,.25) 100%)' : 'transparent' }} />
+        {!capa && <img src="/ficv-simbolo.png" alt="" className="absolute right-10 top-1/2 -translate-y-1/2 h-40 w-40 object-contain opacity-20" />}
+        <div className="relative px-6 py-10 sm:px-12 sm:py-16 max-w-2xl">
+          <p className="ava-mono text-[13px] sm:text-sm text-white/80">{atual.nivel} em</p>
+          <h1 className="text-4xl sm:text-6xl font-extrabold uppercase leading-[1.02] tracking-tight mt-2">{atual.label}</h1>
           <div className="flex flex-wrap gap-2.5 mt-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-2 text-sm font-medium"><Monitor className="w-4 h-4" /> Online</span>
-            {turma && <span className="inline-flex items-center gap-2 rounded-full border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-2 text-sm font-medium"><Users className="w-4 h-4" /> Turma {turma}</span>}
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur px-4 py-2 text-sm font-medium"><Monitor className="w-4 h-4" /> Online</span>
+            {turma && <span className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur px-4 py-2 text-sm font-medium"><Users className="w-4 h-4" /> Turma {turma}</span>}
           </div>
           {periodos.length > 0 && (
             <div className="mt-7 max-w-sm">
               <label htmlFor="ava-periodo" className="text-sm font-semibold">Selecione o período</label>
               <div className="relative mt-2">
                 <select id="ava-periodo" value={ativo?.key} onChange={e => setSel(e.target.value)}
-                  className="w-full appearance-none rounded-2xl border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-3.5 pr-11 text-base font-medium outline-none focus:border-[var(--ava-text)]">
+                  className="w-full appearance-none rounded-2xl border border-white/20 bg-white px-4 py-3.5 pr-11 text-base font-medium text-[#0d1431] outline-none">
                   {periodos.map(p => <option key={p.key} value={p.key}>{p.label}{p.atual ? ' · atual' : ''}</option>)}
                 </select>
-                <ChevronDown className="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--ava-soft)]" />
+                <ChevronDown className="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#0d1431]" />
               </div>
             </div>
           )}
-        </div>
-        <div className="relative hidden sm:block">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-[2.5rem] rounded-tl-xl shadow-xl" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
-            {capa ? <img src={capa} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <img src="/ficv-simbolo.png" alt="" className="absolute left-8 top-8 h-20 w-20 object-contain opacity-50" />}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-          </div>
         </div>
       </section>
 

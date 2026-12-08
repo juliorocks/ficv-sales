@@ -82,7 +82,9 @@ Deno.serve(async (req) => {
                 if (p.concluida) feitas[p.curso_id] = (feitas[p.curso_id] ?? 0) + 1;
                 if (!ultimo[p.curso_id] || p.atualizado_em > ultimo[p.curso_id]) ultimo[p.curso_id] = p.atualizado_em;
             }
+            const { data: progs } = await db.from("ava_programas").select("chave, capa_url").not("capa_url", "is", null);
             return j({
+                capas: Object.fromEntries((progs ?? []).map((x: { chave: string; capa_url: string }) => [x.chave, x.capa_url])),
                 cursos: (cursos ?? []).filter((c) => total[c.id]).map((c) => ({
                     ...c, capa_url: c.capa_url ?? thumb[c.id] ?? null, total_aulas: total[c.id] ?? 0,
                     concluidas: feitas[c.id] ?? 0, ultimo_acesso: ultimo[c.id] ?? null, inscrito: !!real?.has(c.moodle_id),
