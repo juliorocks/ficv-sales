@@ -71,7 +71,10 @@ export function AvaHome({ nome }: { nome: string }) {
       const p = programaDe(c)
       m.set(p.key, { ...p, cursos: [...(m.get(p.key)?.cursos ?? []), c] })
     }
-    return [...m.values()].sort((a, b) => a.nivel.localeCompare(b.nivel) || a.label.localeCompare(b.label))
+    // ativos primeiro (inscrito em alguma disciplina), depois o acesso mais recente
+    const recente = (p: Programa) => p.cursos.reduce((mx, c) => (c.ultimo_acesso && c.ultimo_acesso > mx ? c.ultimo_acesso : mx), '')
+    const ativo = (p: Programa) => p.cursos.some(c => c.inscrito)
+    return [...m.values()].sort((a, b) => Number(ativo(b)) - Number(ativo(a)) || (recente(b) > recente(a) ? 1 : recente(b) < recente(a) ? -1 : 0) || a.nivel.localeCompare(b.nivel) || a.label.localeCompare(b.label))
   }, [cursos])
   const atual = chave ? programas.find(p => p.key === chave) : undefined
   const doPrograma = atual?.cursos ?? []
