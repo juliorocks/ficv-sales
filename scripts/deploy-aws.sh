@@ -122,6 +122,13 @@ sitepublico() {
   rsync -az --delete -e "ssh ${SSH_OPTS[*]}" "$OUT/" "ubuntu@$HOST:ficv-stack/site-publico/"
   rm -rf "$OUT"
   echo "   publicado em $SITE_URL"
+  # gerador + agendador no servidor: o botão "Publicar site" do painel passa a funcionar
+  srv "mkdir -p ficv-stack/site-gerador"
+  rsync -az --delete --exclude dist -e "ssh ${SSH_OPTS[*]}" site-publico/ "ubuntu@$HOST:ficv-stack/site-gerador/"
+  printf 'API_URL=%s\nSITE_URL=%s\nNOINDEX=%s\nMATRICULA_BASE=%s\n' "$API" "$SITE_URL" "$NOINDEX" "https://$HOST/matricula" | srv "cat > ficv-stack/site-gerador/ambiente"
+  rsync -az -e "ssh ${SSH_OPTS[*]}" scripts/site-publicador.sh "ubuntu@$HOST:ficv-stack/site-publicador.sh"
+  srv "chmod +x ficv-stack/site-publicador.sh && (crontab -l 2>/dev/null | grep -v site-publicador.sh; echo '* * * * * \$HOME/ficv-stack/site-publicador.sh >> /tmp/site-publicador.log 2>&1') | crontab -"
+  echo "   botão Publicar site ativo (agendador no servidor)"
 }
 
 # ---------- verificação ----------

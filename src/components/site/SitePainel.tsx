@@ -1,7 +1,9 @@
 // Menu "Site": gestão do conteúdo do site institucional (ficv.edu.br novo). Cada aba é uma tabela site_*;
 // o site público é estático e é gerado a partir delas.
-import { useState } from "react"
-import { BookOpen, Globe, Images, Layers, Megaphone, Newspaper, Settings, Users } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import { BookOpen, CheckCircle2, Globe, Loader2, Rocket, XCircle, Images, Layers, Megaphone, Newspaper, Settings, Users } from "lucide-react"
+import { supabase } from "@/lib/supabase"
+import { withTimeout } from "@/utils/withTimeout"
 import { CrudSite, SELO_PUB, SELO_RASC, type Campo, type Tabela } from "./CrudSite"
 
 const STATUS: [string, string][] = [["rascunho", "Rascunho (não aparece no site)"], ["publicado", "Publicado"]]
@@ -176,17 +178,67 @@ const ABAS = [
     { id: "config", rotulo: "Configurações", icone: Settings, def: CONFIG },
 ]
 
+
+type Publicacao = { id: number; status: "pendente" | "gerando" | "ok" | "erro"; pedido_em: string; concluido_em: string | null; paginas: number | null; mensagem: string | null }
+
+function PublicarSite() {
+    const [ult, setUlt] = useState<Publicacao | null>(null)
+    const [erro, setErro] = useState("")
+    const [enviando, setEnviando] = useState(false)
+    const ler = useCallback(async () => {
+        const { data } = await withTimeout(supabase.from("site_publicacoes").select("id,status,pedido_em,concluido_em,paginas,mensagem").order("id", { ascending: false }).limit(1), 15000)
+        setUlt(((data as Publicacao[] | null) ?? [])[0] ?? null)
+    }, [])
+    useEffect(() => { ler().catch(() => {}) }, [ler])
+    const ocupado = enviando || ult?.status === "pendente" || ult?.status === "gerando"
+    useEffect(() => {
+        if (!ocupado) return
+        const t = setInterval(() => { ler().catch(() => {}) }, 4000)
+        return () => clearInterval(t)
+    }, [ocupado, ler])
+    const publicar = async () => {
+        setErro(""); setEnviando(true)
+        try {
+            await supabase.auth.getSession()
+            const { error } = await withTimeout(supabase.rpc("site_publicar"), 15000)
+            if (error) throw error
+            await ler()
+        } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível pedir a publicação.") }
+        setEnviando(false)
+    }
+    const hora = (d: string | null) => d ? new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""
+    return (
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+            <button type="button" onClick={publicar} disabled={ocupado}
+                className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-black transition-all hover:opacity-90 disabled:opacity-60">
+                {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
+                {ocupado ? "Publicando…" : "Publicar site"}
+            </button>
+            <p className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                {erro ? <><XCircle className="h-3.5 w-3.5 text-red-400" />{erro}</>
+                    : !ult ? "O site só muda depois de publicar."
+                    : ult.status === "ok" ? <><CheckCircle2 className="h-3.5 w-3.5 text-green-400" />Publicado em {hora(ult.concluido_em)} · {ult.paginas} páginas</>
+                    : ult.status === "erro" ? <><XCircle className="h-3.5 w-3.5 text-red-400" />Falhou em {hora(ult.concluido_em)}: {ult.mensagem?.slice(-160)}</>
+                    : "Na fila, leva cerca de 1 minuto."}
+            </p>
+        </div>
+    )
+}
+
 export function SitePainel() {
     const [aba, setAba] = useState("cursos")
     const atual = ABAS.find((a) => a.id === aba)!
     return (
         <div className="space-y-6 p-4 md:p-6">
-            <div>
-                <div className="mb-2 flex items-center gap-2 text-primary">
-                    <Globe size={14} />
-                    <span className="text-[10px] font-bold uppercase tracking-widest">Site institucional</span>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <div className="mb-2 flex items-center gap-2 text-primary">
+                        <Globe size={14} />
+                        <span className="text-[10px] font-bold uppercase tracking-widest">Site institucional</span>
+                    </div>
+                    <h2 className="text-3xl font-bold tracking-tight text-[var(--text-main)]">Site</h2>
                 </div>
-                <h2 className="text-3xl font-bold tracking-tight text-[var(--text-main)]">Site</h2>
+                <PublicarSite />
             </div>
             <div className="flex flex-wrap gap-2">
                 {ABAS.map((a) => (
