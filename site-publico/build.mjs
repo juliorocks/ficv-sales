@@ -183,7 +183,7 @@ async function cartao(c) {
     const im = await media(c.imagem_url)
     const mat = chamaMatricula(c)
     const sel = [MODAL[c.modalidade]].filter(Boolean).map((x) => `<span class="tg">${esc(x)}</span>`).join("")
-    const fatos = [["Certificação", NIVEL[c.nivel]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`], ["Investimento", c.valor_parcela && `${c.num_parcelas > 1 ? `${c.num_parcelas}× ` : ""}${brl(c.valor_parcela)}`]].filter((x) => x[1])
+    const fatos = [["Certificação", NIVEL[c.nivel]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`]].filter((x) => x[1])
     const fundo = im ? `<img src="${esc(im)}" alt="" loading="lazy" width="640" height="800">` : `<img class="sm" src="/img/simbolo.png" alt="" width="96" height="96">`
     return `<article class="cp rv${im ? "" : " sf"}"><div class="fd">${fundo}</div><div class="tx">${sel ? `<div class="tgs">${sel}</div>` : ""}<h3><a href="/cursos/${esc(c.slug)}/">${esc(semPrefixo(c.nome))}</a></h3><dl>${fatos.map(([k, v]) => `<div><dt>${k}:</dt><dd>${esc(v)}</dd></div>`).join("")}</dl><div class="ac"><a class="bt s" href="/cursos/${esc(c.slug)}/">Saiba mais</a><a class="bt p" href="${mat ? esc(mat) : `/cursos/${esc(c.slug)}/#informacoes`}">Inscreva-se</a></div></div></article>`
 }
