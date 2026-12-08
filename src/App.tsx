@@ -40,7 +40,8 @@ import {
     ClipboardCheck,
     Images,
     GanttChart,
-    UserPlus
+    UserPlus,
+    Globe
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { reprocessAllAnalyses } from './services/reprocessor';
@@ -102,6 +103,7 @@ import { MarketingFormSubmissions } from './components/marketing/MarketingFormSu
 import { MarketingFormBuilder } from './components/marketing/MarketingFormBuilder';
 import { CpaAdmin } from './components/cpa/CpaAdmin';
 import { PortalBannersAdmin } from './components/admin/PortalBannersAdmin';
+import { SitePainel } from './components/site/SitePainel';
 import { AvaGestao } from './components/ava-admin/AvaGestao';
 import { AcademicoGestao } from './components/academico/AcademicoGestao';
 import { ProntuarioAluno, type AlvoProntuario } from './components/academico/ProntuarioAluno';
@@ -1153,6 +1155,15 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
 
                         {profile?.role === 'admin' && (
                             <>
+                                {!sidebarCollapsed && <p className="text-[10px] text-[var(--text-muted)] font-bold tracking-widest uppercase mt-8 mb-4 px-2">Site</p>}
+                                <nav className="space-y-1">
+                                    <NavItem collapsed={sidebarCollapsed} icon={Globe} label="Site institucional" active={activeTab === 'site'} onClick={() => setActiveTab('site')} />
+                                </nav>
+                            </>
+                        )}
+
+                        {profile?.role === 'admin' && (
+                            <>
                                 {!sidebarCollapsed && <p className="text-[10px] text-[var(--text-muted)] font-bold tracking-widest uppercase mt-8 mb-4 px-2">Gestão</p>}
                                 <nav className="space-y-1">
                                     <NavItem collapsed={sidebarCollapsed} icon={Users} label="Equipes" active={activeTab === 'teams'} onClick={() => setActiveTab('teams')} />
@@ -2019,6 +2030,12 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                 {activeTab === 'ai-agent' && profile?.role === 'admin' && (
                     <div className="animate-fade-in">
                         <AiAgentSettings />
+                    </div>
+                )}
+
+                {activeTab === 'site' && profile?.role === 'admin' && (
+                    <div className="animate-fade-in">
+                        <SitePainel />
                     </div>
                 )}
 
