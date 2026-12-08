@@ -22,7 +22,8 @@ type Item = { formulario_id: number; contexto: string; titulo: string; detalhe: 
 const TINTA = "#13161D"
 
 // o popup abre sozinho uma vez a cada carregamento da página (atualizou, abre de novo), enquanto houver
-// avaliação oficial pendente; sem opção de "não mostrar mais"
+// avaliação oficial pendente; sem opção de "não mostrar mais". Quem já respondeu qualquer parte não é
+// mais interrompido: o que faltar fica no link /avaliacao e no banner do Portal
 let abriuNestaPagina = false
 
 function textoAvaliacao(geral: boolean, disciplinas: number): string {
@@ -61,7 +62,7 @@ export function CpaPortalCard() {
     useEffect(() => {
         if (!data || !pendentes.length || abriuSozinho) return
         if (veioDoLink) { setFila(pendentes); setAbriuSozinho(true) }
-        else if (data.oficial && !abriuNestaPagina) { abriuNestaPagina = true; setFila(pendentes); setAbriuSozinho(true) }
+        else if (data.oficial && !abriuNestaPagina && !itens.some((i) => i.respondida)) { abriuNestaPagina = true; setFila(pendentes); setAbriuSozinho(true) }
     }, [veioDoLink, abriuSozinho, data, pendentes.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!itens.length) {
