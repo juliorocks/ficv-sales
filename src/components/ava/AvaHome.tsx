@@ -213,7 +213,7 @@ function CartaoPrograma({ p }: { p: Programa }) {
         <p className="text-sm text-white/75 mt-3 flex items-center gap-1">{p.cursos.length} disciplinas{pr > 0 ? ` · ${pr}% concluído` : ''} <ChevronRight className="w-3.5 h-3.5 ml-auto" /></p>
         {periodoDisponivel(p.cursos) && <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1">{periodoDisponivel(p.cursos).replace(' · ', '\n')}</p>}
       </div>
-      {pr > 0 && <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div className="h-full" style={{ width: `${pr}%`, background: GOLD }} /></div>}
+      {pr > 0 && <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div className="h-full" style={{ width: `${pr}%`, background: pr >= 100 ? '#22c55e' : GOLD }} /></div>}
     </Link>
   )
 }
@@ -231,7 +231,7 @@ function CartaoCurso({ c, className = '', grad = false }: { c: AvaCursoResumo; c
         </div>
         {concluida && <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ background: GOLD, color: '#111' }}><CheckCircle2 className="w-3 h-3" /> Concluída</span>}
         {andamento && <span className="absolute top-2.5 right-2.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-black/55 text-[#E0BF6A] border border-[#C9A84C]/40">Em andamento</span>}
-        <div className="absolute bottom-0 inset-x-0 h-1 bg-white/15"><div className="h-full" style={{ width: `${p}%`, background: GOLD }} /></div>
+        <div className="absolute bottom-0 inset-x-0 h-1 bg-white/15"><div className="h-full" style={{ width: `${p}%`, background: concluida ? '#22c55e' : GOLD }} /></div>
       </div>
       <div className="p-3">
         <p className="text-[10px] uppercase tracking-wider text-[#8A8A9A] truncate">{(grad ? [rotuloGrupo(grupoDe(c), true), c.semestre].filter(Boolean).join(' · ') : rotuloGrupo(grupoDe(c)))}</p>
