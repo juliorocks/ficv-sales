@@ -1,6 +1,8 @@
 (function(){
 var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
 var cfg=window.__FICV||{};
+// revelar ao rolar
+var rv=$$('.rv');if(rv.length){if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px'});rv.forEach(function(x,i){x.style.transitionDelay=(i%4)*70+'ms';io.observe(x)})}else rv.forEach(function(x){x.classList.add('in')})}
 // menu do celular
 var mb=$('.menu-bt'),gv=$('.gav');
 if(mb&&gv)mb.addEventListener('click',function(){var on=gv.classList.toggle('on');mb.setAttribute('aria-expanded',on);mb.textContent=on?'✕':'☰'});

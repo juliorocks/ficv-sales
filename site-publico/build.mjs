@@ -93,11 +93,11 @@ function cabeca({ titulo, desc, caminho, og, jsonld = [], noindex = false }) {
     return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${t}</title><meta name="description" content="${d}"><link rel="canonical" href="${esc(url)}">
 ${NOINDEX || noindex ? '<meta name="robots" content="noindex,nofollow">' : '<meta name="robots" content="index,follow,max-image-preview:large">'}
-<meta name="theme-color" content="#0a0d12"><meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1431"><meta name="color-scheme" content="light">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(NOME)}"><meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${esc(url)}">${img ? `<meta property="og:image" content="${esc(img.startsWith("http") ? img : SITE + img)}">` : ""}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/img/simbolo.png"><link rel="apple-touch-icon" href="/img/simbolo.png">
-<link rel="stylesheet" href="/estilo.css?v=${VER}">${ld}</head>`
+<script>document.documentElement.classList.add("js")</script><link rel="stylesheet" href="/estilo.css?v=${VER}">${ld}</head>`
 }
 
 function menuLinks() {
@@ -164,7 +164,7 @@ function popupsJson(caminho) {
 
 function pagina_html({ titulo, desc, caminho, corpo, jsonld = [], og, fixa = "", noindex = false }) {
     const cfgJs = { api: SUPABASE_URL_PUBLICA, anon: ANON_KEY, popups: popupsJson(caminho), m: { gtm: mk.gtm || "", ga4: mk.ga4 || "", pixel: mk.meta_pixel || "" } }
-    return `${cabeca({ titulo, desc, caminho, og, jsonld, noindex })}<body>${topo()}<main id="principal">${corpo}</main>${rodape()}${fixa}
+    return `${cabeca({ titulo, desc, caminho, og, jsonld, noindex })}<body>${topo()}<main id="principal">${corpo}</main>${rodape()}${fixa}<a class="bt p flut" href="/cursos/">Quero ser aluno</a>
 <script>window.__FICV=${JSON.stringify(cfgJs).replace(/</g, "\\u003c")}</script><script src="/app.js?v=${VER}" defer></script></body></html>`
 }
 
@@ -178,11 +178,12 @@ async function escreve(caminho, html, { sitemap = true, prioridade = "0.6", mod 
 }
 
 // ---------- cartões ----------
+const semPrefixo = (n) => String(n).replace(/^(Pós-graduação|Pós-Graduação|Graduação|Bacharelado|Licenciatura|MBA) (em |de )?/, "")
 async function cartao(c) {
     const im = await media(c.imagem_url)
-    const meta = [MODAL[c.modalidade], c.duracao_meses && `${c.duracao_meses} meses`, c.carga_horaria && `${c.carga_horaria} h`].filter(Boolean).map(esc).join(" · ")
-    const pr = c.valor_parcela ? `<span class="pr">${c.num_parcelas > 1 ? `${c.num_parcelas}× ` : ""}${brl(c.valor_parcela)}</span>` : ""
-    return `<a class="cc" href="/cursos/${esc(c.slug)}/"><div class="im">${im ? `<img src="${esc(im)}" alt="" loading="lazy" width="640" height="360">` : ""}<i>${esc(NIVEL[c.nivel])}</i></div><div class="tx"><h3>${esc(c.nome)}</h3><p>${esc(corta(c.resumo, 130))}</p><div class="mt"><span>${meta}</span>${pr}</div></div></a>`
+    const fatos = [["Modalidade", MODAL[c.modalidade]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`]].filter((x) => x[1])
+    const pr = c.valor_parcela ? `<div><dt>Investimento</dt><dd class="pr">${c.num_parcelas > 1 ? `${c.num_parcelas}× ` : ""}${brl(c.valor_parcela)}</dd></div>` : ""
+    return `<a class="cc rv" href="/cursos/${esc(c.slug)}/">${im ? `<div class="im"><img src="${esc(im)}" alt="" loading="lazy" width="640" height="360"></div>` : ""}<span class="lb">${esc(NIVEL[c.nivel])} em</span><h3>${esc(semPrefixo(c.nome))}</h3><p>${esc(corta(c.resumo, 120))}</p><dl class="mt">${fatos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${pr}</dl><span class="go">Conhecer o curso →</span></a>`
 }
 const grade = async (lista) => `<div class="grade">${(await Promise.all(lista.map(cartao))).join("")}</div>`
 
@@ -221,22 +222,26 @@ for (const a of ["simbolo.png", "logo.png"]) await copyFile(path.join(AQUI, "img
         const l = cursosTodos.filter((c) => c.nivel === nivel)
         return l.length ? `<section class="sec ${nivel === "pos" ? "alt" : ""}"><div class="c"><p class="sobre">${esc(sub)}</p><h2>${esc(titulo)}</h2>${await grade(l)}<p style="margin-top:1.4rem"><a class="bt s" href="${NIVEL_ROTA[nivel]}">Ver todos</a></p></div></section>` : ""
     }
+    const tt = (a, bb) => `<h2 class="d">${esc(a)} <b>${esc(bb)}</b></h2>`
+    const nivelAcordeao = (nivel, titulo) => { const l = cursosTodos.filter((c) => c.nivel === nivel); return l.length ? `<details class="nv"${nivel === "graduacao" ? " open" : ""}><summary>${titulo}</summary><div class="lst">${l.map((c) => `<a href="/cursos/${esc(c.slug)}/">${esc(c.nome)}</a>`).join("")}<a href="${NIVEL_ROTA[nivel]}"><b>Ver todos →</b></a></div></details>` : "" }
     const corpo = `
 ${sl.length ? `<section class="ban" aria-label="Destaques"><div class="sl">${sl.join("")}</div></section>` : ""}
 <section class="hero"><div class="c"><p class="sobre">Faculdade em João Pessoa · Graduação, pós e cursos livres</p>
 <h1>Formamos <em>líderes</em> que transformam o mundo</h1>
 <p class="lead">Cosmovisão cristã e excelência acadêmica em cursos presenciais e a distância. Escolha seu curso e fale com a gente.</p>
 <div class="btns"><a class="bt p" href="/cursos/">Ver cursos</a><a class="bt s" href="#contato">Fale com um consultor</a></div>
-<div class="faixa"><span>Reconhecida pelo MEC</span><span>Professores mestres e doutores</span><span>Polos em todo o Brasil</span></div></div></section>
-${destaques.length ? `<section class="sec"><div class="c"><p class="sobre">Em destaque</p><h2>Comece por aqui</h2>${await grade(destaques)}</div></section>` : ""}
-${await secCurso("graduacao", "Graduação", "Presencial e EAD")}
-${await secCurso("pos", "Pós-graduação", "100% a distância")}
-${await secCurso("livre", "Cursos livres", "No seu ritmo")}
-<section class="sec"><div class="c"><p class="sobre">Por que a FICV</p><h2>Nossos pilares</h2>${pilHtml}</div></section>
-<section class="sec alt"><div class="c duas"><div><p class="sobre">Conheça a FICV</p><h2>As graduações em Direito e Teologia, um curso atual, prático e cristão</h2><p class="lead">Assista e conheça a proposta da Faculdade Internacional Cidade Viva.</p></div>
-<div class="vd"><button type="button" data-id="y9Ss1JsPjOg" aria-label="Assistir ao vídeo institucional"><span>▶</span></button></div></div></section>
-${noticiasTodas.length ? `<section class="sec"><div class="c"><p class="sobre">Notícias</p><h2>Novidades da FICV</h2><div class="grade">${(await Promise.all(noticiasTodas.slice(0, 3).map(cartaoNoticia))).join("")}</div></div></section>` : ""}
-<section class="sec ${noticiasTodas.length ? "alt" : ""}" id="contato"><div class="c duas"><div><p class="sobre">Fale conosco</p><h2>Tire suas dúvidas e conheça as condições</h2><p class="lead">Deixe seus dados que nossa equipe retorna pelo WhatsApp.</p></div><div>${formHtml(formGeral, { id: "f-home", botao: "Quero falar com a FICV" })}</div></div></section>`
+<div class="faixa"><span>Reconhecida pelo MEC</span><span>Professores mestres e doutores</span><span>Cosmovisão cristã</span></div></div></section>
+${destaques.length ? `<section class="sec"><div class="c">${tt("Nossos cursos", "principais")}${await grade(destaques)}</div></section>` : ""}
+<section class="sec"><div class="c nivs"><div class="rv">${tt("Graduação e", "pós-graduação")}<p class="lead">Escolha o curso pelo seu momento de carreira. Em todas as formações da FICV, base acadêmica reconhecida pelo MEC e cosmovisão cristã entram na mesma grade.</p></div>
+<div class="rv">${nivelAcordeao("graduacao", "Graduação")}${nivelAcordeao("pos", "Pós-graduação")}${nivelAcordeao("livre", "Cursos livres")}</div></div></section>
+<section class="sec alt"><div class="c"><div style="text-align:center;margin-inline:auto">${tt("Conheça a plataforma", "que acompanha sua formação")}<p class="lead" style="margin-inline:auto">Aulas, materiais, atividades e avaliações em um só lugar, no celular ou no computador. Uma plataforma própria, simples e acessível.</p></div>
+<div class="plat rv"><div class="pl"><b>Ambiente Virtual de Aprendizagem</b><i>▶</i><u></u></div>
+<ul><li class="prog"><em>1/7</em>Seu progresso</li><li class="ok"><span>✓</span><div><small>Texto</small>Boas-vindas e como estudar</div></li><li class="on"><span>▶</span><div><small>Vídeo</small>Fundamentos da cosmovisão cristã</div></li><li><span>🎧</span><div><small>Podcast</small>Aula em áudio: aplicando no dia a dia</div></li><li><span>💬</span><div><small>Fórum</small>Debate com a turma</div></li></ul></div></div></section>
+<section class="sec"><div class="c">${tt("Por que", "a FICV")}${pilHtml}</div></section>
+<section class="sec"><div class="c duas"><div class="rv"><p class="sobre">Conheça a FICV</p><h2>As graduações em Direito e Teologia, um curso atual, prático e cristão</h2><p class="lead">Assista e conheça a proposta da Faculdade Internacional Cidade Viva.</p></div>
+<div class="vd rv"><button type="button" data-id="y9Ss1JsPjOg" aria-label="Assistir ao vídeo institucional"><span>▶</span></button></div></div></section>
+${noticiasTodas.length ? `<section class="sec alt"><div class="c">${tt("Novidades", "da FICV")}<div class="grade">${(await Promise.all(noticiasTodas.slice(0, 3).map(cartaoNoticia))).join("")}</div></div></section>` : ""}
+<section class="sec" id="contato"><div class="c duas"><div class="rv">${tt("Tire suas dúvidas", "e conheça as condições")}<p class="lead">Deixe seus dados que nossa equipe retorna pelo WhatsApp.</p></div><div class="rv">${formHtml(formGeral, { id: "f-home", botao: "Quero falar com a FICV" })}</div></div></section>`
     await escreve("/", pagina_html({
         titulo: `${NOME} | Graduação, Pós-graduação e Cursos Livres`,
         desc: cfg.descricao, caminho: "/", corpo, jsonld: [orgLd, { "@context": "https://schema.org", "@type": "WebSite", name: NOME, url: SITE + "/", inLanguage: "pt-BR" }],
@@ -244,7 +249,7 @@ ${noticiasTodas.length ? `<section class="sec"><div class="c"><p class="sobre">N
 }
 
 function cartaoNoticia(n) {
-    return media(n.imagem_url).then((im) => `<a class="cc" href="/noticias/${esc(n.slug)}/"><div class="im">${im ? `<img src="${esc(im)}" alt="" loading="lazy" width="640" height="360">` : ""}<i>${esc(n.categoria)}</i></div><div class="tx"><h3>${esc(n.titulo)}</h3><p>${esc(corta(n.resumo, 120))}</p><div class="mt"><span>${n.publicado_em ? new Date(n.publicado_em).toLocaleDateString("pt-BR") : ""}</span></div></div></a>`)
+    return media(n.imagem_url).then((im) => `<a class="cc rv" href="/noticias/${esc(n.slug)}/">${im ? `<div class="im"><img src="${esc(im)}" alt="" loading="lazy" width="640" height="360"></div>` : ""}<span class="lb">${esc(n.categoria)}${n.publicado_em ? " · " + new Date(n.publicado_em).toLocaleDateString("pt-BR") : ""}</span><h3>${esc(n.titulo)}</h3><p>${esc(corta(n.resumo, 120))}</p><span class="go">Ler →</span></a>`)
 }
 
 // Listas por nível
@@ -321,7 +326,7 @@ for (const p of paginasTodas) {
         else if (b.tipo === "texto") {
             const linhas = String(b.texto || "").split("\n").filter(Boolean)
             const lista = linhas.length > 2 && !/[.!?]$/.test(linhas[0].slice(0, -1)) && linhas.every((l) => l.length < 400) && !/\n\n/.test(b.texto)
-            partes += `<section class="sec" style="padding:28px 0"><div class="c txt">${b.titulo ? `<h2>${esc(b.titulo)}</h2>` : ""}<div style="margin-top:.8rem">${lista ? `<ul style="padding-left:1.2rem;color:#d3d9e3">${linhas.map((l) => `<li style="margin:.5rem 0">${esc(l)}</li>`).join("")}</ul>` : paras(b.texto)}</div></div></section>`
+            partes += `<section class="sec" style="padding:28px 0"><div class="c txt">${b.titulo ? `<h2>${esc(b.titulo)}</h2>` : ""}<div style="margin-top:.8rem">${lista ? `<ul style="padding-left:1.2rem;color:inherit">${linhas.map((l) => `<li style="margin:.5rem 0">${esc(l)}</li>`).join("")}</ul>` : paras(b.texto)}</div></div></section>`
         } else if (b.tipo === "destaques") partes += `<section class="sec alt"><div class="c">${b.titulo ? `<h2>${esc(b.titulo)}</h2>` : ""}<div class="pil">${String(b.texto || "").split("\n").map((l) => l.split("|")).filter((x) => x[1]).map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div></div></section>`
         else if (b.tipo === "formulario") partes += `<section class="sec"><div class="c duas"><div><h2>${esc(b.titulo || "Fale conosco")}</h2>${cfg.telefone ? `<p class="lead">Telefone: <a href="tel:+55${esc(String(cfg.telefone).replace(/\D/g, ""))}">${esc(cfg.telefone)}</a></p>` : ""}${enderecoTxt ? `<p class="lead" style="margin-top:.4rem">${esc(enderecoTxt)}</p>` : ""}</div><div>${formHtml(formsTodos.find((f) => f.slug === b.texto) || formGeral, { id: "f-pag" })}</div></div></section>`
         else if (b.tipo === "cursos") partes += `<section class="sec"><div class="c">${b.titulo ? `<h2>${esc(b.titulo)}</h2>` : ""}${await grade(cursosTodos)}</div></section>`
