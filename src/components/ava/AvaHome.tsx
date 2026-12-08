@@ -14,6 +14,7 @@ const PALETAS = [
 
 export function grupoDe(c: AvaCursoResumo): string {
   if (c.periodo) return c.periodo
+  if (/semin[aá]rio/i.test(c.nome)) return 'Seminários'
   const m = c.nome.match(/\b(POS[A-Z]+)\s*\/\s*(T\d+)/i)
   return m ? `${m[1].toUpperCase()} · ${m[2].toUpperCase()}` : 'Outras'
 }
@@ -35,7 +36,7 @@ function Capa({ c, className = '' }: { c: AvaCursoResumo; className?: string }) 
   )
 }
 
-const pct = (c: AvaCursoResumo) => (c.total_aulas ? Math.round((c.concluidas / c.total_aulas) * 100) : 0)
+const pct = (c: AvaCursoResumo) => (c.total_aulas ? Math.min(100, Math.round((c.concluidas / c.total_aulas) * 100)) : 0)
 
 type Programa = { key: string; label: string; nivel: string; cursos: AvaCursoResumo[] }
 

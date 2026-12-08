@@ -47,7 +47,8 @@ export function programaDe(c: { nome: string; curso_area: string | null }): { ke
     const sigla = (pos?.[1] ?? 'OUTROS').toUpperCase()
     return { key: `pos-${sigla.toLowerCase()}`, label: POS_NOMES[sigla] ?? `Pós ${sigla}`, nivel: 'Pós-graduação' }
   }
-  const area = c.curso_area ?? 'Outros'
+  // seminários vocacionais fazem parte da graduação em Teologia
+  const area = /semin[aá]rio/i.test(c.nome) || /semin[aá]rio/i.test(c.curso_area ?? '') ? 'Teologia' : (c.curso_area ?? 'Outros')
   return { key: area.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\W+/g, '-'), label: capitaliza(area), nivel: 'Graduação EAD' }
 }
 
