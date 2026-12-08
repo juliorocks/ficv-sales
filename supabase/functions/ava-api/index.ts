@@ -40,8 +40,11 @@ Deno.serve(async (req) => {
         if (verTodos && !real) return null;
         const uid = await moodleUserId(aluno?.email ?? null);
         if (!uid) return new Set();
-        return new Set((await moodleCourses(uid)).map((c) => c.id));
+        moodleLista = await moodleCourses(uid);
+        return new Set(moodleLista.map((c) => c.id));
     }
+    let moodleLista: Awaited<ReturnType<typeof moodleCourses>> = [];
+    const dia = (t?: number) => (t ? new Date(t * 1000).toISOString().slice(0, 10) : null);
 
     let insCache: Set<number> | null | undefined;
     /** o aluno pode ver esta disciplina? (inscrito no Moodle, ou liberado "todos") */
@@ -83,6 +86,7 @@ Deno.serve(async (req) => {
                 cursos: (cursos ?? []).filter((c) => total[c.id]).map((c) => ({
                     ...c, capa_url: c.capa_url ?? thumb[c.id] ?? null, total_aulas: total[c.id] ?? 0,
                     concluidas: feitas[c.id] ?? 0, ultimo_acesso: ultimo[c.id] ?? null, inscrito: !!real?.has(c.moodle_id),
+                    inicio: dia(moodleLista.find((m) => m.id === c.moodle_id)?.startdate), fim: dia(moodleLista.find((m) => m.id === c.moodle_id)?.enddate),
                 })),
             });
         }

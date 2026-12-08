@@ -5,7 +5,7 @@ import { withTimeout } from '../../utils/withTimeout'
 export type AvaCursoResumo = {
   id: number; moodle_id: number; titulo: string; nome: string; curso_area: string | null; periodo: string | null
   semestre: string | null; professor: string | null; capa_url: string | null
-  total_aulas: number; concluidas: number; ultimo_acesso: string | null; inscrito?: boolean
+  total_aulas: number; concluidas: number; ultimo_acesso: string | null; inscrito?: boolean; inicio?: string | null; fim?: string | null
 }
 export type AvaSecao = { id: number; nome: string; ordem: number }
 export type AvaAula = {
@@ -66,4 +66,15 @@ export function haQuanto(iso: string): string {
   if (d < 86400) return `${Math.floor(d / 3600)} h atrás`
   if (d < 86400 * 30) return `${Math.floor(d / 86400)} dias atrás`
   return new Date(iso).toLocaleDateString('pt-BR')
+}
+
+const dBR = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+/** "Início 02/02/2026 · Até 30/06/2026" (disciplinas em que o aluno está inscrito); vazio quando o Moodle não informa */
+export function periodoDisponivel(cs: { inscrito?: boolean; inicio?: string | null; fim?: string | null }[]): string {
+  const ativos = cs.filter(c => c.inscrito)
+  const ini = ativos.map(c => c.inicio).filter(Boolean).sort()[0]
+  const fins = ativos.map(c => c.fim).filter(Boolean).sort()
+  const fim = fins[fins.length - 1]
+  if (!ini && !fim) return ''
+  return [ini ? `Início ${dBR(ini)}` : '', fim ? `Disponível até ${dBR(fim)}` : 'Sem data de término'].filter(Boolean).join(' · ')
 }

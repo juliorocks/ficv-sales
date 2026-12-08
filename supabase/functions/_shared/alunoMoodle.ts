@@ -42,10 +42,10 @@ export async function moodleUserId(email: string | null): Promise<number | null>
 }
 
 /** Todos os cursos do aluno no Moodle (id + nome completo) — pra casar com a disciplina do Sponte. */
-export async function moodleCourses(userid: number): Promise<{ id: number; fullname: string }[]> {
+export async function moodleCourses(userid: number): Promise<{ id: number; fullname: string; startdate?: number; enddate?: number }[]> {
     try {
         const d = await moodleCall("core_enrol_get_users_courses", { userid });
-        return (d ?? []).map((c: any) => ({ id: Number(c.id), fullname: String(c.fullname ?? "") }));
+        return (d ?? []).map((c: any) => ({ id: Number(c.id), fullname: String(c.fullname ?? ""), startdate: Number(c.startdate) || undefined, enddate: Number(c.enddate) || undefined }));
     } catch { return []; }
 }
 

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Play, LogOut, GraduationCap } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { AvaCarregando } from './AvaCarregando'
-import { avaCall, AVA_BG, programaDe, type AvaCursoResumo } from './avaApi'
+import { avaCall, AVA_BG, periodoDisponivel, programaDe, type AvaCursoResumo } from './avaApi'
 
 const GOLD = '#C9A84C'
 
@@ -211,6 +211,7 @@ function CartaoPrograma({ p }: { p: Programa }) {
         <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A]">{p.nivel}</span>
         <h3 className="text-lg font-semibold leading-snug">{p.label}</h3>
         <p className="text-xs text-white/70 mt-1 flex items-center gap-1">{p.cursos.length} disciplinas{pr > 0 ? ` · ${pr}% concluído` : ''} <ChevronRight className="w-3.5 h-3.5 ml-auto" /></p>
+        {periodoDisponivel(p.cursos) && <p className="text-[11px] text-white/60 mt-0.5">{periodoDisponivel(p.cursos)}</p>}
       </div>
       {pr > 0 && <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20"><div className="h-full" style={{ width: `${pr}%`, background: GOLD }} /></div>}
     </Link>
