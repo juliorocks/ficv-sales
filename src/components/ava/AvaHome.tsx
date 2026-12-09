@@ -349,7 +349,7 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
             {destaque && (
               <Link to={`/ava/curso/${destaque.id}`} className="block rounded-3xl p-6 text-white relative overflow-hidden" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
                 <p className="ava-mono text-[11px] text-[#E9B64A]">Continue de onde parou</p>
-                <p className="text-lg font-bold leading-snug mt-2">{destaque.titulo}</p>
+                <p className="text-lg font-bold uppercase leading-snug mt-2">{destaque.titulo}</p>
                 <p className="text-sm text-white/70 mt-1">{pct(destaque)}% concluído</p>
                 <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#E9B64A] text-[#0d1431] text-sm font-bold px-5 py-2.5"><Play className="w-4 h-4 fill-current" /> Retomar</span>
               </Link>
@@ -391,7 +391,7 @@ function DisciplinaItem({ c }: { c: AvaCursoResumo }) {
       <button onClick={() => setAberta(a => !a)} className="w-full flex items-center gap-4 p-5 text-left">
         <span className="w-12 h-12 shrink-0 rounded-2xl grid place-items-center" style={{ background: feita ? 'rgba(34,197,94,.15)' : 'var(--ava-surface)', color: feita ? '#16a34a' : 'var(--ava-soft)' }}>{feita ? <CheckCircle2 className="w-6 h-6" /> : <BookOpen className="w-6 h-6" />}</span>
         <span className="flex-1 min-w-0">
-          <span className="block text-lg font-bold leading-snug">{c.titulo}</span>
+          <span className="block text-lg font-bold uppercase leading-snug">{c.titulo}</span>
           <span className="block text-sm text-[var(--ava-muted)] mt-0.5">{c.total_aulas === 0 ? 'Sem videoaulas' : feita ? 'Disciplina concluída' : `${c.concluidas} de ${c.total_aulas} aulas concluídas`}{c.professor ? ` · ${c.professor}` : ''}</span>
         </span>
         <span className="hidden sm:flex items-center gap-3 shrink-0 w-52">
