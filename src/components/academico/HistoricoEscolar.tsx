@@ -147,9 +147,9 @@ export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: 
     if (n > 0) { tem.set(m.nome, n - 1); continue }
     const ch = ead && m.ead?.ch != null ? m.ead.ch : m.ch
     out.push({ id: `pendente|${m.semestre}|${m.nome}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: '', semestre: m.semestre, semTxt: `${m.semestre}° Semestre`,
-      disciplina: tipo === 'teologia' ? m.nome : m.nome.toUpperCase(), docente: (ead && m.ead?.docente) || m.docente || '', ch: String(ch), freq: '', media: '', sit: '' })
+      disciplina: tipo === 'teologia' ? m.nome : m.nome.toUpperCase(), docente: (ead && m.ead?.docente) || m.docente || '', ch: String(ch), freq: '', media: '', sit: 'A CURSAR' })
   }
-  return out
+  return out.map((l) => (!l.sit && !l.media.trim() && !l.manual ? { ...l, sit: 'A CURSAR' } : l))
 }
 
 export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || (a.periodo || '~').localeCompare(b.periodo || '~') || a.disciplina.localeCompare(b.disciplina))
@@ -172,7 +172,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}.nb td{border:none}
 <table><tr><td class="sec" colspan="2">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr>${d.emCurso?.trim() ? `<tr><td colspan="2">Período em curso: ${esc(d.emCurso)}</td></tr>` : ''}</table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:9%">Período</th><th style="width:11%">Semestre</th><th>Disciplina</th><th style="width:6%">C.H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
 ${d.ativ.trim() ? `<tr><td colspan="4" class="c"><b>Atividades Complementares:</b></td><td colspan="3" class="c">${esc(d.ativ)}</td></tr>` : ''}<tr><td colspan="4" class="c"><b>Total de Horas-Aula:</b></td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c"><b>Coeficiente de Rendimento (C.R.A):</b></td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
-<table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td><b>RF</b> - Reprovado(a) por falta</td><td><b>RM</b> - Reprovado(a) por média</td><td><b>MAT</b> - Matriculado(a)</td><td><b>DNC</b> - Disciplina não cursada</td><td><b>CURS</b> - Cursando</td></tr><tr><td><b>FS</b> - Frequência Suficiente</td><td><b>FI</b> - Frequência Insuficiente</td><td><b>AP</b> - Aprovado(a)</td><td><b>AE</b> - Aproveitamento de Estudos</td><td><b>TRANC</b> - Trancado</td></tr>
+<table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td><b>RF</b> - Reprovado(a) por falta</td><td><b>RM</b> - Reprovado(a) por média</td><td><b>MAT</b> - Matriculado(a)</td><td><b>A CURSAR</b> - Disciplina a cursar</td><td><b>CURS</b> - Cursando</td></tr><tr><td><b>FS</b> - Frequência Suficiente</td><td><b>FI</b> - Frequência Insuficiente</td><td><b>AP</b> - Aprovado(a)</td><td><b>AE</b> - Aproveitamento de Estudos</td><td><b>TRANC</b> - Trancado</td></tr>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5"><b>Situação ENADE:</b> ${esc(d.enade)}</td></tr><tr><td colspan="5"><b>Data de Conclusão do curso:</b> ${esc(d.conclusao)}</td></tr><tr><td colspan="5"><b>Data de Colação de Grau:</b> ${esc(d.colacao)}</td></tr><tr><td colspan="5"><b>Data de Expedição do Diploma:</b> ${esc(d.expedicao)}</td></tr></table>
 <p class="t" style="margin-top:18px">JOÃO PESSOA/PB, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}</p>
 ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
@@ -194,7 +194,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}
 <table><tr><td colspan="2" style="background:#eee">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr>${d.emCurso?.trim() ? `<tr><td colspan="2">Período em curso: ${esc(d.emCurso)}</td></tr>` : ''}</table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:8%">Período</th><th style="width:9%">Semestre</th><th>Disciplina<br>Docente/Titulação</th><th style="width:8%">C. H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
 ${d.ativ.trim() ? `<tr><td colspan="4" class="c">Atividades Complementares:</td><td colspan="3" class="c">${esc(d.ativ)}</td></tr>` : ''}<tr><td colspan="4" class="c">Total de Horas-Aula:</td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c">Coeficiente de Rendimento (C.R.A):</td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
-<table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td>RF – Reprovado(a) por falta</td><td>RM – Reprovado(a) por média</td><td>MAT – Matriculado(a)</td><td>DNC – Disciplina não cursada</td><td>CURS – Cursando</td></tr><tr><td>FS – Frequência Suficiente</td><td>FI – Frequência Insuficiente</td><td>AP – Aprovado(a)</td><td>AE – Aproveitamento de Estudos</td><td>TRANC – Trancado</td></tr>
+<table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td>RF – Reprovado(a) por falta</td><td>RM – Reprovado(a) por média</td><td>MAT – Matriculado(a)</td><td>A CURSAR – Disciplina a cursar</td><td>CURS – Cursando</td></tr><tr><td>FS – Frequência Suficiente</td><td>FI – Frequência Insuficiente</td><td>AP – Aprovado(a)</td><td>AE – Aproveitamento de Estudos</td><td>TRANC – Trancado</td></tr>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5">Situação ENADE: ${esc(d.enade)}</td></tr><tr><td colspan="5">Data de Conclusão do curso: ${esc(d.conclusao)}</td></tr><tr><td colspan="5">Data da Colação de Grau: ${esc(d.colacao)}</td></tr><tr><td colspan="5">Data da Expedição do Diploma: ${esc(d.expedicao)}</td></tr></table>
 <p class="t" style="margin-top:18px">João Pessoa/PB, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}.</p>
 <p class="t" style="margin-top:50px">______________________________<br>Secretaria Acadêmica<br>Faculdade Internacional Cidade Viva</p>
@@ -231,7 +231,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
     ...(primeiro ? { ano: primeiro } : {}),
   })
   const incl = linhas.filter((l) => l.incluir)
-  const totalAuto = useMemo(() => String(incl.filter((l) => l.sit && l.sit !== 'CURS').reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
+  const totalAuto = useMemo(() => String(incl.filter((l) => l.sit && l.sit !== 'CURS' && l.sit !== 'A CURSAR').reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
   const total = f.totalManual || totalAuto
   // C.R.A = média das notas ponderada pela carga horária (todas as disciplinas com nota numérica; conferido contra o 9,1 do Felipe)
   const craAuto = useMemo(() => {
