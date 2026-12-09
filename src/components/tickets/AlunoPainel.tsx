@@ -244,9 +244,9 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
   return (
     <div className="space-y-4">
       <div className={`relative overflow-hidden text-white ${readOnly ? '-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 rounded-b-2xl' : 'left-1/2 -translate-x-1/2 w-screen -mt-4 sm:-mt-6'}`} style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
-        <img src="/ava-hero-padrao.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <div aria-hidden className={`absolute inset-0 bg-cover bg-center bg-no-repeat`} style={{ backgroundImage: `url(${'/ava-hero-padrao.jpg'})` }} />
         <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
-        <div className="absolute inset-0 bg-[#0d1431]/70 sm:hidden" />
+        <div className="absolute inset-0 bg-[#0d1431]/30 sm:hidden" />
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex items-center gap-5">
           <AvatarEditavel nome={aluno.nome} src={foto.data} size={84} light />
           <div className="min-w-0 flex-1">
@@ -338,7 +338,7 @@ function CartaoMatricula({ c, i, onGo, capa }: { c: CursoAgrupado; i: number; on
   return (
     <>
       <button onClick={() => setAberto(true)} className="group relative block w-full text-left rounded-3xl overflow-hidden border border-white/10 shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors min-h-[360px] text-white" style={{ background: `linear-gradient(135deg,${c1},${c2})` }}>
-        <img src={capa ?? '/ava-hero-padrao.jpg'} alt="" className={`absolute inset-0 w-full h-full object-cover ${capa ? '' : 'opacity-25'}`} />
+        <div aria-hidden className={`absolute inset-0 bg-cover bg-center bg-no-repeat ${capa ? '' : 'opacity-25'}`} style={{ backgroundImage: `url(${capa ?? '/ava-hero-padrao.jpg'})` }} />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d1431] via-[#0d1431]/55 to-transparent" />
         <img src="/ficv-simbolo.png" alt="" className="absolute left-5 top-5 h-8 w-8 object-contain opacity-80" />
         {melhor && <span className={`absolute right-4 top-4 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${vig ? 'bg-emerald-400/90 text-[#0d1431]' : 'bg-white/20 text-white backdrop-blur'}`}>{melhor}</span>}

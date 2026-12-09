@@ -144,9 +144,9 @@ export function AvaHome({ nome }: { nome: string }) {
           <>
             {destaque ? (
               <section className="relative left-1/2 -translate-x-1/2 w-screen -mt-px overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
-                <img src={capaDestaque ?? HERO_PADRAO} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                <div aria-hidden className={`absolute inset-0 bg-cover bg-center bg-no-repeat`} style={{ backgroundImage: `url(${capaDestaque ?? HERO_PADRAO})` }} />
                 <div className="absolute inset-0" style={{ background: capaDestaque ? 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' : 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
-        <div className="absolute inset-0 bg-[#0d1431]/70 sm:hidden" />
+        <div className="absolute inset-0 bg-[#0d1431]/30 sm:hidden" />
                 <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[var(--ava-bg)] to-transparent opacity-30" />
                                 <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-24 min-h-[320px] sm:min-h-[460px] flex flex-col justify-end">
                   <p className="text-sm text-white/70">Olá{nome ? `, ${nome}` : ''}</p>
@@ -275,9 +275,9 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
   return (
     <div>
       <section className="relative left-1/2 -translate-x-1/2 w-screen mb-8 overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
-        <img src={capa ?? HERO_PADRAO} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <div aria-hidden className={`absolute inset-0 bg-cover bg-center bg-no-repeat`} style={{ backgroundImage: `url(${capa ?? HERO_PADRAO})` }} />
         <div className="absolute inset-0" style={{ background: capa ? 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' : 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
-        <div className="absolute inset-0 bg-[#0d1431]/70 sm:hidden" />
+        <div className="absolute inset-0 bg-[#0d1431]/30 sm:hidden" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-12 sm:pb-20 min-h-[360px] sm:min-h-[500px] flex flex-col">
           {temOutros
             ? <Link to="/ava" className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> Meus cursos</Link>
