@@ -193,6 +193,8 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const chaveCurso = tipo === 'direito' ? /direito/i : tipo === 'teologia' ? /teologia/i : new RegExp(modelo.curso.replace(/[^\wÀ-ú]+/g, '.*'), 'i')
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
+  // Ano/Semestre do processo seletivo = primeiro período cursado (o mais antigo das disciplinas); sem período, cai na data da matrícula
+  const primeiro = linhas.map((l) => l.periodo).filter((p) => /^\d{4}\.\d$/.test(p)).sort()[0]
   const [f, setF] = useState({
     curso: modelo.curso, natural: c?.cidade_natal ?? '', nome: c?.nome ?? '', nasc: brData(c?.data_nascimento), nac: 'Brasileiro(a)', rg: c?.rg ?? '', mat: c?.ra ?? '', cpf: cpfMasc(c?.cpf),
     ano: ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : '', realizado: '', forma: 'Seleção Simplificada', periodoCurso: '', emCurso: '',
@@ -209,6 +211,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
       periodoCurso: vazioManual(k['Período de realização do curso']), ativ: vazioManual(k['Atividades Complementares']), cra: '', enade: vazioManual(k['Situação ENADE']) || 'Dispensado(a)',
       conclusao: vazioManual(k['Data de Conclusão do curso']), colacao: vazioManual(k['Data de Colação de Grau']), expedicao: vazioManual(k['Data de Expedição do Diploma']), totalManual: vazioManual(k['Total de Horas-Aula']),
     } })() : {}),
+    ...(primeiro ? { ano: primeiro } : {}),
   })
   const incl = linhas.filter((l) => l.incluir)
   const totalAuto = useMemo(() => String(incl.filter((l) => l.sit !== 'CURS').reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
