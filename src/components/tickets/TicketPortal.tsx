@@ -448,6 +448,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   const ava = useQuery({ queryKey: ['ava-acesso-portal', alunoId], queryFn: () => avaCall<{ liberado: boolean }>('acesso'), staleTime: 300_000, retry: 0 })
   const irPara = (t: PortalTab) => { if (t === 'estudos') { window.location.assign('/ava'); return } setNotasFoco(null); setTab(t); window.scrollTo({ top: 0 }) }
   const [showNew, setShowNew] = useState(false)
+  const [subChamados, setSubChamados] = useState<'chamados' | 'documentos'>('chamados')
   const [selected, setSelected] = useState<Ticket | null>(null)
   const [search, setSearch] = useState('')
 
@@ -496,7 +497,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   ] as const
 
   // tela própria (documento pra imprimir) — sem o header/nav escuro do portal por cima
-  if (tab === 'declaracao') return <AlunoDeclaracao onVoltar={() => setTab('inicio')} />
+  if (tab === 'declaracao') return <AlunoDeclaracao onVoltar={() => { setSubChamados('documentos'); setTab('chamados') }} />
 
   return (
     <PortalShell tab={tab as PortalTab} onTab={irPara} aguardando={aguardando} mostrarEstudos={!!ava.data?.liberado} onRefresh={refreshAll} refreshing={refreshing} onLogout={onLogout}>
@@ -515,24 +516,41 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold text-[var(--text-main)]">Meus Chamados</h1>
-            <p className="text-sm text-[var(--text-muted)] mt-0.5">Abra solicitações e acompanhe o atendimento</p>
+            <h1 className="text-xl font-bold text-[var(--text-main)]">{subChamados === 'chamados' ? 'Meus Chamados' : 'Documentos'}</h1>
+            <p className="text-sm text-[var(--text-muted)] mt-0.5">{subChamados === 'chamados' ? 'Abra solicitações e acompanhe o atendimento' : 'Emita na hora, sem abrir chamado'}</p>
           </div>
-          <Button onClick={() => setShowNew(true)} className="btn-primary gap-2 hidden sm:inline-flex">
-            <Plus className="w-4 h-4" /> Novo Chamado
-          </Button>
+          {subChamados === 'chamados' && (
+            <Button onClick={() => setShowNew(true)} className="btn-primary gap-2 hidden sm:inline-flex">
+              <Plus className="w-4 h-4" /> Novo Chamado
+            </Button>
+          )}
         </div>
 
-        {/* Documentos: emissão direta, sem chamado */}
-        <button onClick={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }} className="w-full glass-card p-4 flex items-center gap-3 text-left hover:border-[var(--primary)]/40 transition-all">
-          <span className="w-10 h-10 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0"><FileText className="w-5 h-5" /></span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-sm font-semibold text-[var(--text-main)]">Declaração de Matrícula</span>
-            <span className="block text-xs text-[var(--text-muted)]">Emita na hora, com código de verificação. Não precisa abrir chamado.</span>
-          </span>
-          <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
-        </button>
+        {/* Sub-abas */}
+        <div className="flex gap-2">
+          {([['chamados', 'Chamados', TicketIcon], ['documentos', 'Documentos', FileText]] as const).map(([id, label, Icon]) => (
+            <button key={id} onClick={() => setSubChamados(id)}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors ${subChamados === id ? 'bg-[var(--primary)]/10 font-bold text-[var(--primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>
+              <Icon className="w-4 h-4" /> {label}
+              {id === 'chamados' && aguardando > 0 && <span className="rounded-full bg-purple-500 px-1.5 text-[10px] font-bold text-white">{aguardando}</span>}
+            </button>
+          ))}
+        </div>
 
+        {subChamados === 'documentos' && (
+          <div className="space-y-2">
+            <button onClick={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }} className="w-full glass-card p-4 flex items-center gap-3 text-left hover:border-[var(--primary)]/40 transition-all">
+              <span className="w-10 h-10 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0"><FileText className="w-5 h-5" /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-semibold text-[var(--text-main)]">Declaração de Matrícula</span>
+                <span className="block text-xs text-[var(--text-muted)]">Emita na hora, com código de verificação.</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
+            </button>
+          </div>
+        )}
+
+        {subChamados === 'chamados' && <>
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3">
           {[
@@ -613,10 +631,11 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
             ))}
           </div>
         )}
+        </>}
       </div>}
 
       {/* Botão de chat (todas as abas): abre a solicitação de chamado */}
-      <button onClick={() => { setTab('chamados'); setShowNew(true) }} aria-label="Falar com a secretaria — abrir chamado" title="Abrir chamado"
+      <button onClick={() => { setTab('chamados'); setSubChamados('chamados'); setShowNew(true) }} aria-label="Falar com a secretaria — abrir chamado" title="Abrir chamado"
         className="fixed right-4 sm:right-6 z-40 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--primary)] text-white shadow-lg shadow-black/30 hover:scale-105 active:scale-95 transition-transform">
         <MessageCircle className="w-6 h-6" />
       </button>
