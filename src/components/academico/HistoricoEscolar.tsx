@@ -99,9 +99,45 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
   return lista.sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.semTxt.localeCompare(b.semTxt) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 }
 
+/**
+ * Disciplinas que o aluno está cursando agora (situação "Cursando" no Sponte atual, sem nota), só do período mais avançado.
+ * Entram com a sigla CURS; disciplina que já tem resultado no histórico não é repetida. No histórico conferido à mão, a linha em branco
+ * da matriz vira CURS.
+ */
+export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: boolean): Linha[] {
+  const matriz = tipo === 'direito' ? MATRIZ_DIREITO : tipo === 'teologia' ? MATRIZ_TEOLOGIA : []
+  const cands: { pn: number | null; periodo: string; disciplina: string; chave: string; mat: ReturnType<typeof acharNaMatriz> | null }[] = []
+  for (const it of itens) {
+    const pn = it.aba.match(/^P(\d+)$/i)
+    for (const l of it.linhas) {
+      if (l.moodle || l.legado || SIT(l.situacao) !== 'CURS') continue
+      const n = pn ? Number(pn[1]) : null
+      const mat = matriz.length ? acharNaMatriz(l.disciplina, n, matriz) : null
+      if (ehOptativa(l.disciplina) && !mat) continue
+      cands.push({ pn: n, periodo: it.semestre ?? '', disciplina: l.disciplina, chave: mat ? mat.nome : sa(l.disciplina), mat })
+    }
+  }
+  const maior = Math.max(-1, ...cands.map((c) => c.pn ?? -1))
+  const atuais = cands.filter((c) => (c.pn ?? -1) === maior)
+  const out = base.map((l) => ({ ...l }))
+  const chaveDe = (l: Linha) => (matriz.length ? acharNaMatriz(l.disciplina, l.semestre, matriz)?.nome : null) ?? sa(l.disciplina)
+  for (const c of atuais) {
+    const existente = out.find((l) => chaveDe(l) === c.chave)
+    if (existente) { if (!existente.sit && !existente.media.trim()) { existente.sit = 'CURS'; existente.freq = ''; existente.periodo = existente.periodo || c.periodo } continue }
+    const ch = ead && c.mat?.ead?.ch != null ? c.mat.ead.ch : c.mat?.ch
+    const semNum = c.pn ?? c.mat?.semestre ?? null
+    out.push({
+      id: `cursando|${c.chave}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: c.periodo, semestre: semNum, semTxt: semNum ? `${semNum}° Semestre` : '',
+      disciplina: tipo === 'teologia' ? (c.mat?.nome ?? c.disciplina) : (c.mat?.nome ?? c.disciplina).toUpperCase(),
+      docente: (ead && c.mat?.ead?.docente) || c.mat?.docente || '', ch: ch != null ? String(ch) : '', freq: '', media: '', sit: 'CURS',
+    })
+  }
+  return out
+}
+
 export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 
-function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
+function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
   const hoje = new Date()
   if (tipo !== 'direito') return htmlTeologia(d, linhas, hoje, rodape)
   const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${l.semestre ? `${l.semestre}° Semestre` : ''}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
@@ -116,7 +152,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}.nb td{border:none}
 <div class="h2">HISTÓRICO ACADÊMICO</div>
 <table><tr><td class="sec" colspan="3">IDENTIFICAÇÃO</td></tr><tr><td colspan="3">Nome do aluno: ${esc(d.nome)}</td></tr><tr><td>Data de nascimento: ${esc(d.nasc)}</td>${(() => { const ex = [...(d.comNac ? [`Nacionalidade: ${d.nacDir ?? ''}`] : []), ...(d.comNatural === false ? [] : [`Naturalidade: ${d.natural}`])]; return ex.length === 2 ? `<td>${esc(ex[0])}</td><td>${esc(ex[1])}</td>` : `<td colspan="2">${esc(ex[0] ?? '')}</td>` })()}</tr><tr><td>R.G: ${esc(d.rg)}</td><td>Nº matrícula: ${esc(d.mat)}</td><td>CPF: ${esc(d.cpf)}</td></tr></table>
 <table><tr><td class="sec" colspan="2">PROCESSO SELETIVO</td></tr><tr><td>Ano/Semestre: ${esc(d.ano)}</td><td>Realizado em: ${esc(d.realizado)}</td></tr><tr><td colspan="2">Forma de Ingresso: ${esc(d.forma)}</td></tr></table>
-<table><tr><td class="sec" colspan="2">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr></table>
+<table><tr><td class="sec" colspan="2">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr>${d.emCurso?.trim() ? `<tr><td colspan="2">Período em curso: ${esc(d.emCurso)}</td></tr>` : ''}</table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:9%">Período</th><th style="width:11%">Semestre</th><th>Disciplina</th><th style="width:6%">C.H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
 ${d.ativ.trim() ? `<tr><td colspan="4" class="c"><b>Atividades Complementares:</b></td><td colspan="3" class="c">${esc(d.ativ)}</td></tr>` : ''}<tr><td colspan="4" class="c"><b>Total de Horas-Aula:</b></td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c"><b>Coeficiente de Rendimento (C.R.A):</b></td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
 <table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td><b>RF</b> - Reprovado(a) por falta</td><td><b>RM</b> - Reprovado(a) por média</td><td><b>MAT</b> - Matriculado(a)</td><td><b>DNC</b> - Disciplina não cursada</td><td><b>CURS</b> - Cursando</td></tr><tr><td><b>FS</b> - Frequência Suficiente</td><td><b>FI</b> - Frequência Insuficiente</td><td><b>AP</b> - Aprovado(a)</td><td><b>AE</b> - Aproveitamento de Estudos</td><td><b>TRANC</b> - Trancado</td></tr>
@@ -125,7 +161,7 @@ ${d.ativ.trim() ? `<tr><td colspan="4" class="c"><b>Atividades Complementares:</
 ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
 }
 
-function htmlTeologia(d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[], hoje: Date, rodape = '') {
+function htmlTeologia(d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[], hoje: Date, rodape = '') {
   const rows = linhas.map((l) => `<tr><td class="c"></td><td class="c sm">${esc(l.semTxt.replace('° Semestre', 'º Sem'))}</td><td>${esc(l.disciplina)}${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td>${l.ch ? esc(l.ch) + 'h/a' : ''}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico escolar - ${esc(d.nome)}</title><style>
 @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11px;color:#000;margin:0}
@@ -138,7 +174,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}
 <div class="h2">HISTÓRICO ESCOLAR</div>
 <table><tr><td class="sec" colspan="3">IDENTIFICAÇÃO DO(A) ALUNO(A)</td></tr><tr><td colspan="3">Nome do(a) aluno(a): ${esc(d.nome)}</td></tr><tr><td>Data de nascimento: ${esc(d.nasc)}</td><td>Naturalidade: ${esc(d.natural)}</td><td>Nacionalidade: ${esc(d.nac)}</td></tr><tr><td>R.G: ${esc(d.rg)}</td><td>Nº da matrícula: ${esc(d.mat)}</td><td>CPF: ${esc(d.cpf)}</td></tr></table>
 <table><tr><td colspan="2" style="background:#eee">PROCESSO SELETIVO</td></tr><tr><td>Ano/Semestre: ${esc(d.ano)}</td><td>Realizado em: ${esc(d.realizado)}</td></tr><tr><td colspan="2">Forma de Ingresso: ${esc(d.forma)}</td></tr></table>
-<table><tr><td colspan="2" style="background:#eee">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr></table>
+<table><tr><td colspan="2" style="background:#eee">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr>${d.emCurso?.trim() ? `<tr><td colspan="2">Período em curso: ${esc(d.emCurso)}</td></tr>` : ''}</table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:8%">Período</th><th style="width:9%">Semestre</th><th>Disciplina<br>Docente/Titulação</th><th style="width:8%">C. H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:6%">Sit.</th></tr>${rows}
 ${d.ativ.trim() ? `<tr><td colspan="4" class="c">Atividades Complementares:</td><td colspan="3" class="c">${esc(d.ativ)}</td></tr>` : ''}<tr><td colspan="4" class="c">Total de Horas-Aula:</td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c">Coeficiente de Rendimento (C.R.A):</td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
 <table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td>RF – Reprovado(a) por falta</td><td>RM – Reprovado(a) por média</td><td>MAT – Matriculado(a)</td><td>DNC – Disciplina não cursada</td><td>CURS – Cursando</td></tr><tr><td>FS – Frequência Suficiente</td><td>FI – Frequência Insuficiente</td><td>AP – Aprovado(a)</td><td>AE – Aproveitamento de Estudos</td><td>TRANC – Trancado</td></tr>
@@ -150,15 +186,16 @@ ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></
 
 export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFechar }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void }) {
   const { tipo } = modelo
+  const gerar = (usa: boolean, e: boolean) => comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e)
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
   const [usaManual, setUsaManual] = useState(!!manual)
-  const [linhas, setLinhas] = useState<Linha[]>(() => (manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, ead)))
+  const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
   const chaveCurso = tipo === 'direito' ? /direito/i : tipo === 'teologia' ? /teologia/i : new RegExp(modelo.curso.replace(/[^\wÀ-ú]+/g, '.*'), 'i')
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
   const [f, setF] = useState({
     curso: modelo.curso, natural: c?.cidade_natal ?? '', nome: c?.nome ?? '', nasc: brData(c?.data_nascimento), nac: 'Brasileiro(a)', rg: c?.rg ?? '', mat: c?.ra ?? '', cpf: cpfMasc(c?.cpf),
-    ano: ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : '', realizado: '', forma: 'Seleção Simplificada', periodoCurso: '',
+    ano: ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : '', realizado: '', forma: 'Seleção Simplificada', periodoCurso: '', emCurso: '',
     ativ: '', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: true, nacDir: '', comNac: false, comNatural: true,
     ...(manual ? (() => { const k = manual.cabecalho
       // bloco IDENTIFICAÇÃO como está no docx: nome com acento, rótulo Nacionalidade e/ou Naturalidade conforme o arquivo
@@ -174,7 +211,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
     } })() : {}),
   })
   const incl = linhas.filter((l) => l.incluir)
-  const totalAuto = useMemo(() => String(incl.reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
+  const totalAuto = useMemo(() => String(incl.filter((l) => l.sit !== 'CURS').reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
   const total = f.totalManual || totalAuto
   // C.R.A = média das notas ponderada pela carga horária (todas as disciplinas com nota numérica; conferido contra o 9,1 do Felipe)
   const craAuto = useMemo(() => {
@@ -183,6 +220,15 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
     return den ? (Math.round((num / den) * 10) / 10).toFixed(1).replace('.', ',') : ''
   }, [incl])
   const cra = f.cra || craAuto
+  // período em curso: o(s) semestre(s) das disciplinas marcadas CURS (editável)
+  const emCursoAuto = useMemo(() => {
+    const cs = incl.filter((l) => l.sit === 'CURS')
+    if (!cs.length) return ''
+    const sems = [...new Set(cs.map((l) => l.semestre).filter((x): x is number => x != null))].sort((a, b) => a - b)
+    const per = [...new Set(cs.map((l) => l.periodo).filter(Boolean))].join(', ')
+    return `${sems.length ? sems.map((n) => `${n}° Semestre`).join(', ') : cs[0].semTxt}${per ? ` (${per})` : ''}`
+  }, [incl])
+  const emCurso = f.emCurso || emCursoAuto
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }))
   const edit = (id: string, k: keyof Linha, v: string | boolean) => setLinhas((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)))
   const adicionar = () => setLinhas((ls) => [...ls, { id: `manual-${Date.now()}`, manual: true, incluir: true, legado: false, moodle: false, semTxt: '', periodo: '', semestre: null, disciplina: '', docente: '', ch: '', freq: 'FS', media: '', sit: 'AP', calculada: false }])
@@ -192,7 +238,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
     w.document.write('<p style="font-family:sans-serif;padding:24px">Gerando o documento com código de autenticidade…</p>')
     try {
       const ls = ordenarLinhas(incl)
-      const dados = { ...f, total, cra }
+      const dados = { ...f, total, cra, emCurso }
       const doc = await emitirDocumento({
         tipo: 'historico_escolar', alunoId: c?.aluno_id ?? null, alunoNome: f.nome, curso: f.curso,
         conteudo: { modelo: tipo, dados, linhas: ls.map((l) => ({ periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
@@ -212,25 +258,26 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
         <button type="button" onClick={onFechar} aria-label="Fechar" className="absolute right-3 top-3 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/10"><X className="h-5 w-5" /></button>
         <div>
           <h3 className="text-lg font-semibold text-[var(--text-main)]">Histórico escolar · {f.curso}</h3>
-          <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram só as disciplinas cursadas e com nota. Confira e ajuste o que precisar antes de imprimir; nada aqui altera o cadastro do aluno.</p>
+          <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram as disciplinas cursadas e com nota, mais as do período em curso (sigla CURS, sem nota e fora do total de horas). Confira e ajuste o que precisar antes de imprimir; nada aqui altera o cadastro do aluno.</p>
         </div>
         {manual && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-[var(--text-main)]">
             <span>{usaManual ? <>Aberto com o histórico <b>conferido pela secretaria</b> ({manual.arquivo}), com todas as disciplinas do modelo. Docente e C.H. vêm da matriz quando faltam.</> : 'Mostrando o que o sistema gera pelos dados (não é o histórico conferido).'}</span>
-            <button type="button" className="rounded-lg border border-[var(--border)] px-3 py-1 hover:bg-white/10" onClick={() => { const v = !usaManual; setUsaManual(v); setLinhas(v ? linhasDoManual(manual) : montarLinhas(itens, tipo, ead)) }}>{usaManual ? 'Ver o que o sistema gera' : 'Voltar ao conferido'}</button>
+            <button type="button" className="rounded-lg border border-[var(--border)] px-3 py-1 hover:bg-white/10" onClick={() => { const v = !usaManual; setUsaManual(v); setLinhas(gerar(v, ead)) }}>{usaManual ? 'Ver o que o sistema gera' : 'Voltar ao conferido'}</button>
           </div>
         )}
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
           <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" />{tipo !== 'direito' && <Inp k="nac" rot="Nacionalidade" />}{tipo === 'direito' && f.comNac && <Inp k="nacDir" rot="Nacionalidade" />}
           <Inp k="curso" rot="Curso" cls="sm:col-span-2" />{f.comNatural && <Inp k="natural" rot="Naturalidade" />}<Inp k="rg" rot="R.G" /><Inp k="mat" rot="Nº matrícula" /><Inp k="cpf" rot="CPF" /><Inp k="ano" rot="Processo seletivo: ano/semestre" />
           <Inp k="realizado" rot="Realizado em" /><Inp k="forma" rot="Forma de ingresso" /><Inp k="periodoCurso" rot="Período de realização do curso" cls="sm:col-span-2" />
+          <label className="block text-xs text-[var(--text-muted)] sm:col-span-2">Período em curso (automático pelas disciplinas "Cursando": {emCursoAuto || '—'})<input className={`${CAMPO} mt-0.5`} value={f.emCurso} placeholder={emCursoAuto} onChange={(e) => set('emCurso', e.target.value)} /></label>
         </div>
         <div className="glass-card overflow-x-auto p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium text-[var(--text-main)]">Disciplinas ({incl.length} de {linhas.length})</p>
             {tipo === 'teologia' && (
               <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]">Versão
-                <select className={`${CAMPO} !w-auto`} value={ead ? 'ead' : 'pres'} onChange={(e) => { const v = e.target.value === 'ead'; setEad(v); setLinhas(montarLinhas(itens, tipo, v)) }}><option value="pres">Presencial</option><option value="ead">EAD</option></select>
+                <select className={`${CAMPO} !w-auto`} value={ead ? 'ead' : 'pres'} onChange={(e) => { const v = e.target.value === 'ead'; setEad(v); setLinhas(gerar(usaManual, v)) }}><option value="pres">Presencial</option><option value="ead">EAD</option></select>
               </label>
             )}
             <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><input type="checkbox" checked={f.mostrarMedia} onChange={(e) => set('mostrarMedia', e.target.checked)} />Mostrar a média (aparece no PDF)</label>
@@ -249,7 +296,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
                     <input className={`${CAMPO} mt-1`} placeholder="Docente" value={l.docente} onChange={(e) => edit(l.id, 'docente', e.target.value)} /></td>
                   <td className="pr-2"><input className={`${CAMPO} !w-16`} value={l.ch} onChange={(e) => edit(l.id, 'ch', e.target.value)} /></td>
                   <td className="pr-2 pt-2 text-[var(--text-main)]">{l.manual ? <input className={`${CAMPO} !w-16`} value={l.media} onChange={(e) => edit(l.id, 'media', e.target.value)} /> : l.media || '—'}</td>
-                  <td className="pt-2 font-medium text-[var(--text-main)]">{l.manual ? <select className={`${CAMPO} !w-auto`} value={l.sit} onChange={(e) => edit(l.id, 'sit', e.target.value)}><option value="AP">AP</option><option value="RM">RM</option><option value="AE">AE</option></select> : l.sit}</td>
+                  <td className="pt-2 font-medium text-[var(--text-main)]">{l.manual ? <select className={`${CAMPO} !w-auto`} value={l.sit} onChange={(e) => edit(l.id, 'sit', e.target.value)}><option value="AP">AP</option><option value="RM">RM</option><option value="AE">AE</option><option value="CURS">CURS</option></select> : l.sit}</td>
                 </tr>
               ))}
             </tbody>
