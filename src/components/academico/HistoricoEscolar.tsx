@@ -58,6 +58,8 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
       const nota = (l.media ?? '').trim() || (l.notas ?? '').split(' · ').filter(Boolean).pop() || ''
       if (sit === 'CURS' && nota) { const mc = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null; alt.set(mc ? mc.nome : sa(l.disciplina), nota) }
       const mat = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null
+      // Direito: só entra o que está no modelo oficial; atividade complementar vai só no rodapé, nunca na grade
+      if (/atividades? complementar/i.test(l.disciplina) || (tipo === 'direito' && !mat)) continue
       // inscrita mas sem nota nem resultado (e fora da matriz, que já entra inteira como "a cursar"): consta no histórico em branco
       if (!sit && (!nota || Number(nota.replace(',', '.')) === 0) && !l.moodle && !mat && !ehOptativa(l.disciplina)) { const ch0 = sa(l.disciplina); if (!semNota.has(ch0)) semNota.set(ch0, { it, l, pn: pn ? Number(pn[1]) : null }); continue }
       if (!sit || sit === 'CURS' || (sit !== 'AE' && !nota)) continue
@@ -123,7 +125,7 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
       if (l.moodle || l.legado || SIT(l.situacao) !== 'CURS') continue
       const n = pn ? Number(pn[1]) : null
       const mat = matriz.length ? acharNaMatriz(l.disciplina, n, matriz) : null
-      if (ehOptativa(l.disciplina) && !mat) continue
+      if ((ehOptativa(l.disciplina) && !mat) || (tipo === 'direito' && !mat) || /atividades? complementar/i.test(l.disciplina)) continue
       cands.push({ pn: n, aba: it.aba, periodo: it.semestre ?? '', disciplina: l.disciplina, chave: mat ? mat.nome : sa(l.disciplina), mat })
     }
   }

@@ -1,5 +1,5 @@
 // Matriz do Bacharelado em Direito (modelo do histórico escolar da secretaria): carga horária e docente de referência por disciplina.
-// Optativas ficam de fora de propósito (não entram no histórico). O docente é o do modelo; a secretaria pode ajustar na prévia.
+// Inclui as optativas e seminários do modelo oficial. O docente é o do modelo; a secretaria pode ajustar na prévia.
 export type DisciplinaMatriz = { semestre: number; nome: string; ch: number; docente: string; ead?: { ch?: number; docente?: string } }
 
 const D = {
@@ -54,10 +54,24 @@ export const MATRIZ_DIREITO: DisciplinaMatriz[] = [
   m(9, 'TEORIA GERAL DAS RESPONSABILIDADES', 40, D.pedro), m(9, 'NÚCLEO DE PRÁTICA JURÍDICA VIII', 30, D.valeria),
   m(10, 'ASPECTOS PROCESSUAIS DOS JUIZADOS E DA FAZENDA PÚBLICA', 40, D.jose), m(10, 'COMPLIANCE', 60, D.valeria), m(10, 'ÉTICA X – COMUNICAÇÃO E ARTE', 20, D.bruno),
   m(10, 'PRÁTICA JURÍDICA DE INTEGRAÇÃO X - INTEGRAÇÃO E PRECEDENTES', 30, D.jose), m(10, 'TEORIA DOS PRECEDENTES', 60, D.pedro), m(10, 'TRABALHO DE CURSO III', 60, D.andre),
+  // optativas e seminários do modelo oficial (cada semestre traz as suas; docente não consta no modelo)
+  m(1, 'SEMINÁRIO VOCACIONAL - COSMOVISÃO CRISTÃ E DISCUSSÕES SOBRE GÊNERO (OPTATIVA)', 20, ''),
+  m(2, 'SEMINÁRIO VOCACIONAL - INTRODUÇÃO AO DIREITO NATURAL (OPTATIVA)', 20, ''),
+  m(3, 'SEMINÁRIO VOCACIONAL - TEORIA DA REGULAÇÃO (OPTATIVA)', 20, ''),
+  m(4, 'LIBRAS (OPTATIVA)', 60, ''), m(4, 'SEMINÁRIO VOCACIONAL - MOVIMENTOS SOCIAIS, POLÍTICA IDENTITÁRIA E COSMOVISÃO CRISTÃ (OPTATIVA)', 20, ''),
+  m(4, 'SEMINÁRIO VOCACIONAL - MENTORIA OAB E CONCURSOS PÚBLICOS (OPTATIVA)', 20, ''),
+  m(5, 'SEMINÁRIO VOCACIONAL - RESPONSABILIDADE ADMINISTRATIVA DO SERVIDOR PÚBLICO - SINDICÂNCIA E PROCESSO ADMINISTRATIVO DISCIPLINAR (OPTATIVA)', 20, ''),
+  m(5, 'SEMINÁRIO VOCACIONAL - LIBERDADE DE EXPRESSÃO, DISCURSO DE ÓDIO E INTOLERÂNCIA (OPTATIVA)', 20, ''),
+  m(6, 'SEMINÁRIO VOCACIONAL - DEMOCRACIAS CONTEMPORÂNEAS (OPTATIVA)', 20, ''), m(6, 'SEMINÁRIO VOCACIONAL - ESTADO E IMPRENSA (OPTATIVA)', 20, ''),
+  m(7, 'SEMINÁRIO VOCACIONAL - PARCERIA PÚBLICO-PRIVADAS (OPTATIVA)', 20, ''), m(7, 'SEMINÁRIO VOCACIONAL – IMPROBIDADE ADMINISTRATIVA', 20, ''),
+  m(8, 'SEMINÁRIO VOCACIONAL - GESTÃO DE ESCRITÓRIO E INTELIGÊNCIA MERCADOLÓGICA (OPTATIVA)', 20, ''),
+  m(9, 'SEMINÁRIO VOCACIONAL - O CASAMENTO NO DIREITO E NO DEBATE PÚBLICO (OPTATIVA)', 20, ''),
+  m(10, 'SEMINÁRIO VOCACIONAL - GESTÃO DE PESSOAS NO TERCEIRO SETOR (OPTATIVA)', 20, ''),
+
 ]
 
-const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[–—]/g, '-').replace(/[^a-z0-9 -]+/g, ' ').replace(/ integracao e extensao /g, ' integracao ').replace(/^direito fiscal e sistema/, 'direito financeiro e sistema').replace(/^direito agrario e do agronegocio/, 'direito agrario e ambiental').replace(/^filosofia e filosofia do direito/, 'filosofia geral e filosofia do direito').replace(/^teoria geral do processo civil/, 'teoria geral do processo').replace(/^int\s+a\s+/, 'introducao a ').replace(/^direito das familias/, 'direito da familia').replace(/trabalho de conclusao de curso/, 'trabalho de curso').replace(/^pratica juridica (vii|viii)$/, 'pratica juridica de integracao $1').replace(/\s+/g, ' ').trim()
-const radical = (s: string) => sa(s).split(' - ')[0].trim()
+const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\(optativa\)/g, ' ').replace(/[–—]/g, '-').replace(/:/g, ' - ').replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').replace(/ - +/g, ' - ').replace(/ integracao e extensao /g, ' integracao ').replace(/^direito fiscal e sistema/, 'direito financeiro e sistema').replace(/^direito agrario e do agronegocio/, 'direito agrario e ambiental').replace(/^filosofia e filosofia do direito/, 'filosofia geral e filosofia do direito').replace(/^teoria geral do processo civil/, 'teoria geral do processo').replace(/^int\s+a\s+/, 'introducao a ').replace(/^direito das familias/, 'direito da familia').replace(/trabalho de conclusao de curso/, 'trabalho de curso').replace(/^pratica juridica (vii|viii)$/, 'pratica juridica de integracao $1').replace(/\s+/g, ' ').trim()
+const radical = (s: string) => { const n = sa(s).trim(); return n.startsWith('seminario vocacional') ? n : n.split(' - ')[0].trim() }
 
 /** Acha a disciplina da matriz que corresponde ao nome do Sponte/Moodle (mesmo período primeiro; depois qualquer um). */
 export function acharNaMatriz(nome: string, semestre: number | null, matriz: DisciplinaMatriz[] = MATRIZ_DIREITO): DisciplinaMatriz | null {
