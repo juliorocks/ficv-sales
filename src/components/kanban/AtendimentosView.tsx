@@ -56,9 +56,10 @@ const preview = (r: Row) => {
 const ago = (iso: string) => formatDistanceToNowStrict(new Date(iso), { locale: ptBR }).replace(/ (minutos?|horas?|dias?|segundos?|meses|mês)/, (m) => ({ " minuto": "min", " minutos": "min", " hora": "h", " horas": "h", " dia": "d", " dias": "d", " segundo": "s", " segundos": "s", " mês": "m", " meses": "m" } as Record<string, string>)[m] ?? m)
 
 export function AtendimentosView({ searchTerm = "", assigneeFilter = "all", teamAgentIds }: { searchTerm?: string; assigneeFilter?: string; teamAgentIds?: string[] }) {
-    const { data: stages = [] } = useQuery<Stage[]>({
+    const { data: stages = [], error: stagesError, refetch: refetchStages } = useQuery<Stage[]>({
         queryKey: ["stages"],
         queryFn: async () => {
+            await supabase.auth.getSession()
             const { data, error } = await supabase.from("stages").select("id, name, order").order("order")
             if (error) throw error
             return data ?? []
@@ -101,9 +102,10 @@ export function AtendimentosView({ searchTerm = "", assigneeFilter = "all", team
         p_agents: !semFiltro && teamAgentIds ? agents : null,
         p_no_owner: !!teamAgentIds?.includes("__unassigned__"),
     }
-    const { data: rows = [], isLoading } = useQuery<Row[]>({
+    const { data: rows = [], isLoading, error: rowsError, refetch: refetchRows } = useQuery<Row[]>({
         queryKey: ["inbox-leads", tab, filtros],
         queryFn: async () => {
+            await supabase.auth.getSession()
             const { data, error } = await supabase.rpc("inbox_leads", { p_stage_id: tab, ...filtros, p_limit: 200 })
             if (error) throw error
             return (data ?? []) as Row[]
@@ -251,7 +253,13 @@ export function AtendimentosView({ searchTerm = "", assigneeFilter = "all", team
                 </div>
                 <div className="flex-1 overflow-y-auto custom-scrollbar">
                     {isLoading && <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-[var(--text-muted)]" /></div>}
-                    {!isLoading && list.length === 0 && <p className="text-center text-sm text-[var(--text-muted)] py-10">Nenhuma conversa aqui.</p>}
+                    {(stagesError || rowsError) && (
+                        <div className="m-3 rounded-lg border border-red-300 bg-red-50 p-3 text-center text-sm text-red-700">
+                            Não foi possível carregar as conversas.
+                            <div className="mt-2"><Button size="sm" variant="outline" onClick={() => { refetchStages(); refetchRows() }}>Tentar de novo</Button></div>
+                        </div>
+                    )}
+                    {!isLoading && !stagesError && !rowsError && list.length === 0 && <p className="text-center text-sm text-[var(--text-muted)] py-10">Nenhuma conversa aqui.</p>}
                     {list.map((r) => {
                         const on = r.lead_id === selected
                         return (
