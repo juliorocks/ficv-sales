@@ -9,9 +9,10 @@
  * a mesma nos dois casos — só muda de onde o dado vem.
  */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
-import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet } from 'lucide-react'
+import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet, X } from 'lucide-react'
 import { showError, showSuccess } from '../../utils/toast'
 import { PortalDestaques } from '../portal/PortalDestaques'
 import QRCode from 'qrcode'
@@ -296,43 +297,9 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
       {cursos.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm font-semibold text-[var(--text-main)] flex items-center gap-2 px-1"><BookOpen className="w-4 h-4" /> Matrículas</p>
-          {/* um bloco por curso, fechado; toque abre os períodos */}
-          {cursos.map((c) => {
-            const melhor = [...c.turmas].sort((x, y) => rankSituacao(x.situacao) - rankSituacao(y.situacao))[0].situacao
-            return (
-              <details key={c.nome} className="glass-card group">
-                <summary className="list-none cursor-pointer px-4 py-3 flex items-center gap-3 [&::-webkit-details-marker]:hidden">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[var(--text-main)] leading-snug">{c.nome}</p>
-                    <p className="text-xs text-[var(--text-muted)]">{c.turmas.length} {c.turmas.length === 1 ? 'período' : 'períodos'}</p>
-                  </div>
-                  {melhor && <span className={`text-xs px-2 py-0.5 rounded border shrink-0 ${VIGENTE.test(melhor) ? 'border-emerald-500/40 text-emerald-500' : 'border-[var(--border)] text-[var(--text-muted)]'}`}>{melhor}</span>}
-                  <ChevronsUpDown className="w-4 h-4 text-[var(--text-muted)] shrink-0 group-open:rotate-90 transition-transform" />
-                </summary>
-                <div className="px-4 py-3 space-y-3 border-t border-[var(--border)]">
-                  {c.turmas.map((m) => {
-                    const chip = <span className={`text-xs px-2 py-0.5 rounded border shrink-0 ${VIGENTE.test(m.situacao ?? '') ? 'border-emerald-500/40 text-emerald-500' : 'border-[var(--border)] text-[var(--text-muted)]'}`}>{m.situacao}</span>
-                    const info = (
-                      <div className="min-w-0">
-                        <p className="text-sm text-[var(--text-main)] leading-snug">{periodoLabel(m.turma)}</p>
-                        <p className="text-xs text-[var(--text-muted)]">matrícula {dt(m.data_matricula)}{m.data_termino ? ` · término ${dt(m.data_termino)}` : ''}</p>
-                      </div>
-                    )
-                    // tocar no período abre as Notas dele (sem turma no Sponte não há boletim → fica só informativo)
-                    return m.turma_id ? (
-                      <button key={m.contrato_id} onClick={() => onGo('notas', { curso: c.nome, turma_id: m.turma_id })} aria-label={`Ver notas de ${periodoLabel(m.turma)}`}
-                        className="w-full text-left flex items-center justify-between gap-2 rounded-lg -mx-2 px-2 py-1.5 hover:bg-[var(--border)]/40 active:bg-[var(--border)]/60 transition-colors">
-                        {info}
-                        <span className="flex items-center gap-1 shrink-0">{chip}<ChevronRight className="w-4 h-4 text-[var(--text-muted)]" /></span>
-                      </button>
-                    ) : (
-                      <div key={m.contrato_id} className="flex items-start justify-between gap-3">{info}{chip}</div>
-                    )
-                  })}
-                </div>
-              </details>
-            )
-          })}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+            {cursos.map((c, i) => <CartaoMatricula key={c.nome} c={c} i={i} onGo={onGo} />)}
+          </div>
         </div>
       )}
 
@@ -351,6 +318,62 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
         <button onClick={() => onGo('chamados')} className="btn-primary text-sm px-4 py-2 rounded-lg">Abrir chamado</button>
       </Box>
     </div>
+  )
+}
+
+
+const PALETAS_MAT = [['#18224f', '#0d1431'], ['#2a3270', '#0d1431'], ['#1d2f5c', '#0d1431'], ['#3b2f5c', '#0d1431']]
+/** Cartão vertical do curso (mesmo padrão dos cartões do AVA); tocar abre os períodos. */
+function CartaoMatricula({ c, i, onGo }: { c: CursoAgrupado; i: number; onGo: (t: 'notas', foco?: NotasFoco) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const melhor = [...c.turmas].sort((x, y) => rankSituacao(x.situacao) - rankSituacao(y.situacao))[0].situacao
+  const vig = VIGENTE.test(melhor ?? '')
+  const ini = c.turmas.map(t => t.data_matricula).filter(Boolean).sort()[0] as string | undefined
+  const fim = c.turmas.map(t => t.data_termino).filter(Boolean).sort().slice(-1)[0] as string | undefined
+  const [c1, c2] = PALETAS_MAT[i % PALETAS_MAT.length]
+  return (
+    <>
+      <button onClick={() => setAberto(true)} className="group relative block w-full text-left rounded-3xl overflow-hidden border border-white/10 shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors min-h-[360px] text-white" style={{ background: `linear-gradient(135deg,${c1},${c2})` }}>
+        <img src="/ava-hero-padrao.jpg" alt="" className="absolute inset-0 w-full h-full object-cover opacity-25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0d1431] via-[#0d1431]/55 to-transparent" />
+        <img src="/ficv-simbolo.png" alt="" className="absolute left-5 top-5 h-8 w-8 object-contain opacity-80" />
+        {melhor && <span className={`absolute right-4 top-4 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${vig ? 'bg-emerald-400/90 text-[#0d1431]' : 'bg-white/20 text-white backdrop-blur'}`}>{melhor}</span>}
+        <div className="absolute inset-0 p-6 flex flex-col justify-end">
+          <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A]">{/p[óo]s/i.test(c.nome) ? 'Pós-graduação' : 'Graduação'}</span>
+          <h3 className="text-xl font-semibold leading-snug mt-2 line-clamp-3">{c.nome}</h3>
+          <p className="text-sm text-white/75 mt-3">{c.turmas.length} {c.turmas.length === 1 ? 'período' : 'períodos'}</p>
+          <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed min-h-[2.9rem]">{ini ? `Matrícula ${dt(ini)}` : ''}{fim ? `\nTérmino ${dt(fim)}` : ''}</p>
+        </div>
+        <div className="absolute bottom-0 inset-x-0 h-1" style={{ background: vig ? '#22c55e' : 'rgba(255,255,255,.25)' }} />
+      </button>
+      {aberto && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:p-8" onClick={() => setAberto(false)}>
+          <div className="ava-tema portal-novo relative w-full max-w-lg rounded-3xl bg-[var(--ava-bg)] text-[var(--ava-text)] shadow-2xl p-6" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setAberto(false)} aria-label="Fechar" className="absolute right-4 top-4 rounded-full p-2 hover:bg-[var(--ava-surface)]"><X className="h-5 w-5" /></button>
+            <p className="ava-mono text-[11px] text-[var(--ava-gold)]">Períodos</p>
+            <p className="text-lg font-extrabold leading-snug pr-8 mb-4">{c.nome}</p>
+            <div className="space-y-2">
+              {c.turmas.map((m) => {
+                const chip = <span className={`text-xs px-2.5 py-0.5 rounded-full border shrink-0 ${VIGENTE.test(m.situacao ?? '') ? 'border-emerald-500/40 text-emerald-600' : 'border-[var(--ava-line)] text-[var(--ava-muted)]'}`}>{m.situacao}</span>
+                const info = (
+                  <div className="min-w-0 text-left">
+                    <p className="text-sm font-semibold leading-snug">{periodoLabel(m.turma)}</p>
+                    <p className="text-xs text-[var(--ava-muted)]">matrícula {dt(m.data_matricula)}{m.data_termino ? ` · término ${dt(m.data_termino)}` : ''}</p>
+                  </div>
+                )
+                return m.turma_id ? (
+                  <button key={m.contrato_id} onClick={() => { setAberto(false); onGo('notas', { curso: c.nome, turma_id: m.turma_id }) }} aria-label={`Ver notas de ${periodoLabel(m.turma)}`}
+                    className="w-full flex items-center justify-between gap-2 rounded-2xl border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-3 hover:shadow-md transition-shadow">
+                    {info}<span className="flex items-center gap-1 shrink-0">{chip}<ChevronRight className="w-4 h-4 text-[var(--ava-muted)]" /></span>
+                  </button>
+                ) : (
+                  <div key={m.contrato_id} className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--ava-line)] bg-[var(--ava-panel)] px-4 py-3">{info}{chip}</div>
+                )
+              })}
+            </div>
+          </div>
+        </div>, document.body)}
+    </>
   )
 }
 
