@@ -602,7 +602,11 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
   // período que já existe no Sponte (mesmo curso/aba/semestre) recebe as disciplinas extras na turma dele; senão vira turma do Moodle
   for (const { t, linhas } of extras.values()) {
     const existente = itens.find((i) => i.curso.toLowerCase() === t.curso.toLowerCase() && i.aba === t.aba && (i.semestre ?? '') === (t.semestre ?? ''))
-    if (existente) existente.dado.linhas.push(...linhas)
+    if (existente) {
+      // turma com matrícula Vigente: disciplina que só o Moodle tem e ainda não foi concluída está sendo cursada
+      const vigente = matriculas.some((m) => /vigente/i.test(m.situacao ?? '') && m.nome_turma === existente.dado.turma)
+      existente.dado.linhas.push(...(vigente ? linhas.map((l) => (l.moodle && !/^conclu/i.test(l.situacao ?? '') ? { ...l, situacao: 'Cursando', moodle: false } : l)) : linhas))
+    }
     else itens.push({ dado: { turma: `${t.curso}${t.semestre ? ` - ${t.semestre}` : ''} - ${t.aba} (Moodle)`, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }
   if (!itens.length && !legadoModelos.length && !manualDireito) return <div className="space-y-4"><Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco><HistoricoAnterior alunoId={alunoId} /></div>
