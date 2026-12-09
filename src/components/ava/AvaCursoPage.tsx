@@ -293,7 +293,7 @@ function PainelNaoVideo({ aula }: { aula: AvaAula }) {
             <span className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'rgba(201,168,76,.15)', color: GOLD }}>
               {aula.tipo === 'quiz' ? <ClipboardCheck className="w-6 h-6" /> : aula.tipo === 'link' ? <ExternalLink className="w-6 h-6" /> : <FileText className="w-6 h-6" />}
             </span>
-            <p className="text-sm font-medium max-w-sm">{aula.titulo}</p>
+            <p className="text-sm font-medium uppercase max-w-sm">{aula.titulo}</p>
             {aula.tipo === 'quiz' && <p className="text-xs text-[var(--ava-muted)] max-w-xs">As avaliações ainda são feitas no ambiente atual (Moodle). Em breve aqui.</p>}
             {aula.url && <a href={aula.url} target="_blank" rel="noreferrer" className="h-10 px-5 rounded-lg text-sm font-semibold inline-flex items-center" style={{ background: GOLD, color: '#111' }}>{rotulo}</a>}
           </>}
