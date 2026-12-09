@@ -4,7 +4,6 @@
  * O curso é calculado pelo nome da disciplina no Moodle (utils/cursoNome.ts); capa, nome e ativo/inativo ficam em ava_programas.
  */
 import { useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ImagePlus, LayoutGrid, List, Loader2, Pencil, Plus, Search } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -51,7 +50,7 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
   const q = useQuery({ queryKey: ['ava-gestao-cursos'], queryFn: () => gestaoCall<{ cursos: CursoLinha[]; programas: ProgramaMeta[] }>('cursos_listar') })
   const [busca, setBusca] = useState('')
   const [novo, setNovo] = useState(false)
-  const [modo, setModoState] = useState<'cards' | 'lista'>(() => { try { return localStorage.getItem('ava_cursos_modo') === 'lista' ? 'lista' : 'cards' } catch { return 'cards' } })
+  const [modo, setModoState] = useState<'cards' | 'lista'>(() => { try { return localStorage.getItem('ava_cursos_modo') === 'cards' ? 'cards' : 'lista' } catch { return 'lista' } })
   const setModo = (m: 'cards' | 'lista') => { setModoState(m); try { localStorage.setItem('ava_cursos_modo', m) } catch { /* sem armazenamento: segue só nesta sessão */ } }
   const cards = useMemo(() => montarCards(q.data?.cursos ?? [], q.data?.programas ?? []), [q.data])
   if (q.isLoading) return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
@@ -65,6 +64,7 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-sm"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" /><Inp placeholder="Buscar curso, disciplina ou professor" value={busca} onChange={(e) => setBusca(e.target.value)} className="!pl-9" /></div>
+        {eu.gestor && <button type="button" onClick={() => setNovo(true)} className="ml-auto flex items-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/30 hover:opacity-90"><Plus size={16} className="mr-2" /> Novo curso</button>}
         <div className="flex rounded-lg bg-[var(--bg-card-hover)] p-0.5" role="group" aria-label="Modo de visualização">
           {([['cards', 'Cards', LayoutGrid], ['lista', 'Lista', List]] as const).map(([k, nome, I]) => (
             <button key={k} type="button" onClick={() => setModo(k)} aria-pressed={modo === k} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${modo === k ? 'bg-primary text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}><I size={14} />{nome}</button>
@@ -85,19 +85,18 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
         <>
           <p className="text-xs text-[var(--text-muted)]">{cards.length} {cards.length === 1 ? 'curso' : 'cursos'} · {cards.reduce((s, c) => s + c.discs.length, 0)} disciplinas</p>
           {modo === 'lista' ? (
-            <div className="glass-card divide-y divide-[var(--border)] overflow-hidden">
+            <div className="space-y-2">
               {cards.map((c) => (
-                <button key={c.chave} onClick={() => onSel(c.chave)} className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-[var(--bg-card-hover)]" style={!c.ativo ? { opacity: 0.7 } : undefined}>
-                  <div className="h-10 w-16 shrink-0 rounded-md" style={c.capa ? { background: `center / cover no-repeat url(${c.capa})` } : { background: gradiente(c.chave) }} />
+                <button key={c.chave} onClick={() => onSel(c.chave)} className="glass-card w-full text-left flex items-center gap-4 p-3 hover:bg-[var(--bg-card-hover)]" style={!c.ativo ? { opacity: 0.7 } : undefined}>
+                  <div className="h-14 w-24 shrink-0 rounded-lg" style={c.capa ? { background: `center / cover no-repeat url(${c.capa})` } : { background: gradiente(c.chave) }} />
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{c.nome}</p>
-                    <p className="text-xs text-[var(--text-muted)] truncate">{c.turma ? `Turma mais recente: ${c.turma}` : 'Sem turma identificada'}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold truncate">{c.nome}</p>
+                      <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={c.ativo ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(120,120,120,.2)', color: 'var(--text-muted)' }}>{c.ativo ? 'Ativo' : 'Inativo'}</span>
+                      {c.duvidas > 0 && <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold bg-primary/15 text-primary">{c.duvidas} {c.duvidas === 1 ? 'dúvida' : 'dúvidas'}</span>}
+                    </div>
+                    <p className="text-xs text-[var(--text-muted)] truncate">{[c.turma ? `Turma mais recente: ${c.turma}` : 'Sem turma identificada', `${c.discs.length} disciplinas`, `${c.publicadas} publicadas`, `${c.videos} vídeos`].join(' · ')}</p>
                   </div>
-                  <span className="text-xs text-[var(--text-muted)] hidden md:block w-28 text-right">{c.discs.length} disciplinas</span>
-                  <span className="text-xs text-[var(--text-muted)] hidden lg:block w-28 text-right">{c.publicadas} publicadas</span>
-                  <span className="text-xs text-[var(--text-muted)] hidden lg:block w-24 text-right">{c.videos} vídeos</span>
-                  {c.duvidas > 0 && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">{c.duvidas} {c.duvidas === 1 ? 'dúvida' : 'dúvidas'}</span>}
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={c.ativo ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(120,120,120,.2)', color: 'var(--text-muted)' }}>{c.ativo ? 'Ativo' : 'Inativo'}</span>
                 </button>
               ))}
             </div>
@@ -120,9 +119,6 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
           )}
         </>
       )}
-      {eu.gestor && createPortal(
-        <button type="button" aria-label="Novo curso" title="Novo curso" onClick={() => setNovo(true)}
-          className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-transform hover:scale-105"><Plus size={26} /></button>, document.body)}
       {novo && <EditarCurso card={null} existentes={cards.map((c) => c.chave)} onClose={() => setNovo(false)} onCriado={(chave) => { setNovo(false); onSel(chave) }} />}
     </div>
   )

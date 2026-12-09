@@ -15,6 +15,13 @@ import { Modal, Rot, haQuanto } from './ui'
 
 type Aba = 'disciplinas' | 'duvidas' | 'avisos' | 'acesso'
 
+const TITULOS_ABA: Record<Aba, { t: string; d: string }> = {
+  disciplinas: { t: 'Cursos', d: 'Cada curso reúne suas disciplinas por período. Entre num curso para editar o conteúdo, publicar e ver como o aluno.' },
+  duvidas: { t: 'Dúvidas dos alunos', d: 'Perguntas feitas nas aulas. Responda aqui e marque como resolvida.' },
+  avisos: { t: 'Avisos', d: 'Comunicados que aparecem para os alunos, para todas as disciplinas ou para uma só.' },
+  acesso: { t: 'Acesso (teste)', d: 'Quem pode entrar no AVA enquanto ele está em teste.' },
+}
+
 export function AvaGestao() {
   const eu = useQuery({ queryKey: ['ava-gestao-eu'], queryFn: () => gestaoCall<Eu>('eu') })
   const [aba, setAba] = useState<Aba | null>(null)
@@ -36,16 +43,19 @@ export function AvaGestao() {
       <div>
         <div className="mb-2 flex items-center gap-2 text-primary"><GraduationCap size={14} /><span className="text-[10px] font-bold uppercase tracking-widest">Ambiente de Estudos (AVA)</span></div>
         <h2 className="text-3xl font-bold tracking-tight text-[var(--text-main)]">Gestão do AVA</h2>
-        <p className="mt-1 max-w-2xl text-sm text-[var(--text-muted)]">
-          {e.professor ? 'Gerencie o conteúdo das suas disciplinas, publique avisos e responda as dúvidas dos alunos.' : e.tutor ? 'Responda as dúvidas dos alunos nas disciplinas.' : 'Disciplinas, conteúdo, dúvidas, avisos e quem tem acesso ao novo ambiente de estudos.'}
-        </p>
       </div>
-      <div className="flex flex-wrap gap-1 border-b border-[var(--border)]">
+      <div className="flex flex-wrap gap-2">
         {abas.map(([k, t, I]) => (
-          <button key={k} onClick={() => { setAba(k); setAberta(null); setCursoSel(null) }} className="px-4 py-2.5 -mb-px border-b-2 text-sm font-medium flex items-center gap-2"
-            style={atual === k ? { borderColor: 'var(--primary)', color: 'var(--text-main)' } : { borderColor: 'transparent', color: 'var(--text-muted)' }}><I size={15} />{t}</button>
+          <button key={k} type="button" onClick={() => { setAba(k); setAberta(null); setCursoSel(null) }}
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-all ${atual === k ? 'bg-primary/10 font-bold text-primary' : 'text-[var(--text-muted)] hover:bg-white/5'}`}><I size={16} />{t}</button>
         ))}
       </div>
+      {!(atual === 'disciplinas' && (aberta || cursoSel)) && (
+        <div>
+          <h3 className="text-xl font-bold tracking-tight text-[var(--text-main)]">{TITULOS_ABA[atual].t}</h3>
+          <p className="max-w-2xl text-sm text-[var(--text-muted)]">{TITULOS_ABA[atual].d}</p>
+        </div>
+      )}
       {atual === 'disciplinas' && (aberta ? <DisciplinaEditor cursoId={aberta} eu={e} onVoltar={() => setAberta(null)} /> : <CursosGestao eu={e} cursoSel={cursoSel} onSel={setCursoSel} onAbrir={setAberta} />)}
       {atual === 'duvidas' && <Duvidas />}
       {atual === 'avisos' && <Avisos eu={e} />}
