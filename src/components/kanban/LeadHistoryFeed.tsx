@@ -22,6 +22,46 @@ type HistoryEvent = {
     data: any
 }
 
+type MsgChamado = { hora: string; autor: string; interna: boolean; texto: string }
+
+// A nota "Veio da Secretaria" guarda o chamado como texto: "[dd/mm hh:mm] (nota interna) Nome: mensagem" por linha.
+function lerChamado(nota: string): { cabecalho: string; msgs: MsgChamado[] } | null {
+    if (!/^\s*📨 Veio da Secretaria/.test(nota)) return null
+    const [cabecalho, ...resto] = nota.split(/\n\s*\n/)
+    const corpo = resto.join('\n\n').replace(/^Histórico do chamado:\n?/, '')
+    const msgs: MsgChamado[] = []
+    for (const linha of corpo.split('\n')) {
+        const m = linha.match(/^\[(\d{2}\/\d{2} \d{2}:\d{2})\] (\(nota interna\) )?([^:]{1,60}): ([\s\S]*)$/)
+        if (m) msgs.push({ hora: m[1], interna: !!m[2], autor: m[3], texto: m[4] })
+        else if (msgs.length) msgs[msgs.length - 1].texto += '\n' + linha
+    }
+    return msgs.length ? { cabecalho, msgs } : null
+}
+
+function ChamadoComoConversa({ cabecalho, msgs }: { cabecalho: string; msgs: MsgChamado[] }) {
+    const cliente = msgs[0].autor
+    return (
+        <div className="space-y-3">
+            <p className="font-semibold">{cabecalho}</p>
+            <div className="space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+                {msgs.map((m, i) => {
+                    const doCliente = m.autor === cliente
+                    return (
+                        <div key={i} className={`flex ${doCliente ? 'justify-start' : 'justify-end'}`}>
+                            <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${m.interna ? 'bg-amber-100 text-amber-950 border border-amber-300' : doCliente ? 'bg-background border' : 'bg-primary text-primary-foreground'}`}>
+                                <div className="text-[11px] opacity-75 mb-0.5">
+                                    <strong>{m.autor}</strong>{m.interna ? ' · nota interna' : ''} · {m.hora}
+                                </div>
+                                <div className="whitespace-pre-wrap break-words">{m.texto}</div>
+                            </div>
+                        </div>
+                    )
+                })}
+            </div>
+        </div>
+    )
+}
+
 function HistorySkeleton() {
     return (
         <div className="space-y-4">
@@ -194,10 +234,12 @@ export function LeadHistoryFeed({ lead, stages, users, courses, leadSources }: L
                 }
             }
             case 'note': {
+                const chamado = lerChamado(event.data.note || '')
+                if (chamado) return <EventWrapper><ChamadoComoConversa {...chamado} /></EventWrapper>
                 const isSystem = /^\s*[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(event.data.note || '')
                 return <EventWrapper>
                     {!isSystem && <p className="font-semibold flex items-center gap-2"><MessageSquare size={16} /> Adicionou uma nota:</p>}
-                    <p className={isSystem ? "" : "pt-1"}>{event.data.note}</p>
+                    <p className={`whitespace-pre-wrap ${isSystem ? "" : "pt-1"}`}>{event.data.note}</p>
                 </EventWrapper>
             }
             case 'stage_change': {
