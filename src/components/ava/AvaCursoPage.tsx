@@ -111,7 +111,7 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
         <Link to={voltar} aria-label="Voltar às disciplinas" className="w-12 h-12 shrink-0 rounded-full border-2 border-[var(--ava-text)] grid place-items-center text-[var(--ava-text)] hover:bg-[var(--ava-surface)]"><ChevronLeft className="w-5 h-5" /></Link>
         <span className="w-3 h-14 -skew-x-12 rounded-sm shrink-0" style={{ background: 'rgba(233,182,74,.55)' }} />
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-[var(--ava-soft)] truncate">{curso.titulo}</p>
+          <p className="text-sm uppercase text-[var(--ava-soft)] truncate">{curso.titulo}</p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight leading-tight truncate">{unidadeAtual ? `Unidade ${unidadeAtual.n} · ${unidadeAtual.nome}` : curso.titulo}</h1>
         </div>
         <Progresso pct={pct} feitas={feitas} total={total} />
@@ -123,7 +123,7 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
           <div className="sticky top-[53px] sm:top-[61px] z-20 lg:static bg-black lg:bg-transparent lg:px-8 lg:pt-6">
             <div className="lg:hidden flex items-center gap-2 px-2 h-11 border-b border-[var(--ava-line)]" style={{ background: 'var(--ava-panel)' }}>
               <Link to={voltar} aria-label="Voltar" className="p-2 text-[var(--ava-soft)]"><ChevronLeft className="w-5 h-5" /></Link>
-              <span className="text-[13px] font-medium truncate flex-1">{curso.titulo}</span>
+              <span className="text-[13px] font-medium uppercase truncate flex-1">{curso.titulo}</span>
               <span className="text-[11px] text-[var(--ava-muted)] pr-2">{pct}%</span>
             </div>
             <div className={`relative w-full aspect-video bg-black mx-auto lg:rounded-3xl lg:overflow-hidden lg:shadow-xl ${recolhida ? 'lg:max-h-[82dvh]' : 'lg:max-h-[72dvh]'}`}>
@@ -140,7 +140,7 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
               <span className="hidden sm:grid w-14 h-14 shrink-0 rounded-2xl border border-[var(--ava-line)] bg-[var(--ava-panel)] place-items-center text-[var(--ava-text)]"><IconeAula a={aulaAtual} feita={false} atual /></span>
               <div className="flex-1 min-w-0">
                 <p className="ava-mono text-[11px] text-[var(--ava-muted)]">{aulaAtual.tipo === 'video' ? 'Vídeo' : aulaAtual.tipo === 'quiz' ? 'Avaliação' : aulaAtual.tipo === 'material' ? 'Material' : aulaAtual.tipo === 'link' ? 'Link' : 'Texto'}</p>
-                <h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug mt-0.5">{aulaAtual.titulo}</h2>
+                <h2 className="text-2xl lg:text-3xl font-extrabold uppercase tracking-tight leading-snug mt-0.5">{aulaAtual.titulo}</h2>
                 {curso.professor && <p className="text-sm text-[var(--ava-muted)] mt-1">Professor(a): {curso.professor}</p>}
               </div>
             </div>
@@ -187,7 +187,7 @@ function Sala({ dados, aulaId }: { dados: AvaCurso; aulaId: number | null }) {
             )}
             {aba === 'geral' && (
               <div className="py-4 text-sm leading-relaxed text-[var(--ava-soft)] space-y-3">
-                <p className="text-base font-semibold text-[var(--ava-text)]">{curso.titulo}</p>
+                <p className="text-base font-semibold uppercase text-[var(--ava-text)]">{curso.titulo}</p>
                 <p className="text-[var(--ava-muted)]">{[curso.curso_area, curso.periodo, curso.semestre].filter(Boolean).join(' · ')}</p>
                 {curso.professor && <p>Professor(a): <span className="text-[var(--ava-text)]">{curso.professor}</span></p>}
                 {curso.descricao && <p className="whitespace-pre-line">{curso.descricao}</p>}
@@ -253,7 +253,7 @@ function Curriculo({ secoes, aulas, prog, atual, abertas, alternar, ir, marcar, 
           <div key={s.id} className="space-y-2">
             <button onClick={() => alternar(s.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-2xl" style={{ background: aberta ? 'rgba(233,182,74,.16)' : 'var(--ava-surface)' }}>
               <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-bold truncate">{s.nome}</p>
+                <p className="text-[13px] font-bold uppercase truncate">{s.nome}</p>
                 <p className="ava-mono text-[10px] text-[var(--ava-muted)] mt-0.5">{feitasS}/{doS.length} concluídas{seg ? ` · ${fmtDuracao(seg)}` : ''}</p>
               </div>
               <ChevronDown className={`w-4 h-4 transition-transform ${aberta ? 'rotate-180' : ''}`} style={{ color: 'var(--ava-muted)' }} />
@@ -271,7 +271,7 @@ function Curriculo({ secoes, aulas, prog, atual, abertas, alternar, ir, marcar, 
                   </button>
                   <span className="flex-1 min-w-0">
                     <span className="ava-mono block text-[10px] text-[var(--ava-muted)]">{rotuloTipo(a)}{a.tipo === 'video' && fmtDuracao(a.duracao_seg) ? ` · ${fmtDuracao(a.duracao_seg)}` : ''}</span>
-                    <span className={`block text-[13px] leading-snug mt-0.5 ${ehAtual ? 'font-bold' : 'font-medium text-[var(--ava-soft)]'}`}>{a.titulo}</span>
+                    <span className={`block text-[13px] leading-snug mt-0.5 uppercase ${ehAtual ? 'font-bold' : 'font-medium text-[var(--ava-soft)]'}`}>{a.titulo}</span>
                   </span>
                 </div>
               )
