@@ -225,6 +225,34 @@ interface Props {
   alunoNome?: string
 }
 
+// Nota interna do `ticket-transfer`: cabeçalho + "Últimas N mensagens:" + uma linha "[dd/mm hh:mm] Quem: texto" por mensagem.
+function ConversaTransferida({ texto }: { texto: string }) {
+  const [cabecalho, ...resto] = texto.split(/\n\s*\n/)
+  const msgs: { hora: string; autor: string; texto: string }[] = []
+  for (const linha of resto.join('\n\n').replace(/^Últimas \d+ mensagens:\n?/, '').split('\n')) {
+    const r = linha.match(/^\[(\d{2}\/\d{2},? \d{2}:\d{2})\] ([^:]{1,60}): ([\s\S]*)$/)
+    if (r) msgs.push({ hora: r[1], autor: r[2], texto: r[3] })
+    else if (msgs.length) msgs[msgs.length - 1].texto += '\n' + linha
+  }
+  if (!msgs.length) return <>{texto}</>
+  const cliente = (msgs.find((x) => x.autor !== 'Bot/IA') ?? msgs[0]).autor
+  return (
+    <div className="space-y-2">
+      <p className="font-semibold">{cabecalho}</p>
+      <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1">
+        {msgs.map((x, i) => (
+          <div key={i} className={`flex ${x.autor === cliente ? 'justify-start' : 'justify-end'}`}>
+            <div className={`max-w-[88%] rounded-2xl px-3 py-1.5 border ${x.autor === cliente ? 'bg-[var(--bg-main)] border-[var(--border)] text-[var(--text-main)]' : 'bg-amber-500/20 border-amber-500/30'}`}>
+              <div className="text-[11px] opacity-70"><strong>{x.autor}</strong> · {x.hora}</div>
+              <div className="whitespace-pre-wrap break-words">{x.texto}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function TicketDetail({ ticket, onClose, alunoId, alunoNome }: Props) {
   const { user } = useAuth()
   const qc = useQueryClient()
@@ -912,7 +940,7 @@ export function TicketDetail({ ticket, onClose, alunoId, alunoNome }: Props) {
                               ? 'bg-[var(--primary)] text-white rounded-tr-sm'
                               : 'bg-[var(--bg-main)] border border-[var(--border)] text-[var(--text-main)] rounded-tl-sm'
                         }`}>
-                        {linkify(m.conteudo)}
+                        {isInterno && /^\s*📱 Transferido do WhatsApp/.test(m.conteudo) ? <ConversaTransferida texto={m.conteudo} /> : linkify(m.conteudo)}
                         {/* Anexos */}
                         {Array.isArray((m as any).attachments) && (m as any).attachments.length > 0 && (
                           <div className="mt-2 space-y-1.5">
