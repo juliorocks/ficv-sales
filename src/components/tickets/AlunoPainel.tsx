@@ -227,7 +227,7 @@ function AvisoMensalidade({ parcelas, onGo }: { parcelas: Parcela[]; onGo: () =>
 
 // ── Início ───────────────────────────────────────────────────
 
-export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' | 'notas' | 'chamados', foco?: NotasFoco) => void; onDeclaracao: () => void }) {
+export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'chamados', foco?: NotasFoco) => void; onDeclaracao?: () => void }) {
   const { readOnly } = useContext(Ctx)
   const q = useOverview()
   const foto = useFoto()
@@ -306,21 +306,6 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
           </div>
         </div>
       )}
-
-      {!readOnly && (
-        <Box className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <FileText className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-            <p className="text-sm text-[var(--text-main)]">Declaração de Matrícula</p>
-          </div>
-          <button onClick={onDeclaracao} className="text-xs text-[var(--primary)] hover:underline shrink-0">Gerar →</button>
-        </Box>
-      )}
-
-      <Box className="flex items-center justify-between gap-3">
-        <p className="text-sm text-[var(--text-main)]">Precisa de ajuda com algo?</p>
-        <button onClick={() => onGo('chamados')} className="btn-primary text-sm px-4 py-2 rounded-lg">Abrir chamado</button>
-      </Box>
     </div>
   )
 }

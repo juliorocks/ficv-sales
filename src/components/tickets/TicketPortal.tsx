@@ -22,7 +22,7 @@ import { AlunoInicio, AlunoFinanceiro, AlunoNotas, AlunoDeclaracao, useOverview,
 import { showSuccess, showError } from '../../utils/toast'
 import {
   Plus, Ticket as TicketIcon, Clock, CheckCircle2,
-  AlertCircle, ChevronRight, Loader2, Search, Star, LogOut, Home, Wallet, BookOpen, RefreshCw, Bell
+  AlertCircle, ChevronRight, Loader2, Search, Star, LogOut, Home, Wallet, BookOpen, RefreshCw, Bell, MessageCircle, FileText
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -102,9 +102,10 @@ interface NewTicketDialogProps {
   alunoEmail: string
   onClose: () => void
   onCreated?: (t: Ticket) => void  // abre a conversa do chamado recém-criado
+  onDeclaracao?: () => void        // atalho: emitir a declaração direto, sem abrir chamado
 }
 
-function NewTicketDialog({ alunoId, alunoNome, alunoEmail, onClose, onCreated }: NewTicketDialogProps) {
+function NewTicketDialog({ alunoId, alunoNome, alunoEmail, onClose, onCreated, onDeclaracao }: NewTicketDialogProps) {
   const qc = useQueryClient()
   const [step, setStep] = useState<'categoria' | 'detalhes'>('categoria')
   const [categoria, setCategoria] = useState<TicketCategoria | null>(null)
@@ -254,6 +255,17 @@ function NewTicketDialog({ alunoId, alunoNome, alunoEmail, onClose, onCreated }:
           </div>
         ) : step === 'categoria' ? (
           <div className="grid grid-cols-1 gap-2 mt-2">
+            {onDeclaracao && (
+              <button onClick={() => { onClose(); onDeclaracao() }}
+                className="flex items-center gap-3 p-3 rounded-lg border border-[var(--primary)]/40 bg-[var(--primary)]/5 hover:bg-[var(--primary)]/10 transition-all text-left group">
+                <span className="text-2xl">📄</span>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-[var(--primary)]">Declaração de Matrícula</p>
+                  <p className="text-xs text-[var(--text-muted)]">Emita agora, na hora, sem abrir chamado</p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--primary)]" />
+              </button>
+            )}
             {CATEGORIAS.map(cat => (
               <button
                 key={cat.value}
@@ -511,6 +523,16 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
           </Button>
         </div>
 
+        {/* Documentos: emissão direta, sem chamado */}
+        <button onClick={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }} className="w-full glass-card p-4 flex items-center gap-3 text-left hover:border-[var(--primary)]/40 transition-all">
+          <span className="w-10 h-10 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0"><FileText className="w-5 h-5" /></span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-semibold text-[var(--text-main)]">Declaração de Matrícula</span>
+            <span className="block text-xs text-[var(--text-muted)]">Emita na hora, com código de verificação. Não precisa abrir chamado.</span>
+          </span>
+          <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
+        </button>
+
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3">
           {[
@@ -593,13 +615,11 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
         )}
       </div>}
 
-      {/* Celular: botão flutuante de novo chamado + barra de navegação de baixo */}
-      {tab === 'chamados' && (
-        <button onClick={() => setShowNew(true)} aria-label="Novo chamado"
-          className="sm:hidden fixed right-4 z-40 bottom-[calc(5rem+env(safe-area-inset-bottom))] flex items-center gap-2 rounded-full bg-[var(--primary)] pl-4 pr-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/30 active:scale-95 transition-transform">
-          <Plus className="w-5 h-5" /> Novo chamado
-        </button>
-      )}
+      {/* Botão de chat (todas as abas): abre a solicitação de chamado */}
+      <button onClick={() => { setTab('chamados'); setShowNew(true) }} aria-label="Falar com a secretaria — abrir chamado" title="Abrir chamado"
+        className="fixed right-4 sm:right-6 z-40 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--primary)] text-white shadow-lg shadow-black/30 hover:scale-105 active:scale-95 transition-transform">
+        <MessageCircle className="w-6 h-6" />
+      </button>
       {showNew && (
         <NewTicketDialog
           alunoId={alunoId}
@@ -607,6 +627,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
           alunoEmail={alunoEmail}
           onClose={() => setShowNew(false)}
           onCreated={(t) => setSelected(t)}
+          onDeclaracao={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }}
         />
       )}
       {selected && (
