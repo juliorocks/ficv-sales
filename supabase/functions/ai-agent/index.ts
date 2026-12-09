@@ -387,6 +387,24 @@ Quando handoff=true, não precisa mencionar consultor/horário em nenhum item de
             const nome = firstName(lead?.nome ?? "");
             replies.push(fillTemplate(s.handoff_message, { primeiro_nome: nome || "", nome_virgula: nome ? `, ${nome}` : "", horario: s.horario_atendimento ?? "" }));
         }
+        // Toda resposta que continua a conversa termina com UMA pergunta que dê gancho (caso Emanuelle, 2026-12-09: respondeu
+        // o estágio e parou). O prompt já manda, mas o modelo esquece: se nenhum trecho final tem "?", pede só a pergunta.
+        if (!handoff && !json.encerrar_cortesia && !json.aluno_atual && replies.length && replies.some((r) => r.trim())
+            && !replies[replies.length - 1].slice(-220).includes("?")) {
+            let gancho = "";
+            try {
+                const falaLead = String(messages[messages.length - 1]?.content ?? "").slice(0, 600);
+                const r = await chatJSON(s.chat_model, Number(s.temperature), [
+                    { role: "system", content: "Você é a Vivi, consultora da FICV, no WhatsApp. Escreva UMA única pergunta curta (até 20 palavras), fechada ou de escolha, que faça a pessoa continuar a conversa e avance rumo à matrícula, combinando com o que ela perguntou e com a sua resposta. Não repita informação, não cumprimente, não cite valores, descontos, percentuais nem datas. Responda só JSON: {\"pergunta\": \"...\"}" },
+                    { role: "user", content: `Fala da pessoa: ${falaLead}\n\nSua resposta: ${replies.join("\n").slice(0, 1200)}` },
+                ]);
+                gancho = String(r.json?.pergunta ?? "").trim();
+            } catch (e) { console.error("ai-agent gancho:", e); }
+            if (!gancho.includes("?") || gancho.length > 220 || /R\$|\d+\s*%/.test(gancho)) {
+                gancho = "Quer que eu te explique mais algum ponto ou como funciona a matrícula?";
+            }
+            replies[replies.length - 1] = `${replies[replies.length - 1]}\n\n${gancho}`;
+        }
         if (!replies.length && !json.encerrar_cortesia) replies = [""];
 
         return jsonRes({

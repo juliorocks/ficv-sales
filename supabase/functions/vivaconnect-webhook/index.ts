@@ -18,6 +18,7 @@
 //    a IA pergunta de forma natural (nunca um menu numerado).
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import { advanceAiStage, fillTemplate, findLeadByPhone, firstName, loadSettings, markAiHandedOff, markHumanReplied, parseWebhook, toZproNumber, zpro, zproErr } from "../_shared/vivaconnect.ts";
+import { getSecret } from "../_shared/secrets.ts";
 import { type HubMsg, loadDestinations, planejar } from "../_shared/hub.ts";
 
 // Bots de IA embutidos do Z-PRO que vêm LIGADOS por padrão em ticket novo
@@ -361,7 +362,27 @@ Deno.serve(async (req) => {
         // rodava no canal oficial — no canal comercial (pool), um aluno que escrevesse caía
         // na IA de vendas normalmente. Move pra etapa "Aluno" (nunca mexe se já estiver em
         // Matriculado — conversão de venda real de antes — ou já em Aluno).
-        if (isStudent) {
+        // Aluno que escreve por assunto COMERCIAL (outro curso, promoção, indicação) ou que responde ao aviso do Portal
+        // sem falar de suporte vai para a IA de vendas, não para o link do Portal de novo (2026-12-09).
+        let alunoComercial = false;
+        if (isStudent && lead && !lead.assigned_to_id && m.body && ch.ai_enabled && !m.agentUserId) {
+            const { data: stAl } = lead.stage_id ? await db.from("stages").select("name").eq("id", lead.stage_id).maybeSingle() : { data: null };
+            if (!/em contato|matricul/i.test(stAl?.name ?? "") && !ALUNO_PELAS_PALAVRAS.test(m.body)) {
+                const numeroZ = toZproNumber(m.number);
+                const { data: avisado } = numeroZ
+                    ? await db.from("vivaconnect_outbox").select("id").eq("kind", "student_reply").eq("number", numeroZ)
+                        .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()).limit(1).maybeSingle()
+                    : { data: null };
+                alunoComercial = COMERCIAL_DO_ALUNO.test(m.body) || (!!avisado && !soCortesia(m.body));
+                if (alunoComercial && /^aluno/i.test(stAl?.name ?? "")) {
+                    const agora = new Date().toISOString();
+                    await db.from("leads").update({ stage_id: 1, stage_entry_date: agora, updated_at: agora }).eq("id", lead.id);
+                    await db.from("lead_history").insert({ lead_id: lead.id, from_stage_id: lead.stage_id, to_stage_id: 1, changed_at: agora });
+                }
+            }
+        }
+
+        if (isStudent && !alunoComercial) {
             if (lead && lead.stage_id) {
                 const { data: st } = await db.from("stages").select("name").eq("id", lead.stage_id).maybeSingle();
                 // Em Contato = agente humano assumiu (inclusive puxando de Aluno na mão): não volta
@@ -390,6 +411,8 @@ Deno.serve(async (req) => {
                     }
                 }
             }
+            // quem recebe o aviso do Portal não fica preso em "IA Atendendo" sem resposta de ninguém (caso Bruna, 2026-12-09)
+            if (lead?.stage_id === 9) await markAiHandedOff(db, lead.id, "Aluno: aviso do Portal enviado, sem IA");
             if (!settings.student_reply_enabled) return await done("stored:aluno (resposta do portal desligada)", lead?.id ?? null);
             const since = new Date(Date.now() - 24 * 3600_000).toISOString();
             const number = toZproNumber(m.number)!;
@@ -421,6 +444,8 @@ Deno.serve(async (req) => {
 });
 
 // Palavras que só fazem sentido para a Igreja (sem 'rematrícula', 'escola' etc., que alunos usam no suporte).
+// Assunto comercial de quem já é aluno: outro curso, promoção, indicação (sem 'valor'/'desconto' soltos, que aluno usa no financeiro).
+const COMERCIAL_DO_ALUNO = /\b(outro|novo|nova|segundo|segunda|mais um)\s+(curso|cursos|gradua[çc][ãa]o|p[óo]s|turma)\b|\bp[óo]s[- ]?gradua[çc][ãa]o\b|\bpromo[çc][ãa]o|\bpromo[çc][õo]es\b|black november|\binscri[çc][ãa]o\b|\binscrever\b|\bindica[çc][ãa]o\b|\bindicar\b|\bquero (fazer|cursar|conhecer|saber (mais )?(sobre|dos?|das?) (cursos?|p[óo]s|gradua))|\bconhecer (os |o )?cursos?\b|\bvestibular\b/i;
 const ASSUNTO_IGREJA = /\bcultos?\b|\bmembros?\b|\bmembresias?\b|\bbatismos?\b|\bc[eé]lulas?\b|\bpastor|\bigrejas?\b|\bdiz[íi]mo|minist[eé]rio|\bretiros?\b|\bora[çc][ãa]o\b/i;
 
 // Aluno reconhecido pelo conteúdo da conversa: etapa "Aluno" + link do Portal, e a IA para.
@@ -441,7 +466,9 @@ async function tratarAlunoAtual(db: any, settings: any, leadId: number, channelI
             await db.from("lead_history").insert({ lead_id: leadId, from_stage_id: leadRow.stage_id, to_stage_id: stAluno.id, changed_at: agora });
         }
     }
-    if (settings.student_reply_enabled && String(settings.student_reply_template ?? "").trim()) {
+    const jaAvisado = (await db.from("vivaconnect_outbox").select("id").eq("kind", "student_reply").eq("number", toZproNumber(num) ?? num)
+        .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()).limit(1).maybeSingle()).data;
+    if (!jaAvisado && settings.student_reply_enabled && String(settings.student_reply_template ?? "").trim()) {
         await db.from("vivaconnect_outbox").insert({
             lead_id: leadId, channel_id: channelId, kind: "student_reply", number: num,
             body: fillTemplate(settings.student_reply_template, { primeiro_nome: firstName(leadRow?.nome_completo ?? "") || "tudo bem" }),
@@ -489,7 +516,44 @@ async function finalizarPorCortesia(db: any, leadId: number, nota: string, motiv
     await db.from("ai_lead_sessions").upsert({ lead_id: leadId, status: "handed_off", handoff_reason: motivo, handed_off_at: now, updated_at: now });
 }
 
+// Áudio do cliente vira texto (OpenAI) e é gravado em `message`, para a Vivi responder e a equipe ler (2026-12-09: áudios
+// ficavam sem resposta). Só os áudios do cliente ainda sem texto, depois da última fala nossa; falha = segue como antes.
+async function transcreverAudios(db: any, leadId: number): Promise<void> {
+    try {
+        const { data: ult } = await db.from("widechat_messages").select("created_at")
+            .eq("lead_id", leadId).eq("provider", "vivaconnect").eq("interno", false).neq("origin", "channel")
+            .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        let q = db.from("widechat_messages").select("id, media_url, raw_data").eq("lead_id", leadId).eq("provider", "vivaconnect")
+            .eq("origin", "channel").eq("interno", false).in("type", ["sounds", "audio", "ptt"]).not("media_url", "is", null)
+            .or("message.is.null,message.eq.").order("created_at", { ascending: false }).limit(2);
+        if (ult?.created_at) q = q.gt("created_at", ult.created_at);
+        const { data: audios } = await q;
+        if (!audios?.length) return;
+        const key = await getSecret("OPENAI_API_KEY");
+        for (const a of audios) {
+            const r = await fetch(a.media_url);
+            if (!r.ok) continue;
+            const blob = await r.blob();
+            if (blob.size > 24 * 1024 * 1024) continue;
+            let texto = "";
+            for (const modelo of ["gpt-4o-mini-transcribe", "whisper-1"]) {
+                const fd = new FormData();
+                const tipo = (r.headers.get("content-type") ?? blob.type ?? "").toLowerCase();
+                const ext = /mpeg|mp3/.test(tipo) ? "mp3" : /ogg|opus/.test(tipo) ? "ogg" : /mp4|m4a|aac/.test(tipo) ? "m4a" : /wav/.test(tipo) ? "wav" : /webm/.test(tipo) ? "webm" : /\.(\w{3,4})(\?|$)/.exec(a.media_url)?.[1] ?? "mp3";
+                fd.append("file", new File([blob], `audio.${ext}`, { type: tipo || "audio/mpeg" }));
+                fd.append("model", modelo);
+                fd.append("language", "pt");
+                const t = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
+                if (t.ok) { texto = String((await t.json())?.text ?? "").trim(); break; }
+                console.error("transcrição", modelo, t.status, (await t.text()).slice(0, 200));
+            }
+            if (texto) await db.from("widechat_messages").update({ message: texto, raw_data: { ...(a.raw_data ?? {}), transcricao: true } }).eq("id", a.id);
+        }
+    } catch (e) { console.error("transcreverAudios:", e); }
+}
+
 async function aiReply(db: any, settings: any, leadId: number, channelId: number, number: string, isReopen: boolean): Promise<string> {
+    await transcreverAudios(db, leadId);
     const { data: hist } = await db.from("widechat_messages").select("origin, message, created_at")
         .eq("lead_id", leadId).eq("provider", "vivaconnect").eq("interno", false).order("created_at", { ascending: false }).limit(20);
     const messages = (hist ?? []).reverse()
