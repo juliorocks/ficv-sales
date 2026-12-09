@@ -213,7 +213,7 @@ export function TicketKanban({ tickets, onOpen, defaultQueueName, isAdmin, isDar
       <DragDropContext onDragEnd={onDragEnd}>
         <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 items-start">
           {COLUMNS.map((col) => {
-            const comTutor = (t: Ticket) => (t as any).ai_status === 'active'
+            const comTutor = (t: Ticket) => (t as any).ai_status === 'active' && !['resolvido', 'fechado'].includes(t.status)
             const items = visible.filter((t) => col.status === TUTOR ? comTutor(t)
               : !comTutor(t) && (col.status === 'resolvido' ? ['resolvido', 'fechado'].includes(t.status) : t.status === col.status))
               .sort((a, b) => {
