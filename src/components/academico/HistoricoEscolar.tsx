@@ -152,7 +152,7 @@ export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: 
   return out.map((l) => (!l.sit && !l.media.trim() && !l.manual ? { ...l, sit: 'A CURSAR' } : l))
 }
 
-export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || (a.periodo || '~').localeCompare(b.periodo || '~') || a.disciplina.localeCompare(b.disciplina))
+export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || (a.periodo ? 0 : 1) - (b.periodo ? 0 : 1) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 
 function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
   const hoje = new Date()
