@@ -69,6 +69,39 @@ export function legadoParaModelos(linhas: Linha[]): { tipo: 'direito' | 'teologi
     g.item.linhas.push({ chave: `legado-${i}`, disciplina: l.disciplina, notas: '', media: l.nota != null ? String(l.nota).replace('.', ',') : null, situacao: sit, moodle: false, legado: true })
     grupos.set(k, g)
   })
+  // disciplinas sem linha final (Prime e Sponte antigo): a nota sai das avaliações (corte 1 do Prime; senão (AV1+AV2)/2 sem AV3; senão a nota do Sponte antigo >= 7)
+  const norm = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+  const finais = new Set(linhas.filter((l) => (l.fonte === 'prime_historico' || l.fonte === 'sponte_historico') && l.disciplina).map((l) => norm(l.disciplina!)))
+  const arred = (n: number) => Math.round(n * 10 + 1e-9) / 10
+  const derivadas = new Map<string, { l: Linha; nota: number; ord: number }>()
+  const num = (v: any) => (typeof v === 'number' && v >= 0 ? v : null)
+  const guarda = (l: Linha, nota: number, prio: number) => {
+    const k = norm(l.disciplina!); const m = (l.turma ?? '').match(/(20\d\d)[./](\d)/); const ord = prio * 1e5 + (m ? Number(m[1]) * 10 + Number(m[2]) : 0)
+    const ant = derivadas.get(k); if (!ant || ord > ant.ord) derivadas.set(k, { l, nota, ord })
+  }
+  for (const l of linhas) {
+    if (!l.disciplina || finais.has(norm(l.disciplina))) continue
+    const d: any = l.detalhes ?? {}
+    if (l.fonte === 'prime_notas') { const c = num(d.corte1); if (c) guarda(l, c, 3) }
+    else if (l.fonte === 'prime_parciais') {
+      const g = (p: string) => num(Object.entries(d).find(([k]) => k.startsWith(p))?.[1])
+      const a1 = g('AV1'), a2 = g('AV2'), a3 = g('AV3')
+      if (a1 != null && a2 != null && a3 == null) guarda(l, arred((a1 + a2) / 2), 2)
+    } else if (l.fonte === 'sponte_retroativo') { const n = l.nota != null ? Number(l.nota) : null; if (n != null && n >= 7) guarda(l, n, 1) }
+  }
+  derivadas.forEach(({ l, nota }) => {
+    const txt = `${l.curso ?? ''} ${l.turma ?? ''}`
+    const tipo = /direito|\bdir\b/i.test(txt) ? 'direito' : /teologia|\bteo\b/i.test(txt) ? 'teologia' : null
+    if (!tipo) return
+    const m = (l.turma ?? '').match(/(20\d\d)[./](\d)/)
+    const periodo = m ? `${m[1]}.${m[2]}` : l.ano ? String(l.ano) : null
+    const pm = (l.turma ?? '').match(/\bP(\d+)\b/i)
+    const aba = pm ? `P${pm[1]}` : l.ciclo && /^\d+$/.test(l.ciclo) ? `P${l.ciclo}` : 'Geral'
+    const k = `${tipo}|${aba}|${periodo ?? ''}`
+    const g = grupos.get(k) ?? { tipo, item: { semestre: periodo, aba, linhas: [] } }
+    g.item.linhas.push({ chave: `legado-calc-${g.item.linhas.length}-${norm(l.disciplina!)}`, disciplina: l.disciplina!, notas: '', media: String(nota).replace('.', ','), situacao: 'Aprovado', moodle: false, legado: true, calculada: true })
+    grupos.set(k, g)
+  })
   const out = new Map<'direito' | 'teologia', ItemOrigem[]>()
   grupos.forEach((g) => out.set(g.tipo, [...(out.get(g.tipo) ?? []), g.item]))
   return [...out].map(([tipo, itens]) => ({ tipo, itens }))

@@ -70,6 +70,7 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
         docente: (ead && mat?.ead?.docente) || mat?.docente || '', ch: ch != null ? String(ch) : '',
         freq: sit === 'AP' || sit === 'RM' ? 'FS' : '', media: nota, sit, calculada: !!l.calculada,
       }
+      if (l.legado && l.calculada) nova.revisar = 'Sem linha final no histórico anterior: nota calculada pelas avaliações (Prime/Sponte antigo) e situação presumida Aprovado. Confira.'
       const antiga = porChave.get(chave)
       // mesma disciplina em várias origens: vale a oficial (Sponte), depois o histórico anterior (Prime/Sponte antigo), depois o Moodle; entre iguais, a aprovada
       const peso = (x: { moodle: boolean; calculada: boolean; legado: boolean; sit: string }) => (x.moodle || x.calculada ? 0 : x.legado ? 0.5 : 2) + (x.sit === 'AP' ? 3 : 0)
