@@ -8,6 +8,7 @@ import { grupoDoCurso } from '../../utils/cursoNome'
 import { avaCall, AVA_BG, haQuanto, periodoDisponivel, programaDe, type AvaAviso, type AvaCurso, type AvaCursoResumo } from './avaApi'
 
 const GOLD = '#C9A84C'
+const HERO_PADRAO = '/ava-hero-padrao.jpg'
 
 const PALETAS = [
   ['#1f2a44', '#3b2f5c'], ['#17323a', '#2d5a52'], ['#40281f', '#6b3f2a'], ['#2a1f40', '#4a2d6b'], ['#33301a', '#5e5526'], ['#2b2b33', '#4a4a58'],
@@ -143,11 +144,10 @@ export function AvaHome({ nome }: { nome: string }) {
           <>
             {destaque ? (
               <section className="relative left-1/2 -translate-x-1/2 w-screen -mt-px overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
-                {capaDestaque && <img src={capaDestaque} alt="" className="absolute inset-0 w-full h-full object-cover" />}
-                <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' }} />
+                <img src={capaDestaque ?? HERO_PADRAO} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                <div className="absolute inset-0" style={{ background: capaDestaque ? 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' : 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
                 <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[var(--ava-bg)] to-transparent opacity-30" />
-                {!capaDestaque && <img src="/ficv-simbolo.png" alt="" className="absolute right-[8%] top-1/2 -translate-y-1/2 h-48 w-48 object-contain opacity-15" />}
-                <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-24 min-h-[320px] sm:min-h-[460px] flex flex-col justify-end">
+                                <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-24 min-h-[320px] sm:min-h-[460px] flex flex-col justify-end">
                   <p className="text-sm text-white/70">Olá{nome ? `, ${nome}` : ''}</p>
                   <span className="ava-mono text-[11px] sm:text-xs text-[#E9B64A] mt-4">Continuar assistindo</span>
                   <h2 className="text-3xl sm:text-6xl font-extrabold leading-[1.05] tracking-tight mt-2 max-w-3xl">{destaque.titulo}</h2>
@@ -274,9 +274,8 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
   return (
     <div>
       <section className="relative left-1/2 -translate-x-1/2 w-screen mb-8 overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
-        {capa && <img src={capa} alt="" className="absolute inset-0 w-full h-full object-cover" />}
-        <div className="absolute inset-0" style={{ background: capa ? 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' : 'transparent' }} />
-        {!capa && <img src="/ficv-simbolo.png" alt="" className="absolute right-[8%] top-1/2 -translate-y-1/2 h-48 w-48 object-contain opacity-15" />}
+        <img src={capa ?? HERO_PADRAO} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="absolute inset-0" style={{ background: capa ? 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' : 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-12 sm:pb-20 min-h-[360px] sm:min-h-[500px] flex flex-col">
           <Link to={temOutros ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> {temOutros ? 'Meus cursos' : 'Portal do Aluno'}</Link>
           <div className="mt-auto pt-10 max-w-2xl">
