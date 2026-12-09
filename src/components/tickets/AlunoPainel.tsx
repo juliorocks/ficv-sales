@@ -172,7 +172,7 @@ export function AvatarEditavel({ nome, src, size, light }: { nome: string; src?:
   )
 }
 
-function Avatar({ nome, src, size = 56, light = false }: { nome: string; src?: string | null; size?: number; light?: boolean }) {
+export function Avatar({ nome, src, size = 56, light = false }: { nome: string; src?: string | null; size?: number; light?: boolean }) {
   const [falhou, setFalhou] = useState(false)
   const partes = nome.trim().split(/\s+/).filter(Boolean)
   const iniciais = ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase()

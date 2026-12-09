@@ -83,8 +83,7 @@ export function AlunoCadastro() {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-semibold text-[var(--text-main)]">Meu cadastro</h2>
-      <section className="glass-card p-4 sm:p-5">
+            <section className="glass-card p-4 sm:p-5">
         <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-main)]"><UserRound className="h-4 w-4" /> Dados pessoais{!editando && <button onClick={() => setEditando(true)} className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--ava-line)] px-3 py-1 text-xs font-medium hover:bg-[var(--ava-surface)]"><Pencil className="h-3.5 w-3.5" /> Editar contato</button>}</p>
         <Linha r="Nome" v={dados.nome} /><Linha r="CPF" v={cpfM(dados.cpf)} /><Linha r="RA" v={dados.ra} />
         {editando ? <EditarContato dados={dados} onFim={() => setEditando(false)} /> : <><Linha r="E-mail" v={dados.email} /><Linha r="Telefone" v={dados.telefone} /></>}
