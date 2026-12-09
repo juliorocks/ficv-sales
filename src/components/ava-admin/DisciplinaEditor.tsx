@@ -46,25 +46,27 @@ export function DisciplinaEditor({ cursoId, eu, onVoltar }: { cursoId: number; e
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <button onClick={onVoltar} className="flex items-center gap-1 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)]"><ChevronLeft size={16} /> Voltar</button>
-        <div className="flex-1 min-w-0">
-          <h2 className="text-xl font-bold truncate">{curso.titulo}</h2>
-          <p className="text-xs text-[var(--text-muted)]">{[curso.curso_area, curso.periodo, curso.semestre].filter(Boolean).join(' · ')}{curso.professor ? ` · Prof. ${curso.professor}` : ''}</p>
+      <button onClick={onVoltar} className="flex items-center gap-1 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)]"><ChevronLeft size={16} /> Voltar</button>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-xl font-bold tracking-tight text-[var(--text-main)]">{curso.titulo}</h3>
+          <p className="max-w-2xl text-sm text-[var(--text-muted)]">{[curso.curso_area, curso.periodo, curso.semestre].filter(Boolean).join(' · ')}{curso.professor ? ` · Prof. ${curso.professor}` : ''}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={curso.publicado ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(180,83,9,.15)', color: 'var(--warning)' }}>{curso.publicado ? 'Publicada' : 'Rascunho'}</span>
         {eu.gestor && <Btn variant="outline" size="sm" disabled={acao.isPending} onClick={() => rodar('curso_salvar', { publicado: !curso.publicado })}>{curso.publicado ? 'Despublicar' : 'Publicar'}</Btn>}
         <a href={`/ava/curso/${curso.id}`} target="_blank" rel="noreferrer" className="btn-pill px-4 py-2 text-sm inline-flex items-center gap-1.5"><ExternalLink size={14} /> Ver como aluno</a>
+        </div>
       </div>
 
-      <div className="flex gap-1 border-b border-[var(--border)] text-sm">
+      <div className="flex flex-wrap gap-2">
         {([['conteudo', 'Conteúdo'], ['dados', 'Dados'], ...(eu.gestor ? [['responsaveis', 'Responsáveis']] : [])] as [typeof aba, string][]).map(([k, t]) => (
-          <button key={k} onClick={() => setAba(k)} className="px-4 py-2.5 -mb-px border-b-2 font-medium" style={aba === k ? { borderColor: 'var(--primary)', color: 'var(--text-main)' } : { borderColor: 'transparent', color: 'var(--text-muted)' }}>{t}</button>
+          <button key={k} type="button" onClick={() => setAba(k)} className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-all ${aba === k ? 'bg-primary/10 font-bold text-primary' : 'text-[var(--text-muted)] hover:bg-white/5'}`}>{t}</button>
         ))}
       </div>
 
       {aba === 'conteudo' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {secoes.map((s, si) => (
             <div key={s.id} className="glass-card overflow-hidden" style={s.oculto ? { opacity: 0.6 } : undefined}>
               <div className="flex items-center gap-1 px-4 py-3 bg-[var(--bg-card-hover)]">

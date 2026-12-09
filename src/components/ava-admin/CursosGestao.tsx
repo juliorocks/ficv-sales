@@ -139,22 +139,26 @@ function CursoPagina({ card, eu, onVoltar, onAbrir }: { card: Card; eu: Eu; onVo
   return (
     <div className="space-y-5">
       <button onClick={onVoltar} className="flex items-center gap-1 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)]"><ChevronLeft size={16} /> Cursos</button>
-      <div className="glass-card overflow-hidden">
-        <div className="h-28 w-full" style={card.capa ? { background: `center / cover no-repeat url(${card.capa})` } : { background: gradiente(card.chave) }} />
-        <div className="p-5 flex flex-wrap items-center gap-3">
-          <div className="flex-1 min-w-0">
-            <h3 className="text-xl font-bold">{card.nome}</h3>
-            <p className="text-xs text-[var(--text-muted)]">{card.turma ? `Turma mais recente: ${card.turma} · ` : ''}{card.discs.length} disciplinas · {card.publicadas} publicadas · {card.videos} vídeos</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="h-14 w-24 shrink-0 rounded-lg" style={card.capa ? { background: `center / cover no-repeat url(${card.capa})` } : { background: gradiente(card.chave) }} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-xl font-bold tracking-tight text-[var(--text-main)]">{card.nome}</h3>
+              <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={card.ativo ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(120,120,120,.2)', color: 'var(--text-muted)' }}>{card.ativo ? 'Ativo' : 'Inativo'}</span>
+            </div>
+            <p className="text-sm text-[var(--text-muted)]">{card.turma ? `Turma mais recente: ${card.turma} · ` : ''}{card.discs.length} disciplinas · {card.publicadas} publicadas · {card.videos} vídeos</p>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={card.ativo ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(120,120,120,.2)', color: 'var(--text-muted)' }}>{card.ativo ? 'Ativo' : 'Inativo'}</span>
-          {eu.gestor && <Btn size="sm" onClick={() => setNova(true)}><Plus size={14} className="mr-1.5" /> Nova disciplina</Btn>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {eu.gestor && <Btn variant="outline" size="sm" onClick={() => setEditar(true)}><Pencil size={14} className="mr-1.5" /> Editar curso</Btn>}
+          {eu.gestor && <button type="button" onClick={() => setNova(true)} className="flex items-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/30 hover:opacity-90"><Plus size={16} className="mr-2" /> Nova disciplina</button>}
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {abas.map((a) => (
-          <button key={a} onClick={() => { setAba(a); setSem('todos') }} className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>
+          <button key={a} type="button" onClick={() => { setAba(a); setSem('todos') }} className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-all ${aba === a ? 'bg-primary/10 font-bold text-primary' : 'text-[var(--text-muted)] hover:bg-white/5'}`}>
             {a === 'Geral' ? 'Sem período' : a} <span className="opacity-70">({card.discs.filter((d) => d.aba === a).length})</span>
           </button>
         ))}
@@ -163,17 +167,16 @@ function CursoPagina({ card, eu, onVoltar, onAbrir }: { card: Card; eu: Eu; onVo
         {semestres.length > 1 && <select value={sem} onChange={(e) => setSem(e.target.value)} className={`${CAMPO} !w-auto`}><option value="todos">Todos os semestres</option>{semestres.map((s) => <option key={s}>{s}</option>)}</select>}
         <select value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)} className={`${CAMPO} !w-auto`}><option value="todas">Todas</option><option value="publicada">Publicadas</option><option value="rascunho">Rascunhos</option><option value="duvidas">Com dúvidas abertas</option></select>
       </div>
-      <div className="glass-card divide-y divide-[var(--border)] overflow-hidden">
-        {lista.length === 0 && <p className="p-6 text-sm text-center text-[var(--text-muted)]">Nenhuma disciplina neste filtro.</p>}
+      <div className="space-y-2">
+        {lista.length === 0 && <div className="glass-card p-10 text-center text-sm text-[var(--text-muted)]">Nenhuma disciplina neste filtro.</div>}
         {lista.map((c) => (
-          <button key={c.id} onClick={() => onAbrir(c.id)} className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-[var(--bg-card-hover)]">
+          <button key={c.id} onClick={() => onAbrir(c.id)} className="glass-card w-full text-left flex items-center gap-4 p-3 px-4 hover:bg-[var(--bg-card-hover)]">
             <div className="flex-1 min-w-0">
-              <p className="font-medium truncate">{c.titulo}</p>
+              <div className="flex flex-wrap items-center gap-2"><p className="font-semibold truncate">{c.titulo}</p><span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={c.publicado ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(180,83,9,.15)', color: 'var(--warning)' }}>{c.publicado ? 'Publicada' : 'Rascunho'}</span></div>
               <p className="text-xs text-[var(--text-muted)] truncate">{[c.sem, c.professor ? `Prof. ${c.professor}` : 'sem professor'].filter(Boolean).join(' · ')}</p>
             </div>
             <span className="text-xs text-[var(--text-muted)] hidden sm:block">{c.videos} vídeos</span>
             {c.abertas > 0 && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">{c.abertas} {c.abertas === 1 ? 'dúvida' : 'dúvidas'}</span>}
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={c.publicado ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(180,83,9,.15)', color: 'var(--warning)' }}>{c.publicado ? 'Publicada' : 'Rascunho'}</span>
           </button>
         ))}
       </div>
