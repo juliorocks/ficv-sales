@@ -246,6 +246,7 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
       <div className={`relative overflow-hidden text-white ${readOnly ? '-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 rounded-b-2xl' : 'left-1/2 -translate-x-1/2 w-screen -mt-4 sm:-mt-6'}`} style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
         <img src="/ava-hero-padrao.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
+        <div className="absolute inset-0 bg-[#0d1431]/70 sm:hidden" />
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex items-center gap-5">
           <AvatarEditavel nome={aluno.nome} src={foto.data} size={84} light />
           <div className="min-w-0 flex-1">

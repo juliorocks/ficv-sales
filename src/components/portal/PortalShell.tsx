@@ -95,6 +95,7 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
         <section className="relative overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
           <img src="/ava-hero-padrao.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
           <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
+        <div className="absolute inset-0 bg-[#0d1431]/70 sm:hidden" />
           <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
             <p className="ava-mono text-[11px] sm:text-xs text-[#E9B64A]">Portal do Aluno</p>
             <h1 className="text-3xl sm:text-5xl font-extrabold uppercase tracking-tight leading-tight mt-2">{TITULOS[tab]![0]}</h1>
