@@ -61,6 +61,11 @@ Deno.serve(async (req) => {
 
         if (action === "acesso") return j({ liberado: true });
 
+        if (action === "capas") {
+            const { data: progs } = await db.from("ava_programas").select("chave, capa_url").not("capa_url", "is", null);
+            return j({ capas: Object.fromEntries((progs ?? []).map((x: { chave: string; capa_url: string }) => [x.chave, x.capa_url])) });
+        }
+
         if (action === "meus_cursos") {
             // inscrição real no Moodle (uma consulta só); quem "vê tudo" só recebe o catálogo inteiro com ?todos (senão a lista pesa)
             const real = await inscritos(true);

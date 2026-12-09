@@ -15,6 +15,8 @@ import { supabase } from '../../lib/supabase'
 import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet, X } from 'lucide-react'
 import { showError, showSuccess } from '../../utils/toast'
 import { PortalDestaques } from '../portal/PortalDestaques'
+import { avaCall } from '../ava/avaApi'
+import { chavesDoCursoSponte } from '../../utils/cursoNome'
 import QRCode from 'qrcode'
 
 interface AlunoPainelCtx { targetAlunoId?: string; readOnly?: boolean }
@@ -229,6 +231,7 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
   const { readOnly } = useContext(Ctx)
   const q = useOverview()
   const foto = useFoto()
+  const capas = useQuery<Record<string, string>>({ queryKey: ['portal-capas'], enabled: !readOnly, staleTime: 30 * 60_000, retry: 0, queryFn: async () => (await avaCall<{ capas?: Record<string, string> }>('capas')).capas ?? {} })
   if (!q.data) return <LoadState isLoading={q.isLoading} error={q.error} refetch={q.refetch} />
   const { aluno, matriculas, parcelas } = q.data
   const proxima = parcelas.find((p) => !isPaid(p))
@@ -298,7 +301,7 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
         <div className="space-y-2">
           <p className="text-sm font-semibold text-[var(--text-main)] flex items-center gap-2 px-1"><BookOpen className="w-4 h-4" /> Matrículas</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
-            {cursos.map((c, i) => <CartaoMatricula key={c.nome} c={c} i={i} onGo={onGo} />)}
+            {cursos.map((c, i) => <CartaoMatricula key={c.nome} c={c} i={i} onGo={onGo} capa={chavesDoCursoSponte(c.nome).map(k => capas.data?.[k]).find(Boolean)} />)}
           </div>
         </div>
       )}
@@ -324,7 +327,7 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
 
 const PALETAS_MAT = [['#18224f', '#0d1431'], ['#2a3270', '#0d1431'], ['#1d2f5c', '#0d1431'], ['#3b2f5c', '#0d1431']]
 /** Cartão vertical do curso (mesmo padrão dos cartões do AVA); tocar abre os períodos. */
-function CartaoMatricula({ c, i, onGo }: { c: CursoAgrupado; i: number; onGo: (t: 'notas', foco?: NotasFoco) => void }) {
+function CartaoMatricula({ c, i, onGo, capa }: { c: CursoAgrupado; i: number; onGo: (t: 'notas', foco?: NotasFoco) => void; capa?: string }) {
   const [aberto, setAberto] = useState(false)
   const melhor = [...c.turmas].sort((x, y) => rankSituacao(x.situacao) - rankSituacao(y.situacao))[0].situacao
   const vig = VIGENTE.test(melhor ?? '')
@@ -334,7 +337,7 @@ function CartaoMatricula({ c, i, onGo }: { c: CursoAgrupado; i: number; onGo: (t
   return (
     <>
       <button onClick={() => setAberto(true)} className="group relative block w-full text-left rounded-3xl overflow-hidden border border-white/10 shadow-sm hover:shadow-xl hover:border-[#C9A84C]/60 transition-colors min-h-[360px] text-white" style={{ background: `linear-gradient(135deg,${c1},${c2})` }}>
-        <img src="/ava-hero-padrao.jpg" alt="" className="absolute inset-0 w-full h-full object-cover opacity-25" />
+        <img src={capa ?? '/ava-hero-padrao.jpg'} alt="" className={`absolute inset-0 w-full h-full object-cover ${capa ? '' : 'opacity-25'}`} />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d1431] via-[#0d1431]/55 to-transparent" />
         <img src="/ficv-simbolo.png" alt="" className="absolute left-5 top-5 h-8 w-8 object-contain opacity-80" />
         {melhor && <span className={`absolute right-4 top-4 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${vig ? 'bg-emerald-400/90 text-[#0d1431]' : 'bg-white/20 text-white backdrop-blur'}`}>{melhor}</span>}

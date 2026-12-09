@@ -18,7 +18,7 @@ export const ordemAba = (a: string) => { const m = a.match(/^P(\d+)$/); if (m) r
 
 const ALIAS: Record<string, string> = { 'teologia-pres': 'teologia-presencial', djireito: 'direito' }
 const NOME_ALIAS: Record<string, string> = { 'teologia-presencial': 'Teologia Presencial', direito: 'Direito' }
-const NOMES_POS: Record<string, string> = { ECC: 'Pós em Educação Cristã Clássica', LC: 'Pós em Liderança Cristã', MIS: 'Pós em Missiologia Urbana', TNT: 'Pós em Teologia Bíblica e Exegética do NT' }
+export const NOMES_POS: Record<string, string> = { ECC: 'Pós em Educação Cristã Clássica', LC: 'Pós em Liderança Cristã', MIS: 'Pós em Missiologia Urbana', TNT: 'Pós em Teologia Bíblica e Exegética do NT' }
 
 const norm1 = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const grupoBase = norm1
@@ -50,4 +50,20 @@ export function grupoDoCurso(nome: string): { chave: string; nome: string; aba: 
   if (/^FICV\b/i.test(nomeLimpo)) return { chave: 'ficv-turmas', nome: 'FICV · turmas', aba: 'Geral', semestre: null }
   if (/semin[áa]rio vocacional|curso livre/i.test(nome)) return { chave: 'seminarios', nome: 'Seminários e cursos livres', aba: 'Geral', semestre: null }
   return { chave: 'outros', nome: 'Outros e legado', aba: 'Geral', semestre: nome.match(/^(\d{4}\.\d)/)?.[1] ?? null }
+}
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Chaves candidatas (as de `grupoDoCurso`) para o nome do curso como vem do Sponte ("Bacharelado Em Teologia - Ead", "Pós Graduação Em Liderança Cristã"). */
+export function chavesDoCursoSponte(nome: string): string[] {
+  const t = semAcento(nome)
+  if (/\bpos\b/.test(t)) {
+    const achadas: string[] = []
+    for (const [sigla, n] of Object.entries(NOMES_POS)) if (t.includes(semAcento(n.replace(/^Pós em /, '')).slice(0, 12))) achadas.push(`pos-${sigla.toLowerCase()}`)
+    if (t.includes('missiologia')) achadas.push('pos-mu')
+    return achadas
+  }
+  if (t.includes('direito')) return ['direito']
+  if (t.includes('psicologia')) return ['psicologia']
+  if (t.includes('teologia')) return /presencial|\bpres\b/.test(t) ? ['teologia-presencial'] : ['teologia-ead']
+  return []
 }
