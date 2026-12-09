@@ -151,7 +151,7 @@ export function AvaHome({ nome }: { nome: string }) {
                                 <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-24 min-h-[320px] sm:min-h-[460px] flex flex-col justify-end">
                   <p className="text-sm text-white/70">Olá{nome ? `, ${nome}` : ''}</p>
                   <span className="ava-mono text-[11px] sm:text-xs text-[#E9B64A] mt-4">Continuar assistindo</span>
-                  <h2 className="text-3xl sm:text-6xl font-extrabold leading-[1.05] tracking-tight mt-2 max-w-3xl">{destaque.titulo}</h2>
+                  <h2 className="text-3xl sm:text-6xl font-extrabold uppercase leading-[1.05] tracking-tight mt-2 max-w-3xl">{destaque.titulo}</h2>
                   <p className="text-sm sm:text-base text-white/80 mt-3">{[programaDe(destaque).label, destaque.periodo ? rotuloPeriodo(destaque.periodo) : '', `${pct(destaque)}% concluído`].filter(Boolean).join(' · ')}</p>
                   <div className="h-1 w-full max-w-md rounded-full bg-white/20 mt-4 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct(destaque)}%`, background: '#E9B64A' }} /></div>
                   <div className="flex flex-wrap items-center gap-3 mt-6">
@@ -192,7 +192,7 @@ function CartaoPrograma({ p }: { p: Programa }) {
       <Capa c={p.cursos[0]} className="aspect-[4/5] sm:aspect-[3/4]" />
       <div className="absolute inset-0 p-6 flex flex-col justify-end text-white">
         <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A]">{p.nivel}</span>
-        <h3 className="text-xl font-semibold leading-snug mt-2 line-clamp-2 h-[3.5rem]">{p.label}</h3>
+        <h3 className="text-xl font-semibold uppercase leading-snug mt-2 line-clamp-2 h-[3.5rem]">{p.label}</h3>
         <p className="text-sm text-white/75 mt-3 flex items-center gap-1">{p.cursos.length} disciplinas{pr > 0 ? ` · ${pr}% concluído` : ''} <ChevronRight className="w-3.5 h-3.5 ml-auto" /></p>
         <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed whitespace-pre-line mb-1 min-h-[3.9rem]">{periodoDisponivel(p.cursos).replace(' · ', '\n')}</p>
       </div>
@@ -217,7 +217,7 @@ function CartaoCurso({ c, className = '', grad = false }: { c: AvaCursoResumo; c
       {andamento && <span className="absolute top-3 right-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide bg-black/55 text-[#E0BF6A] border border-[#C9A84C]/40">Em andamento</span>}
       <div className="absolute inset-0 p-5 flex flex-col justify-end text-white">
         <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A] truncate">{rotulo}</span>
-        <h4 className="text-lg font-semibold leading-snug mt-2 line-clamp-2 h-[3.1rem]">{c.titulo}</h4>
+        <h4 className="text-lg font-semibold uppercase leading-snug mt-2 line-clamp-2 h-[3.1rem]">{c.titulo}</h4>
         <p className="text-sm mt-3" style={{ color: concluida ? '#E0BF6A' : 'rgba(255,255,255,.75)' }}>
           {c.total_aulas === 0 ? 'Sem videoaulas'
             : concluida ? `${c.total_aulas} de ${c.total_aulas} aulas assistidas`
@@ -333,7 +333,7 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
               <div>
-                <h2 className="text-3xl font-extrabold tracking-tight">{ativo.label}</h2>
+                <h2 className="text-3xl font-extrabold uppercase tracking-tight">{ativo.label}</h2>
                 {faixa(ativo.cursos) && <p className="text-sm text-[var(--ava-muted)] mt-1">{faixa(ativo.cursos)}</p>}
               </div>
               <div className="flex-1 min-w-[220px] max-w-md">
@@ -412,7 +412,7 @@ function DisciplinaItem({ c }: { c: AvaCursoResumo }) {
                   <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center text-sm font-bold" style={ok ? { background: 'rgba(34,197,94,.15)', color: '#16a34a' } : { background: 'var(--ava-text)', color: 'var(--ava-panel)' }}>{ok ? <Check className="w-4 h-4" strokeWidth={3} /> : i + 1}</span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-xs text-[var(--ava-muted)]">Unidade {i + 1} · {ok ? 'Concluída' : u.feitas > 0 ? 'Em andamento' : 'Liberada'}</span>
-                    <span className="block text-[15px] font-semibold leading-snug">{u.s.nome}</span>
+                    <span className="block text-[15px] font-semibold uppercase leading-snug">{u.s.nome}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-sm font-bold shrink-0">Acessar <ArrowRight className="w-4 h-4" /></span>
                 </Link>

@@ -344,7 +344,7 @@ function CartaoMatricula({ c, i, onGo, capa }: { c: CursoAgrupado; i: number; on
         {melhor && <span className={`absolute right-4 top-4 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${vig ? 'bg-emerald-400/90 text-[#0d1431]' : 'bg-white/20 text-white backdrop-blur'}`}>{melhor}</span>}
         <div className="absolute inset-0 p-6 flex flex-col justify-end">
           <span className="text-[10px] uppercase tracking-widest text-[#E0BF6A]">{/p[óo]s/i.test(c.nome) ? 'Pós-graduação' : 'Graduação'}</span>
-          <h3 className="text-xl font-semibold leading-snug mt-2 line-clamp-3">{c.nome}</h3>
+          <h3 className="text-xl font-semibold uppercase leading-snug mt-2 line-clamp-3">{c.nome}</h3>
           <p className="text-sm text-white/75 mt-3">{c.turmas.length} {c.turmas.length === 1 ? 'período' : 'períodos'}</p>
           <p className="text-xs text-white/60 mt-4 pt-3 border-t border-white/15 leading-relaxed min-h-[2.9rem]">{ini ? `Matrícula ${dt(ini)}` : ''}{fim ? `\nTérmino ${dt(fim)}` : ''}</p>
         </div>
