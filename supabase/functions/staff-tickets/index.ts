@@ -118,9 +118,15 @@ Deno.serve(async (req) => {
                 || t.atendente_id === caller.id
                 || !!(await db.from("ticket_queue_members").select("queue_id").eq("queue_id", t.queue_id).eq("profile_id", caller.id).maybeSingle()).data;
             if (!podeVer) return jsonRes({ error: "Você não tem acesso a este chamado." }, 403);
+            const { data: fila } = await db.from("ticket_queues").select("nome").eq("id", queueId).maybeSingle();
+            // Comercial não trabalha com chamado: vira lead na Entrada (com o histórico) e o chamado é encerrado
+            if (/^comercial$/i.test(fila?.nome ?? "")) {
+                const { data: r, error: cErr } = await db.rpc("ticket_enviar_comercial", { p_ticket_id: ticketId, p_user: caller.id });
+                if (cErr) return jsonRes({ error: cErr.message }, 500);
+                return jsonRes({ ok: true, queue_nome: fila?.nome ?? null, comercial: true, lead_id: r?.lead_id ?? null, acao: r?.acao ?? null });
+            }
             const { error: upErr } = await db.from("tickets").update({ queue_id: queueId, atendente_id: null, status: "aberto" }).eq("id", ticketId);
             if (upErr) return jsonRes({ error: upErr.message }, 500);
-            const { data: fila } = await db.from("ticket_queues").select("nome").eq("id", queueId).maybeSingle();
             return jsonRes({ ok: true, queue_nome: fila?.nome ?? null });
         }
 

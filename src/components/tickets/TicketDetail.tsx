@@ -627,7 +627,8 @@ export function TicketDetail({ ticket, onClose, alunoId, alunoNome }: Props) {
     const erroMsg = res.error ? await (res.error as any).context?.json?.().then((j: any) => j?.error).catch(() => null) : null
     if (res.error || res.data?.error) { showError(erroMsg ?? res.data?.error ?? res.error?.message ?? 'Não foi possível mudar a fila (sua sessão pode ter expirado). Recarregue a página e tente de novo.'); return }
     qc.invalidateQueries({ queryKey: ['tickets'] })
-    showSuccess(`Chamado enviado para a fila ${res.data?.queue_nome ?? queues.find(q => String(q.id) === queue_id)?.nome ?? ''}.`)
+    if ((res.data as any)?.comercial) showSuccess(`Enviado ao Comercial: lead #${(res.data as any).lead_id} ${(res.data as any).acao ?? 'na Entrada'}. Chamado encerrado.`)
+    else showSuccess(`Chamado enviado para a fila ${res.data?.queue_nome ?? queues.find(q => String(q.id) === queue_id)?.nome ?? ''}.`)
     // soltou o atendente (acima) → quem transferiu pode perder a visibilidade deste chamado
     // na mesma hora (RLS), então fecha o painel em vez de deixar uma tela quebrada/travada
     // tentando recarregar um chamado que não é mais dela.
