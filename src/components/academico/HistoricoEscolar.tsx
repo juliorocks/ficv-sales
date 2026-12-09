@@ -47,6 +47,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: boolean): Linha[] {
   const matriz = tipo === 'direito' ? MATRIZ_DIREITO : tipo === 'teologia' ? MATRIZ_TEOLOGIA : []
   const porChave = new Map<string, Linha>()
+  const semNota = new Map<string, { it: ItemOrigem; l: LinhaOrigem; pn: number | null }>()
   const alt = new Map<string, string>() // nota de disciplina ainda "cursando" no Sponte atual, para o aviso de revisão
   for (const it of itens) {
     const pn = it.aba.match(/^P(\d+)$/i)
@@ -56,8 +57,10 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
       // nota final: a média; sem ela (disciplina fechada no Sponte guarda só a nota lançada), a última nota
       const nota = (l.media ?? '').trim() || (l.notas ?? '').split(' · ').filter(Boolean).pop() || ''
       if (sit === 'CURS' && nota) { const mc = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null; alt.set(mc ? mc.nome : sa(l.disciplina), nota) }
-      if (!sit || sit === 'CURS' || (sit !== 'AE' && !nota)) continue
       const mat = matriz.length ? acharNaMatriz(l.disciplina, pn ? Number(pn[1]) : null, matriz) : null
+      // inscrita mas sem nota nem resultado (e fora da matriz, que já entra inteira como "a cursar"): consta no histórico em branco
+      if (!sit && (!nota || Number(nota.replace(',', '.')) === 0) && !l.moodle && !mat && !ehOptativa(l.disciplina)) { const ch0 = sa(l.disciplina); if (!semNota.has(ch0)) semNota.set(ch0, { it, l, pn: pn ? Number(pn[1]) : null }); continue }
+      if (!sit || sit === 'CURS' || (sit !== 'AE' && !nota)) continue
       if (ehOptativa(l.disciplina) && !mat) continue
       // reprovação de disciplina que não é da matriz (optativa sem o nome, duplicata com outro nome): não entra
       if (matriz.length && !mat && sit === 'RM') continue
@@ -80,6 +83,12 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
       if (melhor || empate) porChave.set(chave, nova)
     }
   }
+  semNota.forEach(({ it, l, pn }, k) => {
+    if (porChave.has(k)) return
+    porChave.set(k, { id: `${it.aba}|${l.chave}`, incluir: true, moodle: false, legado: !!l.legado, periodo: '', semestre: pn, semTxt: pn ? `${pn}° Semestre` : /^geral$/i.test(it.aba) ? '' : it.aba,
+      disciplina: tipo === 'teologia' ? l.disciplina : l.disciplina.toUpperCase(), docente: '', ch: '', freq: '', media: '', sit: '', calculada: false,
+      revisar: 'Inscrito(a) nesta disciplina, mas sem nota nem resultado registrados. Confira se deve constar e preencha C.H., docente e resultado.' })
+  })
   const lista = [...porChave.values()]
   // período só com o ano ("2022") adota o ano.semestre das outras disciplinas do mesmo semestre ("2022.1"); sem nenhum, deduz pela sequência (2022.1 -> 2022.2)
   const proximo = (p: string) => { const [a, s] = p.split('.').map(Number); return s === 1 ? `${a}.2` : `${a + 1}.1` }

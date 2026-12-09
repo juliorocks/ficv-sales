@@ -102,6 +102,27 @@ export function legadoParaModelos(linhas: Linha[]): { tipo: 'direito' | 'teologi
     g.item.linhas.push({ chave: `legado-calc-${g.item.linhas.length}-${norm(l.disciplina!)}`, disciplina: l.disciplina!, notas: '', media: String(nota).replace('.', ','), situacao: 'Aprovado', moodle: false, legado: true, calculada: true })
     grupos.set(k, g)
   })
+  // inscrito no Prime mas sem nenhuma nota (nem final, nem parcial): consta em branco
+  const jaTem = new Set([...finais, ...[...derivadas.keys()]])
+  const vazias = new Map<string, Linha>()
+  for (const l of linhas) {
+    if (l.fonte !== 'prime_parciais' || !l.disciplina || jaTem.has(norm(l.disciplina)) || vazias.has(norm(l.disciplina))) continue
+    const d: any = l.detalhes ?? {}
+    if (Object.values(d).some((v) => num(v) != null)) continue
+    vazias.set(norm(l.disciplina), l)
+  }
+  vazias.forEach((l) => {
+    const txt = `${l.curso ?? ''} ${l.turma ?? ''}`
+    const tipo = /direito|\bdir\b/i.test(txt) ? 'direito' : /teologia|\bteo\b/i.test(txt) ? 'teologia' : null
+    if (!tipo) return
+    const pm = (l.turma ?? '').match(/\bP(\d+)\b/i)
+    const aba = pm ? `P${pm[1]}` : 'Geral'
+    const m = (l.turma ?? '').match(/(20\d\d)[./](\d)/)
+    const k = `${tipo}|${aba}|${m ? `${m[1]}.${m[2]}` : ''}`
+    const g = grupos.get(k) ?? { tipo, item: { semestre: m ? `${m[1]}.${m[2]}` : null, aba, linhas: [] } }
+    g.item.linhas.push({ chave: `legado-vazia-${g.item.linhas.length}`, disciplina: l.disciplina!, notas: '', media: null, situacao: null, moodle: false, legado: true })
+    grupos.set(k, g)
+  })
   const out = new Map<'direito' | 'teologia', ItemOrigem[]>()
   grupos.forEach((g) => out.set(g.tipo, [...(out.get(g.tipo) ?? []), g.item]))
   return [...out].map(([tipo, itens]) => ({ tipo, itens }))
