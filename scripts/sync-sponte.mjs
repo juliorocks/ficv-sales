@@ -369,11 +369,12 @@ async function syncMoodle(limite = 500) {
         const r = await get(`ac_moodle_usuarios?select=aluno_id,sincronizado_em&limit=1000&offset=${off}&order=aluno_id`);
         r.forEach(x => feitos.set(x.aluno_id, Date.parse(x.sincronizado_em))); if (r.length < 1000) break;
     }
-    const velho = Date.now() - 3 * 864e5;
+    const velho = process.env.MOODLE_RELER_TUDO ? Date.now() + 864e5 : Date.now() - 3 * 864e5;
     const fila = todos.filter(a => !feitos.has(a.aluno_id)).concat(todos.filter(a => feitos.has(a.aluno_id) && feitos.get(a.aluno_id) < velho)).slice(0, limite);
     console.log(`  ${todos.length} alunos com e-mail, ${fila.length} a ler agora`);
     const ts = (v) => (v ? new Date(v * 1000).toISOString() : null);
     let us = [], cs = [], n = 0;
+    const infoCurso = new Map();
     const grava = async () => { n += us.length; await pgUpsert('ac_moodle_usuarios', us, 'aluno_id'); await pgUpsert('ac_moodle_cursos', cs, 'aluno_id,curso_id'); us = []; cs = []; };
     for (const a of fila) {
         try {
@@ -384,7 +385,19 @@ async function syncMoodle(limite = 500) {
                 const [cursos, notas] = await Promise.all([call('core_enrol_get_users_courses', { userid: u.id }), call('gradereport_overview_get_course_grades', { userid: u.id })]);
                 const nota = new Map((notas?.grades ?? []).map(g => [g.courseid, g.grade]));
                 us.push({ aluno_id: a.aluno_id, moodle_user_id: u.id, usuario: u.username ?? null, primeiro_acesso: ts(u.firstaccess), ultimo_acesso: ts(u.lastaccess), suspenso: !!u.suspended, encontrado: true, sincronizado_em: agora });
-                for (const c of Array.isArray(cursos) ? cursos : []) cs.push({ aluno_id: a.aluno_id, curso_id: c.id, nome: c.fullname, inicio: ts(c.startdate), fim: ts(c.enddate), progresso: c.progress ?? null, concluido: !!c.completed, ultimo_acesso: ts(c.lastaccess), nota_final: (nota.get(c.id) && nota.get(c.id) !== '-') ? nota.get(c.id) : null, sincronizado_em: agora });
+                // Curso que já saiu das inscrições (ex.: P1 de 2025.2) some de core_enrol_get_users_courses, mas a nota segue no relatório: buscar o curso pelo id
+                const vistos = new Set((Array.isArray(cursos) ? cursos : []).map(c => c.id));
+                const faltam = (notas?.grades ?? []).filter(g => !vistos.has(g.courseid) && g.grade && g.grade !== '-').map(g => g.courseid);
+                const extras = [];
+                if (faltam.length) {
+                    const novos = faltam.filter(id => !infoCurso.has(id));
+                    if (novos.length) {
+                        const r = await call('core_course_get_courses', Object.fromEntries(novos.map((id, i) => [`options[ids][${i}]`, id])));
+                        for (const c of Array.isArray(r) ? r : []) infoCurso.set(c.id, c);
+                    }
+                    for (const id of faltam) { const c = infoCurso.get(id); if (c) extras.push({ id, fullname: c.fullname, startdate: c.startdate, enddate: c.enddate, progress: null, completed: false, lastaccess: null }); }
+                }
+                for (const c of [...(Array.isArray(cursos) ? cursos : []), ...extras]) cs.push({ aluno_id: a.aluno_id, curso_id: c.id, nome: c.fullname, inicio: ts(c.startdate), fim: ts(c.enddate), progresso: c.progress ?? null, concluido: !!c.completed, ultimo_acesso: ts(c.lastaccess), nota_final: (nota.get(c.id) && nota.get(c.id) !== '-') ? nota.get(c.id) : null, sincronizado_em: agora });
             }
         } catch (e) { console.error(`  aluno ${a.aluno_id}: ${e.message}`); }
         if (us.length >= 50) await grava();
