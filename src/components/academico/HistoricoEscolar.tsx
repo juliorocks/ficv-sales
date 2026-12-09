@@ -62,7 +62,9 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
       if (/atividades? complementar/i.test(l.disciplina) || (tipo === 'direito' && !mat)) continue
       // inscrita mas sem nota nem resultado (e fora da matriz, que já entra inteira como "a cursar"): consta no histórico em branco
       if (!sit && (!nota || Number(nota.replace(',', '.')) === 0) && !l.moodle && !mat && !ehOptativa(l.disciplina)) { const ch0 = sa(l.disciplina); if (!semNota.has(ch0)) semNota.set(ch0, { it, l, pn: pn ? Number(pn[1]) : null }); continue }
-      if (!sit || sit === 'CURS' || (sit !== 'AE' && !nota)) continue
+      // situação oficial do Sponte (aprovado/reprovado) vale mesmo sem nota lançada (ex.: TCC); calculada, Moodle e histórico anterior precisam de nota
+      const oficialSemNota = !nota && (sit === 'AP' || sit === 'RM') && !l.moodle && !l.calculada && !l.legado
+      if (!sit || sit === 'CURS' || (sit !== 'AE' && !nota && !oficialSemNota)) continue
       if (ehOptativa(l.disciplina) && !mat) continue
       // reprovação de disciplina que não é da matriz (optativa sem o nome, duplicata com outro nome): não entra
       if (matriz.length && !mat && sit === 'RM') continue

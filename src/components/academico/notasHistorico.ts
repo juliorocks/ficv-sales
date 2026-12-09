@@ -25,6 +25,9 @@ export const situacaoCalculada = (media: string | null, fechado: boolean) => {
 }
 
 
+// turma antiga do Sponte sem hífens ("Teologia Pres 2020.1"): o período está no próprio nome
+const periodoDoNome = (turma: string): string | null => { const m = turma.match(/\b(20\d\d)[./]([12])\b/); return m ? `${m[1]}.${m[2]}` : null }
+
 export function itensDeNotas(h: any[], moodle: any[], matriculas: any[]): ItemAgr<TurmaNota>[] {
   const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
   const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
@@ -83,11 +86,11 @@ export function modelosDeHistorico(itens: ItemAgr<TurmaNota>[], legadoModelos: {
   const tNota = (c: any) => (c?.nota_final ?? null)
   const modelos = new Map<string, { modelo: ModeloHistorico; itens: ItemOrigem[] }>()
   for (const i of itens) {
-    const tipo = /direito|djireito/i.test(i.curso) ? 'direito' : /teologia/i.test(i.curso) ? 'teologia' : 'generico'
+    const tipo = /direito|djireito/i.test(i.curso) ? 'direito' : /teologia|\bteo\b/i.test(i.curso) ? 'teologia' : 'generico'
     const chave = tipo === 'generico' ? i.curso.toLowerCase() : tipo
     const curso = tipo === 'direito' ? 'Bacharelado em Direito' : tipo === 'teologia' ? 'Bacharelado em Teologia' : i.curso
     const g = modelos.get(chave) ?? { modelo: { tipo, curso } as ModeloHistorico, itens: [] }
-    g.itens.push({ semestre: i.semestre, aba: i.aba, linhas: i.dado.linhas }); modelos.set(chave, g)
+    g.itens.push({ semestre: i.semestre ?? periodoDoNome(i.dado.turma), aba: i.aba, linhas: i.dado.linhas }); modelos.set(chave, g)
   }
   // histórico anterior (Prime e Sponte antigo) entra só no histórico escolar, não na tabela da tela
   for (const lm of legadoModelos) {
