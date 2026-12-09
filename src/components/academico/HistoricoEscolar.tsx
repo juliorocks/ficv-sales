@@ -135,7 +135,24 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
   return out
 }
 
-export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
+/** Histórico completo: toda disciplina da matriz que o aluno ainda não cursou entra em branco (sem período, nota e situação), para ele ver o que falta. */
+export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: boolean): Linha[] {
+  const matriz = tipo === 'direito' ? MATRIZ_DIREITO : tipo === 'teologia' ? MATRIZ_TEOLOGIA : []
+  if (!matriz.length) return base
+  const tem = new Map<string, number>()
+  for (const l of base) { const k = acharNaMatriz(l.disciplina, l.semestre, matriz)?.nome ?? sa(l.disciplina); tem.set(k, (tem.get(k) ?? 0) + 1) }
+  const out = [...base]
+  for (const m of matriz) {
+    const n = tem.get(m.nome) ?? 0
+    if (n > 0) { tem.set(m.nome, n - 1); continue }
+    const ch = ead && m.ead?.ch != null ? m.ead.ch : m.ch
+    out.push({ id: `pendente|${m.semestre}|${m.nome}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: '', semestre: m.semestre, semTxt: `${m.semestre}° Semestre`,
+      disciplina: tipo === 'teologia' ? m.nome : m.nome.toUpperCase(), docente: (ead && m.ead?.docente) || m.docente || '', ch: String(ch), freq: '', media: '', sit: '' })
+  }
+  return out
+}
+
+export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || (a.periodo || '~').localeCompare(b.periodo || '~') || a.disciplina.localeCompare(b.disciplina))
 
 function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
   const hoje = new Date()
@@ -186,7 +203,7 @@ ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></
 
 export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFechar }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void }) {
   const { tipo } = modelo
-  const gerar = (usa: boolean, e: boolean) => comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e)
+  const gerar = (usa: boolean, e: boolean) => comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e)
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
   const [usaManual, setUsaManual] = useState(!!manual)
   const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
@@ -214,7 +231,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
     ...(primeiro ? { ano: primeiro } : {}),
   })
   const incl = linhas.filter((l) => l.incluir)
-  const totalAuto = useMemo(() => String(incl.filter((l) => l.sit !== 'CURS').reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
+  const totalAuto = useMemo(() => String(incl.filter((l) => l.sit && l.sit !== 'CURS').reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
   const total = f.totalManual || totalAuto
   // C.R.A = média das notas ponderada pela carga horária (todas as disciplinas com nota numérica; conferido contra o 9,1 do Felipe)
   const craAuto = useMemo(() => {
