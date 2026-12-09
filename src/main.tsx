@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import App from './App'
 import { AgentReportPage } from './components/AgentReport'
 import { AlunoPortalPage } from './components/tickets/AlunoPortalPage'
@@ -41,14 +41,13 @@ const AvaPage = React.lazy(() =>
 // o admin gerou o código (achado ao vivo 08/10: snippet gerado em portal.ficv.edu.br/connect caía
 // no catch-all do portal, que não tem a rota /f e renderizava o login do aluno no lugar do form).
 const isPortalHost = /^portal\./i.test(window.location.hostname)
-const isCrmPath = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula|verificar)(\/|$)/.test(window.location.pathname)
+const CRM_PATH = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula|verificar)(\/|$)/
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-    <React.StrictMode>
-        <ErrorBoundary>
-            <AuthProvider>
-            <BrowserRouter>
-                {isPortalHost && !isCrmPath ? (
+// decidido a cada navegação (não só ao carregar): assim /aluno ↔ /ava troca sem recarregar a página
+function Rotas() {
+    const { pathname } = useLocation()
+    const isCrmPath = CRM_PATH.test(pathname)
+    return isPortalHost && !isCrmPath ? (
                 <Routes>
                     <Route path="/*" element={<AlunoPortalPage />} />
                 </Routes>
@@ -66,7 +65,15 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                     <Route path="/f/:slug" element={<Suspense fallback={null}><PublicMarketingFormPage /></Suspense>} />
                     <Route path="/*" element={<App />} />
                 </Routes>
-                )}
+    )
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+        <ErrorBoundary>
+            <AuthProvider>
+            <BrowserRouter>
+                <Rotas />
             </BrowserRouter>
             </AuthProvider>
         </ErrorBoundary>

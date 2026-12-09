@@ -281,7 +281,7 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-12 sm:pb-20 min-h-[360px] sm:min-h-[500px] flex flex-col">
           {temOutros
             ? <Link to="/ava" className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> Meus cursos</Link>
-            : <a href="/aluno" className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> Portal do Aluno</a>}
+            : <Link to="/aluno" className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> Portal do Aluno</Link>}
           <div className="mt-auto pt-10 max-w-2xl">
           <p className="ava-mono text-[13px] sm:text-sm text-white/80">{atual.nivel} em</p>
           <h1 className="text-4xl sm:text-6xl font-extrabold uppercase leading-[1.02] tracking-tight mt-2">{atual.label}</h1>
@@ -325,7 +325,7 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
           <button key={k} onClick={() => setAba(k)} className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] whitespace-nowrap font-semibold"
             style={aba === k ? { borderColor: 'var(--ava-text)', color: 'var(--ava-text)' } : { borderColor: 'transparent', color: 'var(--ava-soft)' }}><Ic className="w-[18px] h-[18px]" /> {t}</button>
         ))}
-        <a href="/aluno?aba=notas" className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] border-transparent whitespace-nowrap font-semibold text-[var(--ava-soft)] hover:text-[var(--ava-text)]"><ListChecks className="w-[18px] h-[18px]" /> Mural de notas</a>
+        <Link to="/aluno?aba=notas" className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] border-transparent whitespace-nowrap font-semibold text-[var(--ava-soft)] hover:text-[var(--ava-text)]"><ListChecks className="w-[18px] h-[18px]" /> Mural de notas</Link>
       </div>
 
       {aba === 'disc' && ativo && (
