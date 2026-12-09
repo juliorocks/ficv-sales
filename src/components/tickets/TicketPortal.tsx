@@ -434,7 +434,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   const [notasFoco, setNotasFoco] = useState<NotasFoco | null>(null)
   const navigate = useNavigate()
   const ava = useQuery({ queryKey: ['ava-acesso-portal', alunoId], queryFn: () => avaCall<{ liberado: boolean }>('acesso'), staleTime: 300_000, retry: 0 })
-  const irPara = (t: PortalTab) => { if (t === 'estudos') { navigate('/ava'); return } setNotasFoco(null); setTab(t); window.scrollTo({ top: 0 }) }
+  const irPara = (t: PortalTab) => { if (t === 'estudos') { window.location.assign('/ava'); return } setNotasFoco(null); setTab(t); window.scrollTo({ top: 0 }) }
   const [showNew, setShowNew] = useState(false)
   const [selected, setSelected] = useState<Ticket | null>(null)
   const [search, setSearch] = useState('')

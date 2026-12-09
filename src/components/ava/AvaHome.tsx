@@ -277,7 +277,9 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
         <img src={capa ?? HERO_PADRAO} alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0" style={{ background: capa ? 'linear-gradient(90deg,rgba(13,20,49,.95) 0%,rgba(13,20,49,.7) 42%,rgba(13,20,49,.15) 100%)' : 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-12 sm:pb-20 min-h-[360px] sm:min-h-[500px] flex flex-col">
-          <Link to={temOutros ? '/ava' : '/aluno'} className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> {temOutros ? 'Meus cursos' : 'Portal do Aluno'}</Link>
+          {temOutros
+            ? <Link to="/ava" className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> Meus cursos</Link>
+            : <a href="/aluno" className="inline-flex items-center gap-1 text-sm text-white/80 hover:text-white -ml-1 py-1 self-start"><ChevronLeft className="w-5 h-5" /> Portal do Aluno</a>}
           <div className="mt-auto pt-10 max-w-2xl">
           <p className="ava-mono text-[13px] sm:text-sm text-white/80">{atual.nivel} em</p>
           <h1 className="text-4xl sm:text-6xl font-extrabold uppercase leading-[1.02] tracking-tight mt-2">{atual.label}</h1>
@@ -321,7 +323,7 @@ function Programa({ atual, periodos, temOutros, destaque, capas }: { atual: Prog
           <button key={k} onClick={() => setAba(k)} className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] whitespace-nowrap font-semibold"
             style={aba === k ? { borderColor: 'var(--ava-text)', color: 'var(--ava-text)' } : { borderColor: 'transparent', color: 'var(--ava-soft)' }}><Ic className="w-[18px] h-[18px]" /> {t}</button>
         ))}
-        <Link to="/aluno?aba=notas" className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] border-transparent whitespace-nowrap font-semibold text-[var(--ava-soft)] hover:text-[var(--ava-text)]"><ListChecks className="w-[18px] h-[18px]" /> Mural de notas</Link>
+        <a href="/aluno?aba=notas" className="inline-flex items-center gap-2 pb-3 -mb-px border-b-[3px] border-transparent whitespace-nowrap font-semibold text-[var(--ava-soft)] hover:text-[var(--ava-text)]"><ListChecks className="w-[18px] h-[18px]" /> Mural de notas</a>
       </div>
 
       {aba === 'disc' && ativo && (

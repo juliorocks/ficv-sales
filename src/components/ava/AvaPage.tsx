@@ -42,7 +42,7 @@ function Acesso({ userId }: { userId: string }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [refreshing, setRefreshing] = useState(false)
-  const irPara = (t: PortalTab) => { if (t === 'estudos') navigate('/ava'); else navigate(`/aluno?aba=${t}`) }
+  const irPara = (t: PortalTab) => { if (t === 'estudos') navigate('/ava'); else window.location.assign(`/aluno?aba=${t}`) }
   const atualizar = async () => { setRefreshing(true); await qc.invalidateQueries().catch(() => {}); setTimeout(() => setRefreshing(false), 400) }
   const acesso = useQuery({ queryKey: ['ava-acesso', userId], queryFn: () => avaCall<{ liberado: boolean }>('acesso') })
   const nome = useQuery({

@@ -133,7 +133,7 @@ function agruparCursos(ms: Matricula[]): CursoAgrupado[] {
 /** Foto do aluno no Sponte (só ~7% têm); cache longo — a foto quase não muda e vem pesada (base64).
  * Na visão do atendente (targetAlunoId) nem busca — staff-tickets não expõe essa ação; o Avatar
  * já cai nas iniciais sem foto. */
-function useFoto() {
+export function useFoto() {
   const { targetAlunoId } = useContext(Ctx)
   return useQuery<string | null>({
     queryKey: ['aluno-foto', targetAlunoId ?? 'self'],
@@ -143,7 +143,7 @@ function useFoto() {
 }
 
 /** Foto redonda; sem foto (ou se ela falhar ao carregar), as iniciais do nome. */
-function AvatarEditavel({ nome, src, size, light }: { nome: string; src?: string | null; size: number; light?: boolean }) {
+export function AvatarEditavel({ nome, src, size, light }: { nome: string; src?: string | null; size: number; light?: boolean }) {
   const { targetAlunoId, readOnly } = useContext(Ctx)
   const qc = useQueryClient()
   const [salvando, setSalvando] = useState(false)

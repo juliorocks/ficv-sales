@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, BookOpen, GraduationCap, Home, LogOut, Moon, RefreshCw, Sun, UserRound, Ticket as TicketIcon, Wallet } from 'lucide-react'
 import { InstallAppButton } from '../tickets/InstallAppBanner'
+import { PortalPerfil } from './PortalPerfil'
 
 export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'estudos'
 
@@ -41,8 +42,7 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
     { id: 'financeiro', label: 'Financeiro', icon: Wallet },
     { id: 'notas', label: 'Notas', icon: BookOpen },
     { id: 'chamados', label: 'Chamados', icon: TicketIcon, badge: aguardando },
-    { id: 'cadastro', label: 'Cadastro', icon: UserRound, badge: 0 },
-    ...(mostrarEstudos ? [{ id: 'estudos', label: 'Estudos', icon: GraduationCap, badge: 0 }] : []),
+        ...(mostrarEstudos ? [{ id: 'estudos', label: 'AVA', icon: GraduationCap, badge: 0 }] : []),
   ] as { id: PortalTab; label: string; icon: typeof Home; badge?: number }[]
 
   return (
@@ -67,6 +67,7 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
             {escuro ? <Sun className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> : <Moon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}
           </button>
           <InstallAppButton />
+          <PortalPerfil />
           <button onClick={onRefresh} disabled={refreshing} aria-label="Atualizar" className="flex items-center gap-1.5 text-xs text-[#8A8A9A] hover:text-[#F0EDE8] transition-colors">
             <RefreshCw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> <span className="hidden sm:inline">Atualizar</span>
           </button>

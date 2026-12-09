@@ -37,6 +37,15 @@ Deno.serve(async (req) => {
     // Meu Cadastro: matrículas feitas pelo nosso fluxo (sem Sponte) e o contrato assinado. Não depende do Sponte.
     {
         const b0 = await req.clone().json().catch(() => ({}));
+        if (b0.action === "cadastro_editar") {
+            const email = String(b0.email ?? "").trim().toLowerCase();
+            const tel = String(b0.telefone ?? "").replace(/\D/g, "");
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return j({ error: "E-mail inválido." }, 400);
+            if (tel && (tel.length < 10 || tel.length > 13)) return j({ error: "Telefone inválido. Use DDD + número." }, 400);
+            const { data: ok, error } = await db.from("alunos").update({ email: email || null, telefone: tel || null }).eq("id", aluno.id).select("id");
+            if (error || !ok?.length) return j({ error: "Não foi possível salvar agora." }, 500);
+            return j({ ok: true, email: email || null, telefone: tel || null });
+        }
         if (b0.action === "cadastro" || b0.action === "contrato_pdf") {
             const cpf = String(aluno.cpf ?? "").replace(/\D/g, "");
             if (cpf.length !== 11) return j({ matriculas: [] });
