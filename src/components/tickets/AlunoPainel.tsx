@@ -239,19 +239,23 @@ export function AlunoInicio({ onGo, onDeclaracao }: { onGo: (tab: 'financeiro' |
 
   return (
     <div className="space-y-4">
-      <div className="-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 px-4 sm:px-6 py-5 sm:py-6 rounded-b-2xl shadow-lg shadow-black/10 bg-gradient-to-br from-[#E2C878] to-[#C9A84C] flex items-center gap-4">
-        <AvatarEditavel nome={aluno.nome} src={foto.data} size={64} light />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs uppercase tracking-widest text-[#13161D]/60">Olá,</p>
-          <p className="text-xl font-bold text-[#13161D] leading-tight">{aluno.nome}</p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-2 text-xs text-[#13161D]/60">
-            {aluno.ra && <span>RA <b className="text-[#13161D]">{aluno.ra}</b></span>}
-            {aluno.situacao && (
-              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${/^ativ/i.test(aluno.situacao.trim()) ? 'bg-emerald-700/15 text-emerald-900' : 'bg-red-700/15 text-red-900'}`}>
-                {aluno.situacao}
-              </span>
-            )}
-            {aluno.email && <span className="break-all">{aluno.email}</span>}
+      <div className={`relative overflow-hidden text-white ${readOnly ? '-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 rounded-b-2xl' : 'left-1/2 -translate-x-1/2 w-screen -mt-4 sm:-mt-6'}`} style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
+        <img src="/ava-hero-padrao.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex items-center gap-5">
+          <AvatarEditavel nome={aluno.nome} src={foto.data} size={84} light />
+          <div className="min-w-0 flex-1">
+            <p className="ava-mono text-[11px] sm:text-xs text-[#E9B64A]">Olá,</p>
+            <p className="text-2xl sm:text-4xl font-extrabold leading-tight tracking-tight">{aluno.nome}</p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3 text-sm text-white/75">
+              {aluno.ra && <span>RA <b className="text-white">{aluno.ra}</b></span>}
+              {aluno.situacao && (
+                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${/^ativ/i.test(aluno.situacao.trim()) ? 'bg-emerald-400/20 text-emerald-200' : 'bg-red-400/20 text-red-200'}`}>
+                  {aluno.situacao}
+                </span>
+              )}
+              {aluno.email && <span className="break-all">{aluno.email}</span>}
+            </div>
           </div>
         </div>
       </div>

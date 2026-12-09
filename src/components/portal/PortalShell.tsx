@@ -5,6 +5,12 @@ import { InstallAppButton } from '../tickets/InstallAppBanner'
 export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'estudos'
 
 const CHAVE = 'ficv_portal_tema'
+const TITULOS: Partial<Record<PortalTab, [string, string]>> = {
+  financeiro: ['Financeiro', 'Parcelas, pagamentos e boletos.'],
+  notas: ['Notas', 'Suas notas, médias e faltas por período.'],
+  chamados: ['Chamados', 'Abra solicitações e acompanhe o atendimento.'],
+  cadastro: ['Cadastro', 'Seus dados e contratos de matrícula.'],
+}
 
 /** Tema claro/escuro do Portal (inclui o Ambiente de Estudos). Padrão: claro, como o Portal sempre foi. */
 export function usePortalTema() {
@@ -40,7 +46,7 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
   ] as { id: PortalTab; label: string; icon: typeof Home; badge?: number }[]
 
   return (
-    <div className="min-h-screen bg-[var(--bg-main)] overflow-x-clip">
+    <div className="min-h-screen ava-tema portal-novo bg-[var(--ava-bg)] text-[var(--ava-text)] overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-[rgba(255,255,255,.12)] bg-[#0d1431] px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img src="https://siteficv.vercel.app/images/test-logo.png" alt="FICV" className="h-8 sm:h-9 w-auto object-contain"
@@ -83,6 +89,18 @@ export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefr
           ))}
         </div>
       </nav>
+
+      {TITULOS[tab] && (
+        <section className="relative overflow-hidden text-white" style={{ background: 'linear-gradient(135deg,#18224f,#0d1431)' }}>
+          <img src="/ava-hero-padrao.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,rgba(13,20,49,.96) 0%,rgba(13,20,49,.82) 45%,rgba(13,20,49,.55) 100%)' }} />
+          <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+            <p className="ava-mono text-[11px] sm:text-xs text-[#E9B64A]">Portal do Aluno</p>
+            <h1 className="text-3xl sm:text-5xl font-extrabold uppercase tracking-tight leading-tight mt-2">{TITULOS[tab]![0]}</h1>
+            <p className="text-sm sm:text-base text-white/75 mt-2 max-w-xl">{TITULOS[tab]![1]}</p>
+          </div>
+        </section>
+      )}
 
       {children}
 

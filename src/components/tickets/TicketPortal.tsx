@@ -491,7 +491,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
       {tab === 'inicio' && !appInstalado && <InstallAppBanner />}
 
       {tab !== 'chamados' && (
-        <div className="p-4 sm:p-6 pb-28 sm:pb-6 max-w-3xl mx-auto">
+        <div className="p-4 sm:p-6 pb-28 sm:pb-6 max-w-5xl mx-auto">
           {tab === 'inicio' && <AlunoInicio onGo={(t, foco) => { setNotasFoco(t === 'notas' ? foco ?? null : null); setTab(t); window.scrollTo({ top: 0 }); if (t === 'chamados') setShowNew(true) }} onDeclaracao={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }} />}
           {tab === 'financeiro' && <AlunoFinanceiro />}
           {tab === 'notas' && <AlunoNotas foco={notasFoco} />}
@@ -499,7 +499,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
         </div>
       )}
 
-      {tab === 'chamados' && <div className="p-4 sm:p-6 pb-28 sm:pb-6 max-w-3xl mx-auto space-y-5 sm:space-y-6">
+      {tab === 'chamados' && <div className="p-4 sm:p-6 pb-28 sm:pb-6 max-w-5xl mx-auto space-y-5 sm:space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
