@@ -562,6 +562,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
   const manualDireito = (useHistoricoManual(alunoId).data ?? []).find((m) => m.curso === 'direito') ?? null
   const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
   const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
+  const vigentePorTurma = new Set(matriculas.filter((m) => /vigente/i.test(m.situacao ?? '')).map((m) => m.turma_id))
   const naoZero = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? null : v)
   const porTurma = new Map<string, any[]>()
   h.forEach((x) => porTurma.set(x.nome_turma ?? 'Sem turma', [...(porTurma.get(x.nome_turma ?? 'Sem turma') ?? []), x]))
@@ -581,7 +582,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
       const media = escala10(usaMoodle ? tNota(c) : x.media)
       const fechado = encerradaPorTurma.has(x.turma_id) || (usaMoodle && !!c?.concluido)
       const calc = !x.situacao ? situacaoCalculada(media, fechado) : null
-      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media, exame: escala10(naoZero(x.exame_final)), faltas: x.faltas, situacao: x.situacao ?? calc ?? (usaMoodle ? 'Nota do Moodle' : null), calculada: !!calc, moodle: !!usaMoodle && !calc }
+      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media, exame: escala10(naoZero(x.exame_final)), faltas: x.faltas, situacao: x.situacao ?? calc ?? (usaMoodle ? 'Nota do Moodle' : !sponteNotas && !x.media && vigentePorTurma.has(x.turma_id) ? 'Cursando' : null), calculada: !!calc, moodle: !!usaMoodle && !calc }
     })
     itens.push({ dado: { turma, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
   }

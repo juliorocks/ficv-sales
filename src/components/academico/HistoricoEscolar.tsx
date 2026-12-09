@@ -106,7 +106,7 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
  */
 export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHistorico['tipo'], ead: boolean): Linha[] {
   const matriz = tipo === 'direito' ? MATRIZ_DIREITO : tipo === 'teologia' ? MATRIZ_TEOLOGIA : []
-  const cands: { pn: number | null; periodo: string; disciplina: string; chave: string; mat: ReturnType<typeof acharNaMatriz> | null }[] = []
+  const cands: { pn: number | null; aba: string; periodo: string; disciplina: string; chave: string; mat: ReturnType<typeof acharNaMatriz> | null }[] = []
   for (const it of itens) {
     const pn = it.aba.match(/^P(\d+)$/i)
     for (const l of it.linhas) {
@@ -114,7 +114,7 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
       const n = pn ? Number(pn[1]) : null
       const mat = matriz.length ? acharNaMatriz(l.disciplina, n, matriz) : null
       if (ehOptativa(l.disciplina) && !mat) continue
-      cands.push({ pn: n, periodo: it.semestre ?? '', disciplina: l.disciplina, chave: mat ? mat.nome : sa(l.disciplina), mat })
+      cands.push({ pn: n, aba: it.aba, periodo: it.semestre ?? '', disciplina: l.disciplina, chave: mat ? mat.nome : sa(l.disciplina), mat })
     }
   }
   const maior = Math.max(-1, ...cands.map((c) => c.pn ?? -1))
@@ -127,7 +127,7 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
     const ch = ead && c.mat?.ead?.ch != null ? c.mat.ead.ch : c.mat?.ch
     const semNum = c.pn ?? c.mat?.semestre ?? null
     out.push({
-      id: `cursando|${c.chave}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: c.periodo, semestre: semNum, semTxt: semNum ? `${semNum}° Semestre` : '',
+      id: `cursando|${c.chave}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: c.periodo, semestre: semNum, semTxt: semNum ? `${semNum}° Semestre` : /^geral$/i.test(c.aba) ? '' : c.aba,
       disciplina: tipo === 'teologia' ? (c.mat?.nome ?? c.disciplina) : (c.mat?.nome ?? c.disciplina).toUpperCase(),
       docente: (ead && c.mat?.ead?.docente) || c.mat?.docente || '', ch: ch != null ? String(ch) : '', freq: '', media: '', sit: 'CURS',
     })
@@ -140,7 +140,7 @@ export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre
 function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
   const hoje = new Date()
   if (tipo !== 'direito') return htmlTeologia(d, linhas, hoje, rodape)
-  const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${l.semestre ? `${l.semestre}° Semestre` : ''}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
+  const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${l.semestre ? `${l.semestre}° Semestre` : esc(l.semTxt)}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico acadêmico - ${esc(d.nome)}</title><style>
 @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#000;margin:0}
 .t{text-align:center}.t h1{font-size:15px;margin:6px 0 2px}.t p{margin:1px 0;font-size:10px}.h2{text-align:center;font-weight:700;text-decoration:underline;font-size:13px;margin:12px 0 10px}
