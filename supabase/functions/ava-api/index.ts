@@ -35,12 +35,24 @@ Deno.serve(async (req) => {
     const { data: aluno } = await db.from("alunos").select("email, nome").eq("id", user.id).maybeSingle();
     const nomeCurto = (() => { const p = String(aluno?.nome ?? "Aluno").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]; })();
 
+    /** inscrição no Moodle com cache (a consulta leva ~2 s): vale 15 min; se o Moodle falhar, usa o cache vencido */
+    async function inscricaoMoodle(): Promise<Awaited<ReturnType<typeof moodleCourses>>> {
+        const { data: ch } = await db.from("ava_moodle_inscricao").select("moodle_uid, cursos, atualizado_em").eq("aluno_id", user!.id).maybeSingle();
+        const idade = ch ? Date.now() - new Date(ch.atualizado_em).getTime() : Infinity;
+        if (ch && idade < 15 * 60_000) return ch.cursos as Awaited<ReturnType<typeof moodleCourses>>;
+        const uid = await moodleUserId(aluno?.email ?? null);
+        const lista = uid ? await moodleCourses(uid) : [];
+        if (uid && lista.length) {
+            await db.from("ava_moodle_inscricao").upsert({ aluno_id: user!.id, moodle_uid: uid, cursos: lista, atualizado_em: new Date().toISOString() });
+            return lista;
+        }
+        return ch ? (ch.cursos as Awaited<ReturnType<typeof moodleCourses>>) : [];
+    }
+
     /** ids (ava_cursos.moodle_id) em que o aluno está inscrito; null = todos */
     async function inscritos(real = false): Promise<Set<number> | null> {
         if (verTodos && !real) return null;
-        const uid = await moodleUserId(aluno?.email ?? null);
-        if (!uid) return new Set();
-        moodleLista = await moodleCourses(uid);
+        moodleLista = await inscricaoMoodle();
         return new Set(moodleLista.map((c) => c.id));
     }
     let moodleLista: Awaited<ReturnType<typeof moodleCourses>> = [];
@@ -114,9 +126,10 @@ Deno.serve(async (req) => {
 
         // traz do Moodle o que o aluno já concluiu (rótulos com vídeo e provas); roda em lotes, uma vez por disciplina
         if (action === "sincronizar_moodle") {
-            const uid = await moodleUserId(aluno?.email ?? null);
+            const meus = new Set((await inscricaoMoodle()).map((c) => c.id));
+            const { data: chu } = await db.from("ava_moodle_inscricao").select("moodle_uid").eq("aluno_id", user.id).maybeSingle();
+            const uid = chu?.moodle_uid as number | undefined;
             if (!uid) return j({ restantes: 0, importadas: 0 });
-            const meus = new Set((await moodleCourses(uid)).map((c) => c.id));
             const { data: cs } = await db.from("ava_cursos").select("id, moodle_id").in("moodle_id", [...meus]);
             const { data: feitos } = await db.from("ava_moodle_sync").select("curso_id").eq("aluno_id", user.id);
             const ja = new Set((feitos ?? []).map((f: any) => f.curso_id));
