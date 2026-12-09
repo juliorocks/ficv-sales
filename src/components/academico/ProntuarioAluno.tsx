@@ -20,10 +20,11 @@ import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { LegadoRevisao } from './LegadoRevisao'
+import { itensDeNotas, modelosDeHistorico, type LinhaNota, type TurmaNota } from './notasHistorico'
 import { DocumentosAluno } from './DocumentosAluno'
 import { DocumentosEmitidos } from '../documentos/DocumentosEmitidos'
 import { HistoricoAnterior, legadoParaModelos, useHistoricoLegado } from './HistoricoAnterior'
-import { HistoricoEscolar, useHistoricoManual, type ItemOrigem, type ModeloHistorico } from './HistoricoEscolar'
+import { HistoricoEscolar, useHistoricoManual, type ItemOrigem, type LinhaOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
 export type AbaProntuario = 'resumo' | 'notas' | 'moodle' | 'ava' | 'financeiro' | 'atendimento'
@@ -534,99 +535,14 @@ function Resumo({ d, alunoId }: { d: any; alunoId: number }) {
   )
 }
 
-const semAcento = (t: string) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^\s*\d+\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim()
-/** Sponte guarda 0–100 em parte dos lançamentos e o Moodle 0–10: tudo aparece de 0 a 10 (mesma regra do Portal: acima de 10 divide por 10). */
-const escala10 = (v: any): string | null => {
-  if (v == null || String(v).trim() === '') return null
-  const n = Number(String(v).replace(/\./g, '').replace(',', '.'))
-  if (!Number.isFinite(n)) return String(v)
-  return (n > 10 ? n / 10 : n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
-}
-type LinhaNota = { calculada?: boolean; chave: string; disciplina: string; notas: string; media: string | null; exame: string | null; faltas: string | null; situacao: string | null; moodle: boolean }
-type TurmaNota = { turma: string; semestre: string | null; linhas: LinhaNota[] }
-
-/** Histórico do Sponte completado com o Moodle: período sem boletim no Sponte entra pelos cursos do Moodle, e disciplina sem nota no Sponte ganha a nota final do Moodle. */
-const MEDIA_APROVACAO = 7
-const numNota = (v: string | null) => { if (v == null) return null; const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : null }
-/** Situação calculada pela média (7,0), só para período encerrado ou curso do Moodle concluído; fora disso fica sem situação. */
-const situacaoCalculada = (media: string | null, fechado: boolean) => {
-  const n = numNota(media)
-  if (!fechado || n == null) return null
-  return n >= MEDIA_APROVACAO ? 'Aprovado' : 'Reprovado'
-}
-
 function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle: any[]; matriculas: any[]; cadastro: any; alunoId: number }) {
   const [modeloAberto, setModeloAberto] = useState<string | null>(null)
   const legado = useHistoricoLegado(alunoId).data
   const legadoModelos = legadoParaModelos(legado ?? [])
   const manualDireito = (useHistoricoManual(alunoId).data ?? []).find((m) => m.curso === 'direito') ?? null
-  const encerradaPorTurma = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => m.turma_id))
-  const encerradaPorPeriodo = new Set(matriculas.filter((m) => /encerrad/i.test(m.situacao ?? '')).map((m) => { const t = parteNome(m.nome_turma ?? ''); return `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}` }))
-  const vigentePorTurma = new Set(matriculas.filter((m) => /vigente/i.test(m.situacao ?? '')).map((m) => m.turma_id))
-  const naoZero = (v: any) => (v == null || Number(String(v).replace(',', '.')) === 0 ? null : v)
-  const porTurma = new Map<string, any[]>()
-  h.forEach((x) => porTurma.set(x.nome_turma ?? 'Sem turma', [...(porTurma.get(x.nome_turma ?? 'Sem turma') ?? []), x]))
-  const mo = new Map<string, any>() // curso|aba|semestre|disciplina -> curso do Moodle
-  const moItens = moodle.map((c) => ({ c, t: parteNome(c.nome) })).filter((x) => x.t.aba !== 'Geral' && x.t.resto)
-  moItens.forEach(({ c, t }) => mo.set(`${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(t.resto)}`, c))
-  const usados = new Set<string>()
-  const tNota = (c: any) => (c?.nota_final ?? null)
-  const itens: ItemAgr<TurmaNota>[] = []
-  for (const [turma, ds] of porTurma) {
-    const t = parteNome(turma)
-    const linhas = ds.map((x): LinhaNota => {
-      const k = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(x.disciplina)}`
-      const sponteNotas = [x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).map(escala10).join(' · ')
-      const c = mo.get(k); usados.add(k)
-      const usaMoodle = !sponteNotas && !x.media && tNota(c)
-      const media = escala10(usaMoodle ? tNota(c) : x.media)
-      const fechado = encerradaPorTurma.has(x.turma_id) || (usaMoodle && !!c?.concluido)
-      const calc = !x.situacao ? situacaoCalculada(media, fechado) : null
-      return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media, exame: escala10(naoZero(x.exame_final)), faltas: x.faltas, situacao: x.situacao ?? calc ?? (usaMoodle ? 'Nota do Moodle' : !sponteNotas && !x.media && vigentePorTurma.has(x.turma_id) ? 'Cursando' : null), calculada: !!calc, moodle: !!usaMoodle && !calc }
-    })
-    itens.push({ dado: { turma, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
-  }
-  // períodos/disciplinas que o Sponte não tem: vêm do Moodle
-  const extras = new Map<string, { t: ReturnType<typeof parteNome>; linhas: LinhaNota[] }>()
-  for (const { c, t } of moItens) {
-    const k = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(t.resto)}`
-    if (usados.has(k)) continue
-    const g = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}`
-    const e = extras.get(g) ?? { t, linhas: [] }
-    const media = escala10(tNota(c))
-    const fechado = !!c.concluido || encerradaPorPeriodo.has(g)
-    const calc = situacaoCalculada(media, fechado)
-    e.linhas.push({ chave: `m${c.curso_id}`, disciplina: t.resto, notas: '', media, exame: null, faltas: null, situacao: calc ?? (c.concluido ? 'Concluído (Moodle)' : c.progresso != null ? `Moodle · ${Math.round(c.progresso)}%` : 'Moodle'), calculada: !!calc, moodle: !calc })
-    extras.set(g, e)
-  }
-  // período que já existe no Sponte (mesmo curso/aba/semestre) recebe as disciplinas extras na turma dele; senão vira turma do Moodle
-  for (const { t, linhas } of extras.values()) {
-    const existente = itens.find((i) => i.curso.toLowerCase() === t.curso.toLowerCase() && i.aba === t.aba && (i.semestre ?? '') === (t.semestre ?? ''))
-    if (existente) {
-      // turma com matrícula Vigente: disciplina que só o Moodle tem e ainda não foi concluída está sendo cursada
-      const vigente = matriculas.some((m) => /vigente/i.test(m.situacao ?? '') && m.nome_turma === existente.dado.turma)
-      existente.dado.linhas.push(...(vigente ? linhas.map((l) => (l.moodle && !/^conclu/i.test(l.situacao ?? '') ? { ...l, situacao: 'Cursando', moodle: false } : l)) : linhas))
-    }
-    else itens.push({ dado: { turma: `${t.curso}${t.semestre ? ` - ${t.semestre}` : ''} - ${t.aba} (Moodle)`, semestre: t.semestre, linhas }, curso: t.curso, semestre: t.semestre, aba: t.aba })
-  }
+  const itens = itensDeNotas(h, moodle, matriculas)
   if (!itens.length && !legadoModelos.length && !manualDireito) return <div className="space-y-4"><Bloco titulo="Histórico"><Vazio>Nenhuma disciplina carregada para este aluno ainda.</Vazio></Bloco><HistoricoAnterior alunoId={alunoId} /></div>
-  // um botão por curso: Direito e Teologia têm modelo próprio; os demais usam o layout da Teologia
-  const modelos = new Map<string, { modelo: ModeloHistorico; itens: ItemOrigem[] }>()
-  for (const i of itens) {
-    const tipo = /direito|djireito/i.test(i.curso) ? 'direito' : /teologia/i.test(i.curso) ? 'teologia' : 'generico'
-    const chave = tipo === 'generico' ? i.curso.toLowerCase() : tipo
-    const curso = tipo === 'direito' ? 'Bacharelado em Direito' : tipo === 'teologia' ? 'Bacharelado em Teologia' : i.curso
-    const g = modelos.get(chave) ?? { modelo: { tipo, curso } as ModeloHistorico, itens: [] }
-    g.itens.push({ semestre: i.semestre, aba: i.aba, linhas: i.dado.linhas }); modelos.set(chave, g)
-  }
-  // histórico anterior (Prime e Sponte antigo) entra só no histórico escolar, não na tabela da tela
-  for (const lm of legadoModelos) {
-    const curso = lm.tipo === 'direito' ? 'Bacharelado em Direito' : 'Bacharelado em Teologia'
-    const g = modelos.get(lm.tipo) ?? { modelo: { tipo: lm.tipo, curso } as ModeloHistorico, itens: [] }
-    g.itens.push(...lm.itens); modelos.set(lm.tipo, g)
-  }
-  // histórico de Direito conferido à mão: o botão existe mesmo sem nota no Sponte atual
-  if (manualDireito && !modelos.has('direito')) modelos.set('direito', { modelo: { tipo: 'direito', curso: 'Bacharelado em Direito' } as ModeloHistorico, itens: [] })
+  const modelos = modelosDeHistorico(itens, legadoModelos, manualDireito, moodle)
   const aberto = modeloAberto ? modelos.get(modeloAberto) : null
   return (
     <div className="space-y-4">

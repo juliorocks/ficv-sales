@@ -148,17 +148,24 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
 }
 
 /** Histórico completo: toda disciplina da matriz que o aluno ainda não cursou entra em branco (sem período, nota e situação), para ele ver o que falta. */
-export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: boolean): Linha[] {
+export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: boolean, ingresso = ''): Linha[] {
   const matriz = tipo === 'direito' ? MATRIZ_DIREITO : tipo === 'teologia' ? MATRIZ_TEOLOGIA : []
   if (!matriz.length) return base
   const tem = new Map<string, number>()
   for (const l of base) { const k = acharNaMatriz(l.disciplina, l.semestre, matriz)?.nome ?? sa(l.disciplina); tem.set(k, (tem.get(k) ?? 0) + 1) }
-  const out = [...base]
+  // período previsto das pendentes: segue a sequência do aluno (o período dominante de cada semestre, contado a partir do mais avançado)
+  const soma = (p: string, n: number) => { const [a, sm] = p.split('.').map(Number); const i = a * 2 + (sm - 1) + n; return `${Math.floor(i / 2)}.${(i % 2) + 1}` }
+  const cont = new Map<number, Map<string, number>>()
+  for (const l of base) if (l.semestre != null && /^\d{4}\.\d$/.test(l.periodo) && (l.sit === 'AP' || l.sit === 'RM' || l.sit === 'CURS')) { const m2 = cont.get(l.semestre) ?? new Map(); m2.set(l.periodo, (m2.get(l.periodo) ?? 0) + 1); cont.set(l.semestre, m2) }
+  const tot = (m2: Map<string, number>) => [...m2.values()].reduce((x, y) => x + y, 0)
+  const ancora = [...cont].filter(([, m2]) => tot(m2) >= 3).sort((a, b) => b[0] - a[0])[0] ?? [...cont].sort((a, b) => tot(b[1]) - tot(a[1]))[0] ?? (/^\d{4}\.\d$/.test(ingresso) ? ([1, new Map([[ingresso, 1]])] as [number, Map<string, number>]) : undefined)
+  const prever = (sem: number) => (ancora ? soma([...ancora[1]].sort((a, b) => b[1] - a[1])[0][0], sem - ancora[0]) : '')
+  const out = base.map((l) => (!l.sit && !l.periodo && l.semestre != null && !l.manual && ancora ? { ...l, periodo: prever(l.semestre) } : l))
   for (const m of matriz) {
     const n = tem.get(m.nome) ?? 0
     if (n > 0) { tem.set(m.nome, n - 1); continue }
     const ch = ead && m.ead?.ch != null ? m.ead.ch : m.ch
-    out.push({ id: `pendente|${m.semestre}|${m.nome}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: '', semestre: m.semestre, semTxt: `${m.semestre}° Semestre`,
+    out.push({ id: `pendente|${m.semestre}|${m.nome}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: prever(m.semestre), semestre: m.semestre, semTxt: `${m.semestre}° Semestre`,
       disciplina: tipo === 'teologia' ? m.nome : m.nome.toUpperCase(), docente: (ead && m.ead?.docente) || m.docente || '', ch: String(ch), freq: '', media: '', sit: 'A CURSAR' })
   }
   return out.map((l) => (!l.sit && !l.media.trim() && !l.manual ? { ...l, sit: 'A CURSAR' } : l))
@@ -215,13 +222,14 @@ ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></
 
 export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFechar }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void }) {
   const { tipo } = modelo
-  const gerar = (usa: boolean, e: boolean) => comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e)
-  const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
-  const [usaManual, setUsaManual] = useState(!!manual)
-  const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
   const chaveCurso = tipo === 'direito' ? /direito/i : tipo === 'teologia' ? /teologia/i : new RegExp(modelo.curso.replace(/[^\wÀ-ú]+/g, '.*'), 'i')
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
+  const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
+  const gerar = (usa: boolean, e: boolean) => comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer)
+  const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
+  const [usaManual, setUsaManual] = useState(!!manual)
+  const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
   // Ano/Semestre do processo seletivo = primeiro período cursado (o mais antigo das disciplinas); sem período, cai na data da matrícula
   const primeiro = linhas.map((l) => l.periodo).filter((p) => /^\d{4}\.\d$/.test(p)).sort()[0]
   const [f, setF] = useState({
