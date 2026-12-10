@@ -148,13 +148,9 @@ export function MatriculaPublica() {
   if (erroOferta) return <Casca><div className="bg-white rounded-2xl border border-slate-200 p-8 text-center"><p className="text-slate-700">{erroOferta}</p></div></Casca>
   if (!oferta) return <Casca><div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div></Casca>
 
+  const sub = [oferta.semestre_letivo && `Semestre ${oferta.semestre_letivo}`, oferta.turno, oferta.valor_parcela != null && oferta.num_parcelas && `${oferta.num_parcelas}x de ${brl(oferta.valor_parcela)}`].filter(Boolean).join(' · ')
   return (
-    <Casca>
-      <div className="mb-5">
-        <p className="text-xs uppercase tracking-wide text-amber-700 font-semibold">Matrícula</p>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{oferta.nome}</h1>
-        <p className="text-sm text-slate-600 mt-1">{[oferta.semestre_letivo && `Semestre ${oferta.semestre_letivo}`, oferta.turno, oferta.valor_parcela != null && oferta.num_parcelas && `${oferta.num_parcelas}x de ${brl(oferta.valor_parcela)}`].filter(Boolean).join(' · ')}</p>
-      </div>
+    <Casca titulo={oferta.nome} sub={sub}>
       <ol className="flex items-center gap-2 mb-5 text-xs">
         {passos.map((p, i) => (
           <li key={p} className={`flex items-center gap-1.5 ${i <= idx ? 'text-slate-900 font-semibold' : 'text-slate-400'}`}>
@@ -226,6 +222,6 @@ export function MatriculaPublica() {
   )
 }
 
-function Casca({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-dvh bg-slate-50 text-slate-900 [color-scheme:light]" style={{ ['--text-main' as any]: '#0f172a', ['--bg-card-hover' as any]: '#f1f5f9' }}><header style={{ background: '#0d1431' }}><div className="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between"><img src="/ficv-logo-dourado.png" alt="Faculdade Internacional Cidade Viva" width={126} height={54} className="h-11 w-auto" /><span className="text-xs sm:text-sm" style={{ color: '#e9b64a' }}>Matrícula online</span></div><div style={{ height: 3, background: '#e9b64a' }} /></header><div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">{children}</div><footer className="max-w-2xl mx-auto px-4 pb-10 text-center text-xs text-slate-500">Faculdade Internacional Cidade Viva · Ambiente seguro</footer></div>
+function Casca({ children, titulo, sub }: { children: React.ReactNode; titulo?: string; sub?: string }) {
+  return <div className="min-h-dvh bg-slate-50 text-slate-900 [color-scheme:light]" style={{ ['--text-main' as any]: '#0f172a', ['--bg-card-hover' as any]: '#f1f5f9' }}><header style={{ background: '#0d1431' }}><div className="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between"><img src="/ficv-logo-dourado.png" alt="Faculdade Internacional Cidade Viva" width={126} height={54} className="h-11 w-auto" /><span className="text-xs sm:text-sm" style={{ color: '#e9b64a' }}>Matrícula online</span></div>{titulo && <div className="max-w-2xl mx-auto px-4 pb-5"><p className="text-xs uppercase tracking-wide font-semibold" style={{ color: '#e9b64a' }}>Matrícula</p><h1 className="text-xl sm:text-2xl font-bold text-white">{titulo}</h1>{sub && <p className="text-sm mt-1" style={{ color: '#c7cde6' }}>{sub}</p>}</div>}<div style={{ height: 3, background: '#e9b64a' }} /></header><div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">{children}</div><footer className="max-w-2xl mx-auto px-4 pb-10 text-center text-xs text-slate-500">Faculdade Internacional Cidade Viva · Ambiente seguro</footer></div>
 }
