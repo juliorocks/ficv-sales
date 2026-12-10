@@ -18,7 +18,7 @@ type PlanoOpc = { id: number; descricao: string; programa_id: number; dados: any
 /** mesma conta da função ac_plano_valores do banco (mensalidade do plano) */
 function valoresDoPlano(p: PlanoOpc) {
   const m = p.dados?.mensalidade ?? {}, q = Number(m.n_parcelas) || null, v = m.valor == null ? null : Number(m.valor)
-  return { num_parcelas: q, valor_parcela: v, valor_total: q && v != null ? Math.round((q * v - (Number(m.abatimento) || 0)) * 100) / 100 : null, valor_matricula: (() => { const x = p.dados?.matricula ?? {}, q = Number(x.n_parcelas) || 0, w = x.valor == null || x.valor === '' ? null : Number(x.valor); return q > 0 && w != null ? Math.round((q * w - (Number(x.abatimento) || 0)) * 100) / 100 : null })(), dia_vencimento: m.data_inicial ? Math.min(28, Number(String(m.data_inicial).slice(8, 10))) : null }
+  return { num_parcelas: q, valor_parcela: v, valor_total: q && v != null ? Math.round((q * v - (Number(m.abatimento) || 0)) * 100) / 100 : null, desconto_pontualidade_pct: p.dados?.pontualidade_pct == null || p.dados.pontualidade_pct === '' ? null : Number(p.dados.pontualidade_pct), valor_matricula: (() => { const x = p.dados?.matricula ?? {}, q = Number(x.n_parcelas) || 0, w = x.valor == null || x.valor === '' ? null : Number(x.valor); return q > 0 && w != null ? Math.round((q * w - (Number(x.abatimento) || 0)) * 100) / 100 : null })(), dia_vencimento: m.data_inicial ? Math.min(28, Number(String(m.data_inicial).slice(8, 10))) : null }
 }
 const COLS = 'id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,conferido,origem,plano_id,programa_id,valor_matricula'
 const brl = (v: number | null) => v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -56,7 +56,7 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
     if (!v) { setF({ ...f, plano_id: null, valor_matricula: null }); return }
     const p = planos.find(x => x.id === Number(v)); if (!p) return
     const val = valoresDoPlano(p)
-    setF({ ...f, plano_id: p.id, programa_id: p.programa_id, valor_total: val.valor_total ?? f.valor_total, num_parcelas: val.num_parcelas ?? f.num_parcelas, valor_parcela: val.valor_parcela ?? f.valor_parcela, dia_vencimento: val.dia_vencimento ?? f.dia_vencimento, valor_matricula: val.valor_matricula })
+    setF({ ...f, plano_id: p.id, programa_id: p.programa_id, valor_total: val.valor_total ?? f.valor_total, num_parcelas: val.num_parcelas ?? f.num_parcelas, valor_parcela: val.valor_parcela ?? f.valor_parcela, dia_vencimento: val.dia_vencimento ?? f.dia_vencimento, valor_matricula: val.valor_matricula, desconto_pontualidade_pct: val.desconto_pontualidade_pct ?? f.desconto_pontualidade_pct })
   }
 
   const salvar = async () => {
@@ -108,7 +108,7 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
             <button type="button" title="Calcular total ÷ parcelas" className="btn-pill px-3 text-xs" onClick={() => f.valor_total && f.num_parcelas && setF({ ...f, valor_parcela: Math.round((f.valor_total / f.num_parcelas) * 100) / 100 })}>÷</button></div>
         </Campo>
         <Campo r="Dia do vencimento (1–28)"><input {...num('dia_vencimento')} disabled={doPlano} /></Campo>
-        <Campo r="Desconto de pontualidade (%)"><input {...num('desconto_pontualidade_pct')} /></Campo>
+        <Campo r="Desconto de pontualidade (%)"><input {...num('desconto_pontualidade_pct')} disabled={doPlano && planoAtual?.dados?.pontualidade_pct != null && planoAtual.dados.pontualidade_pct !== ''} /></Campo>
         <Campo r="Mínimo de alunos (cláusula 7ª)"><input {...num('min_alunos')} /></Campo>
         <Campo r="Prazo para o mínimo"><input {...dt('prazo_min_alunos')} /></Campo>
         <Campo r="Prazo de restituição (dias)"><input {...num('prazo_restituicao_dias')} /></Campo>

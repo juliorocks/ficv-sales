@@ -16,11 +16,11 @@ const T = (p: PromiseLike<any>) => withTimeout(p, 20000, 'Consulta')
 
 type Disc = { modulo: string; nome: string; carga_horaria: string; optativa: boolean }
 type Parte = { n_parcelas: string; valor: string; data_inicial: string; forma: string; categoria: string; bolsa: string; abatimento: string }
-type Plano = { id?: number; modulo: string; descricao: string; ativo: boolean; padrao: boolean; mensalidade: Parte; material: Parte; matricula: Parte; outros: Parte; web_disponivel: boolean; web_texto: string }
+type Plano = { id?: number; modulo: string; descricao: string; ativo: boolean; padrao: boolean; mensalidade: Parte; material: Parte; matricula: Parte; outros: Parte; web_disponivel: boolean; web_texto: string; pontualidade: string }
 type Doc = { nome: string; obrigatorio: boolean }
 
 const PARTE0: Parte = { n_parcelas: '', valor: '', data_inicial: '', forma: '', categoria: '', bolsa: '', abatimento: '' }
-const PLANO0: Plano = { modulo: '1', descricao: '', ativo: true, padrao: false, mensalidade: PARTE0, material: PARTE0, matricula: PARTE0, outros: PARTE0, web_disponivel: false, web_texto: '' }
+const PLANO0: Plano = { modulo: '1', descricao: '', ativo: true, padrao: false, mensalidade: PARTE0, material: PARTE0, matricula: PARTE0, outros: PARTE0, web_disponivel: false, web_texto: '', pontualidade: '' }
 const REQ = ['Ensino Fundamental Completo', 'Ensino Médio Completo', 'Ensino Superior Completo']
 const ABAS = ['Dados do curso', 'Matriz curricular', 'Autorização', 'Perfil e currículo', 'Financeiro', 'Horas complementares', 'Documentos de matrícula'] as const
 const PARTES: [keyof Pick<Plano, 'mensalidade' | 'material' | 'matricula' | 'outros'>, string][] = [['mensalidade', 'Mensalidade'], ['material', 'Material'], ['matricula', 'Matrícula'], ['outros', 'Outros']]
@@ -88,7 +88,7 @@ export function CursoForm({ inicial, onClose }: { inicial: { id?: number; nome?:
       setPlanos(pl.data.map((x: any): Plano => {
         const d = x.dados ?? {}, w = x.matricula_web ?? {}
         const par = (k: string): Parte => ({ ...PARTE0, ...Object.fromEntries(Object.entries(d[k] ?? {}).map(([a, b]) => [a, s(b)])) })
-        return { id: x.id, modulo: s(x.modulo), descricao: x.descricao, ativo: x.ativo, padrao: x.padrao, mensalidade: par('mensalidade'), material: par('material'), matricula: par('matricula'), outros: par('outros'), web_disponivel: !!w.disponivel, web_texto: s(w.texto) }
+        return { id: x.id, modulo: s(x.modulo), descricao: x.descricao, ativo: x.ativo, padrao: x.padrao, mensalidade: par('mensalidade'), material: par('material'), matricula: par('matricula'), outros: par('outros'), web_disponivel: !!w.disponivel, web_texto: s(w.texto), pontualidade: s(d.pontualidade_pct) }
       }))
       setDocs(dc.data.map((x: any) => ({ nome: x.nome, obrigatorio: x.obrigatorio })))
       setPronto(true)
@@ -131,7 +131,7 @@ export function CursoForm({ inicial, onClose }: { inicial: { id?: number; nome?:
       for (const p of validos) {
         const linhaPlano = {
           programa_id: pid, modulo: Number(p.modulo) || 1, descricao: p.descricao.trim(), ativo: p.ativo, padrao: p.padrao,
-          dados: Object.fromEntries(PARTES.map(([k]) => [k, { n_parcelas: n(p[k].n_parcelas), valor: n(p[k].valor), data_inicial: p[k].data_inicial || null, forma: p[k].forma.trim(), categoria: p[k].categoria.trim(), bolsa: p[k].bolsa.trim(), abatimento: n(p[k].abatimento) }])),
+          dados: { pontualidade_pct: n(p.pontualidade), ...Object.fromEntries(PARTES.map(([k]) => [k, { n_parcelas: n(p[k].n_parcelas), valor: n(p[k].valor), data_inicial: p[k].data_inicial || null, forma: p[k].forma.trim(), categoria: p[k].categoria.trim(), bolsa: p[k].bolsa.trim(), abatimento: n(p[k].abatimento) }])) },
           matricula_web: { disponivel: p.web_disponivel, texto: p.web_texto.trim() },
         }
         const r = p.id ? await T(supabase.from('ac_programa_planos').update(linhaPlano).eq('id', p.id)) : await T(supabase.from('ac_programa_planos').insert(linhaPlano))
@@ -229,6 +229,7 @@ export function CursoForm({ inicial, onClose }: { inicial: { id?: number; nome?:
                 </button>
                 {aberto && (
                   <div className="border-t border-[var(--border)] px-4 pb-4">
+                    <div className="mb-3 max-w-xs"><Campo rot="Desconto de pontualidade (%)" v={p.pontualidade} set={v => mut({ pontualidade: v })} tipo="number" ph="Ex.: 10 (vai para a oferta de matrícula)" /></div>
                     <Grade c="sm:grid-cols-[90px_1fr_auto_auto]">
                       <Campo rot="Módulo" v={p.modulo} set={v => mut({ modulo: v })} tipo="number" />
                       <Campo rot="Descrição do plano" v={p.descricao} set={v => mut({ descricao: v })} ph="Ex.: Direito 2027.1 (6x)" />
