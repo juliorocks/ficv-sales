@@ -400,7 +400,7 @@ export function AlunoFinanceiro() {
       <div className="py-3 border-b border-[var(--border)] last:border-0">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm text-[var(--text-main)]">
+            <p className="text-sm uppercase text-[var(--text-main)]">
               {p.categoria ?? 'Parcela'} <span className="text-[var(--text-muted)]">· parcela {p.numero_parcela}</span>
             </p>
             <p className={`text-xs ${late ? 'text-red-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
@@ -434,16 +434,16 @@ export function AlunoFinanceiro() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <Box><p className="text-xs text-[var(--text-muted)]">Em aberto</p><p className="text-xl font-bold text-[var(--text-main)]">{brl(abertas.reduce((s, p) => s + p.valor, 0))}</p><p className="text-xs text-[var(--text-muted)]">{abertas.length} parcela(s)</p></Box>
-        <Box><p className="text-xs text-[var(--text-muted)]">Em atraso</p><p className={`text-xl font-bold ${parcelas.some(isLate) ? 'text-red-400' : 'text-green-400'}`}>{brl(parcelas.filter(isLate).reduce((s, p) => s + p.valor, 0))}</p><p className="text-xs text-[var(--text-muted)]">{parcelas.filter(isLate).length} parcela(s)</p></Box>
+        <Box><p className="text-xs uppercase text-[var(--text-muted)]">Em aberto</p><p className="text-xl font-bold text-[var(--text-main)]">{brl(abertas.reduce((s, p) => s + p.valor, 0))}</p><p className="text-xs text-[var(--text-muted)]">{abertas.length} parcela(s)</p></Box>
+        <Box><p className="text-xs uppercase text-[var(--text-muted)]">Em atraso</p><p className={`text-xl font-bold ${parcelas.some(isLate) ? 'text-red-400' : 'text-green-400'}`}>{brl(parcelas.filter(isLate).reduce((s, p) => s + p.valor, 0))}</p><p className="text-xs text-[var(--text-muted)]">{parcelas.filter(isLate).length} parcela(s)</p></Box>
       </div>
       <Box>
-        <p className="text-sm font-semibold text-[var(--text-main)] mb-1 flex items-center gap-2"><CalendarDays className="w-4 h-4" /> A pagar</p>
+        <p className="text-sm font-semibold uppercase text-[var(--text-main)] mb-1 flex items-center gap-2"><CalendarDays className="w-4 h-4" /> A pagar</p>
         {abertas.length ? abertas.map((p) => <Row key={`${p.conta_receber_id}-${p.numero_parcela}`} p={p} />) : <p className="text-sm text-green-400 py-3">Nenhuma parcela em aberto. 🎉</p>}
       </Box>
       {pagas.length > 0 && (
         <Box>
-          <p className="text-sm font-semibold text-[var(--text-main)] mb-1">Pagas</p>
+          <p className="text-sm font-semibold uppercase text-[var(--text-main)] mb-1">Pagas</p>
           {pagas.map((p) => <Row key={`${p.conta_receber_id}-${p.numero_parcela}`} p={p} />)}
         </Box>
       )}

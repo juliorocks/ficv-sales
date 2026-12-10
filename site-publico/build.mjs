@@ -183,7 +183,7 @@ async function cartao(c) {
     const im = await media(c.imagem_url)
     const mat = chamaMatricula(c)
     const sel = [MODAL[c.modalidade]].filter(Boolean).map((x) => `<span class="tg">${esc(x)}</span>`).join("")
-    const fatos = [["Certificação", NIVEL[c.nivel]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`]].filter((x) => x[1])
+    const fatos = [["Certificação", NIVEL[c.nivel]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`], ["Investimento", c.valor_parcela && `${c.num_parcelas > 1 ? `${c.num_parcelas}× ` : ""}${brl(c.valor_parcela)}`]].filter((x) => x[1])
     const fundo = im ? `<img src="${esc(im)}" alt="" loading="lazy" width="640" height="800">` : `<img class="sm" src="/img/simbolo.png" alt="" width="96" height="96">`
     return `<article class="cp rv${im ? "" : " sf"}"><div class="fd">${fundo}</div><div class="tx">${sel ? `<div class="tgs">${sel}</div>` : ""}<h3><a href="/cursos/${esc(c.slug)}/">${esc(semPrefixo(c.nome))}</a></h3><dl>${fatos.map(([k, v]) => `<div><dt>${k}:</dt><dd>${esc(v)}</dd></div>`).join("")}</dl><div class="ac"><a class="bt s" href="/cursos/${esc(c.slug)}/">Saiba mais</a><a class="bt p" href="${mat ? esc(mat) : `/cursos/${esc(c.slug)}/#informacoes`}">Inscreva-se</a></div></div></article>`
 }
@@ -280,7 +280,9 @@ for (const c of cursosTodos) {
     const im = await media(c.imagem_url)
     const profs = (c.professores || []).map((id) => profPorId.get(id)).filter(Boolean)
     const fatos = [["Modalidade", MODAL[c.modalidade]], ["Duração", c.duracao_meses && `${c.duracao_meses} meses`], ["Carga horária", c.carga_horaria && `${c.carga_horaria} horas`], ["Disciplinas", c.num_disciplinas], ["Início", c.inicio_texto]].filter((x) => x[1])
-    const preco = `<div class="v" style="font-size:1.3rem">Quer saber mais?</div><small>Fale com a nossa equipe sobre valores, bolsas e condições.</small>`
+    const preco = c.valor_parcela
+        ? `<div class="v">${c.num_parcelas > 1 ? `${c.num_parcelas}× de ` : ""}${brl(c.valor_parcela)}</div>${c.texto_preco ? `<small>${esc(c.texto_preco)}</small>` : "<small></small>"}`
+        : `<div class="v" style="font-size:1.3rem">Consulte as condições</div><small>${esc(c.texto_preco || "")}</small>`
     const botoes = `${mat ? `<a class="bt p g" href="${esc(mat)}" rel="noopener">Matricule-se agora</a>` : `<a class="bt p g" href="#informacoes">Quero me matricular</a>`}${mat ? `<a class="bt s g" href="#informacoes">Tirar dúvidas</a>` : ""}${waLink ? `<a class="bt s g" href="${waLink}?text=${encodeURIComponent("Olá! Quero saber mais sobre " + c.nome)}" rel="noopener">Falar no WhatsApp</a>` : ""}`
     const matriz = (c.matriz || []).filter((m) => m.disciplinas?.length).map((m, i) => `<details class="ac"${i === 0 ? " open" : ""}><summary>${esc(m.eixo)}</summary><div class="in"><ul>${m.disciplinas.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></div></details>`).join("")
     const faq = (c.faq || []).filter((q) => q.pergunta && q.resposta)
@@ -299,6 +301,7 @@ ${faq.length ? `<section class="sec alt"><div class="c txt"><h2>Perguntas freque
     const ld = [orgLd, crumb([["Início", "/"], [NIVEL[c.nivel], NIVEL_ROTA[c.nivel]], [c.nome, rota]]), {
         "@context": "https://schema.org", "@type": "Course", name: c.nome, description: c.resumo || c.descricao?.slice(0, 300), url: SITE + rota, inLanguage: "pt-BR",
         provider: { "@type": "CollegeOrUniversity", name: NOME, sameAs: SITE + "/" }, educationalLevel: NIVEL[c.nivel],
+        offers: c.valor_parcela ? { "@type": "Offer", category: "Paid", priceCurrency: "BRL", price: String(c.valor_parcela), url: SITE + rota, availability: "https://schema.org/InStock", description: c.num_parcelas > 1 ? `${c.num_parcelas} parcelas mensais` : undefined } : undefined,
         timeRequired: c.duracao_meses ? `P${c.duracao_meses}M` : undefined, numberOfCredits: c.carga_horaria || undefined,
         hasCourseInstance: { "@type": "CourseInstance", courseMode: c.modalidade === "ead" ? "online" : "onsite", courseWorkload: c.carga_horaria ? `PT${c.carga_horaria}H` : undefined, ...(c.modalidade !== "ead" && end.cidade ? { location: { "@type": "Place", name: NOME, address: `${end.cidade}/${end.uf}` } } : {}) },
     }]
@@ -306,7 +309,7 @@ ${faq.length ? `<section class="sec alt"><div class="c txt"><h2>Perguntas freque
     const fixa = `<div class="fixa">${mat ? `<a class="bt p" href="${esc(mat)}" rel="noopener">Matricule-se</a>` : `<a class="bt p" href="#informacoes">Quero me matricular</a>`}${waLink ? `<a class="bt s" href="${waLink}?text=${encodeURIComponent("Olá! Quero saber mais sobre " + c.nome)}" rel="noopener">WhatsApp</a>` : ""}</div>`
     await escreve(rota, pagina_html({ titulo: c.seo_titulo || `${c.nome} | FICV`, desc: c.seo_descricao || c.resumo, caminho: rota, corpo, jsonld: ld, og: im, fixa }), { mod: c.atualizado_em, prioridade: "0.9" })
     // versão em texto para IAs
-    const md = [`# ${c.nome}`, ``, `- Nível: ${NIVEL[c.nivel]}`, `- Modalidade: ${MODAL[c.modalidade]}`, c.duracao_meses && `- Duração: ${c.duracao_meses} meses`, c.carga_horaria && `- Carga horária: ${c.carga_horaria} horas`, c.num_disciplinas && `- Disciplinas: ${c.num_disciplinas}`, c.coordenacao && `- Coordenação: ${c.coordenacao}`, c.inicio_texto && `- Início: ${c.inicio_texto}`, `- Instituição: ${NOME}, João Pessoa/PB`, `- Página: ${SITE}${rota}`, ``, c.resumo || "", ``, c.descricao || "", c.publico_alvo ? `\n## Para quem é\n${c.publico_alvo}` : "",
+    const md = [`# ${c.nome}`, ``, `- Nível: ${NIVEL[c.nivel]}`, `- Modalidade: ${MODAL[c.modalidade]}`, c.duracao_meses && `- Duração: ${c.duracao_meses} meses`, c.carga_horaria && `- Carga horária: ${c.carga_horaria} horas`, c.num_disciplinas && `- Disciplinas: ${c.num_disciplinas}`, c.valor_parcela && `- Investimento: ${c.num_parcelas > 1 ? c.num_parcelas + " parcelas de " : ""}${brl(c.valor_parcela)}${c.texto_preco ? " (" + c.texto_preco + ")" : ""}`, c.coordenacao && `- Coordenação: ${c.coordenacao}`, c.inicio_texto && `- Início: ${c.inicio_texto}`, `- Instituição: ${NOME}, João Pessoa/PB`, `- Página: ${SITE}${rota}`, ``, c.resumo || "", ``, c.descricao || "", c.publico_alvo ? `\n## Para quem é\n${c.publico_alvo}` : "",
         (c.diferenciais || []).length ? `\n## Diferenciais\n${c.diferenciais.map((d) => `- ${d.titulo}${d.texto ? ": " + d.texto : ""}`).join("\n")}` : "",
         (c.matriz || []).some((m) => m.disciplinas?.length) ? `\n## Matriz curricular\n${c.matriz.filter((m) => m.disciplinas?.length).map((m) => `### ${m.eixo}\n${m.disciplinas.map((d) => `- ${d}`).join("\n")}`).join("\n\n")}` : "",
         faq.length ? `\n## Perguntas frequentes\n${faq.map((q) => `**${q.pergunta}**\n${q.resposta}`).join("\n\n")}` : ""].filter((x) => x !== false && x !== null && x !== undefined).join("\n")
