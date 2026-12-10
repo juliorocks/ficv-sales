@@ -15,6 +15,7 @@ import { Btn, CAMPO, Inp } from '../cpa/cpaUi'
 import { Modal, Rot } from '../ava-admin/ui'
 import { grupoDoCurso } from '@/utils/cursoNome'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
+import { CursoForm } from './CursoForm'
 
 type Nivel = 'graduacao' | 'pos'
 type Programa = { id: number; nome: string; nivel: Nivel; ativo: boolean }
@@ -323,7 +324,7 @@ function Programas({ d }: { d: D }) {
             </Tabela>
           )} />
       )}
-      {edit && <SimplesForm titulo="Curso" tabela="ac_programas" inicial={edit} campos={[['nome', 'Nome']]} nivel onClose={() => setEdit(null)} />}
+      {edit && <CursoForm inicial={edit} onClose={() => setEdit(null)} />}
     </div>
   )
 }
