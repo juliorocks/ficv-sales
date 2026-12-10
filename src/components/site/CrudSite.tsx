@@ -22,7 +22,7 @@ export type Campo = {
     sub?: Campo[]                       // lista: campos de cada item
     ajuda?: string
     largo?: boolean                     // ocupa a linha toda
-    opcoesRemotas?: { tabela: string; valor: string; rotulo: string; filtro?: [string, string] }
+    opcoesRemotas?: { tabela: string; valor: string; rotulo: string; filtro?: [string, string]; texto?: boolean }
     de?: string                         // slug: campo de onde sugerir
 }
 export type Linha = Record<string, any>
@@ -316,7 +316,7 @@ function SelectRemoto({ c, valor, onChange }: { c: Campo; valor: any; onChange: 
     })
     return (
         <div><Rot c={c} />
-            <select className={CAMPO} value={valor ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}>
+            <select className={CAMPO} value={valor ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : o.texto ? e.target.value : Number(e.target.value))}>
                 <option value="">Nenhum</option>
                 {data.map((d) => <option key={d[o.valor]} value={d[o.valor]}>{d[o.rotulo]}</option>)}
             </select>

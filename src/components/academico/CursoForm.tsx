@@ -12,6 +12,7 @@ import { showError, showSuccess } from '@/utils/toast'
 import { Btn, CAMPO, Inp } from '../cpa/cpaUi'
 import { Modal, Rot } from '../ava-admin/ui'
 import { AlunosDoCurso } from './AlunosDoCurso'
+import { PerguntaSite, propostaParaSite, type PropostaSite } from './PropostaSite'
 
 const T = (p: PromiseLike<any>) => withTimeout(p, 20000, 'Consulta')
 
@@ -57,6 +58,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
   const id = inicial.id
   const [aba, setAba] = useState<(typeof ABAS)[number]>('Dados do curso')
   const [pronto, setPronto] = useState(!id)
+  const [propSite, setPropSite] = useState<PropostaSite | null>(null)
   const [f, setF] = useState<Record<string, any>>({
     nome: inicial.nome ?? '', nivel: inicial.nivel ?? 'graduacao', ativo: inicial.ativo !== false, sigla: '', modular: false, n_modulos: '', vagas: '', pt_equilibrio: '',
     idade_minima: '', min_matriculas: '', max_dependencias: '', tempo_max_anos: '', requisitos: [] as string[], coordenador: '', diretores: '',
@@ -139,8 +141,14 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
         if (r.error) throw r.error
       }
       await troca('ac_programa_documentos', docs.filter(d => d.nome.trim()).map(d => ({ programa_id: pid, nome: d.nome.trim(), obrigatorio: d.obrigatorio })))
+      return pid!
     },
-    onSuccess: () => { showSuccess('Curso salvo.'); qc.invalidateQueries({ queryKey: ['academico'] }); qc.invalidateQueries({ queryKey: ['curso-completo'] }); onClose() },
+    onSuccess: async (pid) => {
+      showSuccess('Curso salvo.'); qc.invalidateQueries({ queryKey: ['academico'] }); qc.invalidateQueries({ queryKey: ['curso-completo'] })
+      // se há página no site ligada a este curso, pergunta se ela deve acompanhar
+      const prop = await propostaParaSite(pid, f.nome, f.coordenador, planos)
+      if (prop) setPropSite(prop); else onClose()
+    },
     onError: (e: Error) => showError(e.message),
   })
 
@@ -150,6 +158,8 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
   const ultimoModulo = Math.max(1, ...discs.map(d => Number(d.modulo) || 1))
 
   return (
+    <>
+    {propSite && <PerguntaSite proposta={propSite} onFim={onClose} />}
     <Modal titulo={`${id ? 'Editar curso' : 'Novo curso'}${f.nome ? ` · ${f.nome}` : ''}`} onClose={onClose} largura="max-w-7xl">
       {!pronto ? <p className="py-10 text-center text-sm text-[var(--text-muted)]">Carregando…</p> : (<>
         <div className="mb-4 flex flex-wrap gap-1.5">
@@ -293,5 +303,6 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
         <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border)] pt-4"><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn disabled={salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? 'Salvando…' : 'Salvar curso'}</Btn></div>
       </>)}
     </Modal>
+    </>
   )
 }

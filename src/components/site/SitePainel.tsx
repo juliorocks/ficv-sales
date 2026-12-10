@@ -53,6 +53,7 @@ const CURSOS: Tabela = {
         { k: "faq", tipo: "lista", rotulo: "Perguntas frequentes", ajuda: "ajudam no Google e nas respostas das IAs", sub: [{ k: "pergunta", tipo: "texto", rotulo: "Pergunta" }, { k: "resposta", tipo: "area", rotulo: "Resposta" }] },
         { k: "video_url", tipo: "texto", rotulo: "Vídeo (link do YouTube)" },
         { k: "mat_oferta_slug", tipo: "texto", rotulo: "Oferta de matrícula", ajuda: "código da oferta em Acadêmico > Matrícula" },
+        { k: "programa_curso", tipo: "select", rotulo: "Curso no Acadêmico", ajuda: "ao salvar o cadastro mais recente desse curso no Acadêmico, o sistema pergunta se quer atualizar esta página (parcelas, valor, coordenação)", opcoesRemotas: { tabela: "ac_cursos_lista", valor: "chave", rotulo: "nome", texto: true } },
         { k: "course_id", tipo: "select", rotulo: "Curso no Kanban", ajuda: "o lead do formulário já nasce com este curso", opcoesRemotas: { tabela: "courses", valor: "id", rotulo: "name" } },
         { k: "destaque", tipo: "bool", rotulo: "Destacar na página inicial" },
         ...seo(),
