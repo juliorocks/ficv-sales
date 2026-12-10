@@ -27,6 +27,12 @@ const REQ = ['Ensino Fundamental Completo', 'Ensino Médio Completo', 'Ensino Su
 const ABAS = ['Dados do curso', 'Matriz curricular', 'Autorização', 'Perfil e currículo', 'Financeiro', 'Horas complementares', 'Documentos de matrícula', 'Alunos'] as const
 const PARTES: [keyof Pick<Plano, 'mensalidade' | 'material' | 'matricula' | 'outros'>, string][] = [['mensalidade', 'Mensalidade'], ['material', 'Material'], ['matricula', 'Matrícula'], ['outros', 'Outros']]
 
+const linhaDoPlano = (p: Plano, pid: number) => ({
+          programa_id: pid, modulo: Number(p.modulo) || 1, descricao: p.descricao.trim(), ativo: p.ativo, padrao: p.padrao,
+          dados: { pontualidade_pct: n(p.pontualidade), ...Object.fromEntries(PARTES.map(([k]) => [k, { n_parcelas: n(p[k].n_parcelas), valor: n(p[k].valor), data_inicial: p[k].data_inicial || null, forma: p[k].forma.trim(), categoria: p[k].categoria.trim(), bolsa: p[k].bolsa.trim(), abatimento: n(p[k].abatimento) }])) },
+          matricula_web: { disponivel: p.web_disponivel, texto: p.web_texto.trim() },
+        })
+
 const n = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
 const s = (v: unknown) => (v == null ? '' : String(v))
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -55,7 +61,8 @@ function parcelas(p: Parte): { i: number; valor: number; venc: string }[] {
 
 export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (alunoId: number) => void; inicial: { id?: number; nome?: string; nivel?: 'graduacao' | 'pos'; ativo?: boolean }; onClose: () => void }) {
   const qc = useQueryClient()
-  const id = inicial.id
+  const [id, setId] = useState(inicial.id)
+  const [fecharDepois, setFecharDepois] = useState(false)
   const [aba, setAba] = useState<(typeof ABAS)[number]>('Dados do curso')
   const [pronto, setPronto] = useState(!id)
   const [propSite, setPropSite] = useState<PropostaSite | null>(null)
@@ -71,7 +78,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
   const [parteAberta, setParteAberta] = useState<Record<number, string>>({})
 
   useQuery({
-    queryKey: ['curso-completo', id], enabled: !!id,
+    queryKey: ['curso-completo', id], enabled: !!id, refetchOnWindowFocus: false, staleTime: Infinity,
     queryFn: async () => {
       const [pr, di, pl, dc] = await Promise.all([
         T(supabase.from('ac_programas').select('*').eq('id', id!).single()),
@@ -100,7 +107,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
   })
 
   const salvar = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (_fechar: boolean) => {
       if (!f.nome.trim()) throw new Error('Informe o nome do curso.')
       await supabase.auth.getSession()
       const linha = {
@@ -119,6 +126,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
         const r = await T(supabase.from('ac_programas').insert(linha).select('id').single())
         if (r.error) throw r.error
         pid = r.data.id as number
+        setId(pid)
       }
       const troca = async (tabela: string, linhas: Record<string, unknown>[]) => {
         const del = await T(supabase.from(tabela).delete().eq('programa_id', pid!)); if (del.error) throw del.error
@@ -132,22 +140,38 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
       const apagar = (atuais.data ?? []).map((x: any) => x.id as number).filter((x: number) => !idsMantidos.includes(x))
       if (apagar.length) { const d = await T(supabase.from('ac_programa_planos').delete().in('id', apagar)); if (d.error) throw d.error }
       for (const p of validos) {
-        const linhaPlano = {
-          programa_id: pid, modulo: Number(p.modulo) || 1, descricao: p.descricao.trim(), ativo: p.ativo, padrao: p.padrao,
-          dados: { pontualidade_pct: n(p.pontualidade), ...Object.fromEntries(PARTES.map(([k]) => [k, { n_parcelas: n(p[k].n_parcelas), valor: n(p[k].valor), data_inicial: p[k].data_inicial || null, forma: p[k].forma.trim(), categoria: p[k].categoria.trim(), bolsa: p[k].bolsa.trim(), abatimento: n(p[k].abatimento) }])) },
-          matricula_web: { disponivel: p.web_disponivel, texto: p.web_texto.trim() },
-        }
+        const linhaPlano = linhaDoPlano(p, pid!)
         const r = p.id ? await T(supabase.from('ac_programa_planos').update(linhaPlano).eq('id', p.id)) : await T(supabase.from('ac_programa_planos').insert(linhaPlano))
         if (r.error) throw r.error
       }
       await troca('ac_programa_documentos', docs.filter(d => d.nome.trim()).map(d => ({ programa_id: pid, nome: d.nome.trim(), obrigatorio: d.obrigatorio })))
       return pid!
     },
-    onSuccess: async (pid) => {
+    onSuccess: async (pid, fechar) => {
       showSuccess('Curso salvo.'); qc.invalidateQueries({ queryKey: ['academico'] }); qc.invalidateQueries({ queryKey: ['curso-completo'] })
       // se há página no site ligada a este curso, pergunta se ela deve acompanhar
       const prop = await propostaParaSite(pid, f.nome, f.coordenador, planos)
-      if (prop) setPropSite(prop); else onClose()
+      setFecharDepois(fechar)
+      if (prop) setPropSite(prop); else if (fechar) onClose()
+    },
+    onError: (e: Error) => showError(e.message),
+  })
+
+  // salva só um plano, sem fechar nem recarregar a tela (o resto do formulário não é tocado)
+  const salvarPlano = useMutation({
+    mutationFn: async (i: number) => {
+      const p = planos[i]
+      if (!id) throw new Error('Salve o curso uma vez antes de salvar o plano.')
+      if (!p.descricao.trim()) throw new Error('Informe a descrição do plano.')
+      await supabase.auth.getSession()
+      const linha = linhaDoPlano(p, id)
+      if (p.id) { const r = await T(supabase.from('ac_programa_planos').update(linha).eq('id', p.id).select('id')); if (r.error) throw r.error; if (!r.data?.length) throw new Error('Nada foi salvo (sem permissão?).') }
+      else { const r = await T(supabase.from('ac_programa_planos').insert(linha).select('id').single()); if (r.error) throw r.error; setPlanos(x => x.map((q, j) => j === i ? { ...q, id: r.data.id } : q)) }
+    },
+    onSuccess: async () => {
+      showSuccess('Plano salvo.'); qc.invalidateQueries({ queryKey: ['academico'] })
+      const prop = await propostaParaSite(id!, f.nome, f.coordenador, planos)
+      if (prop) { setFecharDepois(false); setPropSite(prop) }
     },
     onError: (e: Error) => showError(e.message),
   })
@@ -159,7 +183,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
 
   return (
     <>
-    {propSite && <PerguntaSite proposta={propSite} onFim={onClose} />}
+    {propSite && <PerguntaSite proposta={propSite} onFim={() => { setPropSite(null); if (fecharDepois) onClose() }} />}
     <Modal titulo={`${id ? 'Editar curso' : 'Novo curso'}${f.nome ? ` · ${f.nome}` : ''}`} onClose={onClose} largura="max-w-7xl">
       {!pronto ? <p className="py-10 text-center text-sm text-[var(--text-muted)]">Carregando…</p> : (<>
         <div className="mb-4 flex flex-wrap gap-1.5">
@@ -235,8 +259,8 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
             const aberto = planoAberto === i
             return (
               <div key={i} className="mb-3 rounded-xl bg-[var(--bg-card-hover)]">
-                <button onClick={() => setPlanoAberto(aberto ? null : i)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
-                  <span className="text-sm font-medium">{p.descricao || 'Novo plano'} <span className="text-[var(--text-muted)]">· módulo {p.modulo}</span></span>
+                <button onClick={() => setPlanoAberto(aberto ? null : i)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${aberto ? 'rounded-t-xl bg-[#0d1431] text-white' : ''}`}>
+                  <span className="text-sm font-medium">{p.descricao || 'Novo plano'} <span className={aberto ? 'text-white/60' : 'text-[var(--text-muted)]'}>· módulo {p.modulo}</span></span>
                   <span className="flex gap-1.5 text-[11px]">{p.padrao && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">Padrão</span>}<span className={`rounded-full px-2 py-0.5 ${p.ativo ? 'bg-emerald-500/15 text-emerald-600' : 'bg-[var(--border)] text-[var(--text-muted)]'}`}>{p.ativo ? 'Ativo' : 'Inativo'}</span></span>
                 </button>
                 {aberto && (
@@ -274,7 +298,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
                         )}
                       </div>)
                     })()}
-                    <div className="mt-3 flex justify-end"><button onClick={() => confirm('Excluir este plano?') && setPlanos(planos.filter((_, j) => j !== i))} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-red-500"><Trash2 size={13} /> Excluir plano</button></div>
+                    <div className="mt-3 flex items-center justify-end gap-4"><Btn disabled={salvarPlano.isPending} onClick={() => salvarPlano.mutate(i)}>{salvarPlano.isPending ? 'Salvando…' : 'Salvar plano'}</Btn><button onClick={() => confirm('Excluir este plano?') && setPlanos(planos.filter((_, j) => j !== i))} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-red-500"><Trash2 size={13} /> Excluir plano</button></div>
                   </div>
                 )}
               </div>
@@ -300,7 +324,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
           ))}
         </div>)}
 
-        <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border)] pt-4"><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn disabled={salvar.isPending} onClick={() => salvar.mutate()}>{salvar.isPending ? 'Salvando…' : 'Salvar curso'}</Btn></div>
+        <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border)] pt-4"><Btn variant="ghost" onClick={onClose}>Fechar</Btn><Btn variant="ghost" disabled={salvar.isPending} onClick={() => salvar.mutate(true)}>Salvar e fechar</Btn><Btn disabled={salvar.isPending} onClick={() => salvar.mutate(false)}>{salvar.isPending ? 'Salvando…' : 'Salvar curso'}</Btn></div>
       </>)}
     </Modal>
     </>
