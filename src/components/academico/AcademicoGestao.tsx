@@ -156,7 +156,6 @@ function Turmas({ d }: { d: D }) {
       <p className="text-xs text-[var(--text-muted)]">{lista.length} turmas · {vigentes} alunos vigentes. Clique no curso para ver os períodos e as turmas.</p>
       {lista.length === 0 ? <Vazio n={0} /> : (
         <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
-          acaoCurso={l => <div><Btn variant="ghost" onClick={() => setVerAlunos({ curso: l[0].curso, ids: l.map(i => i.dado.id) })}><Users size={14} /> Ver todos os alunos do curso</Btn></div>}
           resumo={l => `${l.length} ${l.length === 1 ? 'turma' : 'turmas'} · ${l.reduce((n, i) => n + i.dado.vigentes, 0)} vigentes`}
           renderAba={dados => (
             <Tabela cab={['Turma', 'Semestre', 'Vigentes', 'Início', 'Término', 'Turno']}>
@@ -315,6 +314,7 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
       <p className="text-xs text-[var(--text-muted)]">{lista.length} cadastros do Sponte, agrupados por curso (o Sponte cria um cadastro por oferta). Abra o curso, ajuste o nível e desative os cadastros que não usa.</p>
       {lista.length === 0 ? <Vazio n={0} /> : (
         <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
+          acaoCurso={l => <div><Btn variant="ghost" onClick={() => setVerAlunos({ curso: l[0].curso, ids: l.map(i => i.dado.id) })}><Users size={14} /> Ver todos os alunos do curso</Btn></div>}
           resumo={l => `${l.length} ${l.length === 1 ? 'cadastro' : 'cadastros'} · ${l.reduce((n, i) => n + (qtd.get(i.dado.id) ?? 0), 0)} alunos vigentes`}
           renderAba={dados => (
             <Tabela cab={['Cadastro', 'Nível', 'Alunos vigentes', 'Situação']}>
