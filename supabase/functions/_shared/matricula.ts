@@ -72,10 +72,21 @@ export async function confirmarPagamento(db: any, id: string, forma: string, pag
     let contaNova = false;
     let existente = await findAlunoByCpf(db, d);
     if (!existente) {
-        const { data: criado, error } = await db.auth.admin.createUser({ email: `${d}@aluno.ficv.br`, password: d, email_confirm: true, user_metadata: { nome: m.aluno.nome, matricula: m.numero } });
-        if (error || !criado?.user) return { ok: false, error: `Não foi possível criar o acesso: ${error?.message ?? "erro"}` };
-        const { error: iErr } = await db.from("alunos").insert({ id: criado.user.id, cpf: fmtCpf(d), nome: m.aluno.nome, email: m.aluno.email ?? "", telefone: m.aluno.telefone ?? null, nivel, must_change_password: true });
-        if (iErr) { await db.auth.admin.deleteUser(criado.user.id); return { ok: false, error: "Não foi possível salvar o aluno." }; }
+        let uid: string | null = null, criouLogin = false;
+        const email = `${d}@aluno.ficv.br`;
+        const { data: criado, error } = await db.auth.admin.createUser({ email, password: d, email_confirm: true, user_metadata: { nome: m.aluno.nome, matricula: m.numero } });
+        if (criado?.user) { uid = criado.user.id; criouLogin = true; }
+        else if (/already|registered|exists/i.test(error?.message ?? "")) {
+            // login órfão (sem cadastro em alunos, ex.: veio da cópia do banco): reaproveita e volta ao acesso inicial (senha = CPF)
+            const { data: antigo } = await db.rpc("mat_auth_id_por_email", { p_email: email });
+            if (antigo) {
+                const { error: pErr } = await db.auth.admin.updateUserById(antigo as string, { password: d, email_confirm: true });
+                if (!pErr) uid = antigo as string;
+            }
+        }
+        if (!uid) return { ok: false, error: `Não foi possível criar o acesso: ${error?.message ?? "erro"}` };
+        const { error: iErr } = await db.from("alunos").insert({ id: uid, cpf: fmtCpf(d), nome: m.aluno.nome, email: m.aluno.email ?? "", telefone: m.aluno.telefone ?? null, nivel, must_change_password: true });
+        if (iErr) { if (criouLogin) await db.auth.admin.deleteUser(uid); return { ok: false, error: "Não foi possível salvar o aluno." }; }
         contaNova = true;
     }
     const agora = new Date().toISOString();

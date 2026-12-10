@@ -72,7 +72,7 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
             { k: 'total', t: `Pagar o ${op.rotulo_total} todo`, v: op.valor_total, s: `Cartão em até ${op.max_parcelas}x sem juros, PIX ou boleto.` },
           ] as const).map(o => (
             <button key={o.k} onClick={() => { setModo(o.k); setParcelas(1); setErro('') }} className={`text-left rounded-xl border p-3 transition ${modo === o.k ? 'border-slate-900 bg-slate-50 ring-2 ring-slate-900/15' : 'border-slate-300 hover:border-slate-400'}`}>
-              <span className="flex items-center justify-between font-semibold text-slate-900">{o.t}<span>{brl(o.v)}</span></span><span className="block text-xs text-slate-600 mt-1">{o.s}</span>
+              <span className="flex items-start justify-between gap-3 font-semibold text-slate-900"><span>{o.t}</span><span className="shrink-0 whitespace-nowrap">{brl(o.v)}</span></span><span className="block text-xs text-slate-600 mt-1">{o.s}</span>
             </button>
           ))}
         </div>
