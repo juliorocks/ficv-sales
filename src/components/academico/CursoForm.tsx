@@ -16,7 +16,7 @@ const T = (p: PromiseLike<any>) => withTimeout(p, 20000, 'Consulta')
 
 type Disc = { modulo: string; nome: string; carga_horaria: string; optativa: boolean }
 type Parte = { n_parcelas: string; valor: string; data_inicial: string; forma: string; categoria: string; bolsa: string; abatimento: string }
-type Plano = { modulo: string; descricao: string; ativo: boolean; padrao: boolean; mensalidade: Parte; material: Parte; matricula: Parte; outros: Parte; web_disponivel: boolean; web_texto: string }
+type Plano = { id?: number; modulo: string; descricao: string; ativo: boolean; padrao: boolean; mensalidade: Parte; material: Parte; matricula: Parte; outros: Parte; web_disponivel: boolean; web_texto: string }
 type Doc = { nome: string; obrigatorio: boolean }
 
 const PARTE0: Parte = { n_parcelas: '', valor: '', data_inicial: '', forma: '', categoria: '', bolsa: '', abatimento: '' }
@@ -88,7 +88,7 @@ export function CursoForm({ inicial, onClose }: { inicial: { id?: number; nome?:
       setPlanos(pl.data.map((x: any): Plano => {
         const d = x.dados ?? {}, w = x.matricula_web ?? {}
         const par = (k: string): Parte => ({ ...PARTE0, ...Object.fromEntries(Object.entries(d[k] ?? {}).map(([a, b]) => [a, s(b)])) })
-        return { modulo: s(x.modulo), descricao: x.descricao, ativo: x.ativo, padrao: x.padrao, mensalidade: par('mensalidade'), material: par('material'), matricula: par('matricula'), outros: par('outros'), web_disponivel: !!w.disponivel, web_texto: s(w.texto) }
+        return { id: x.id, modulo: s(x.modulo), descricao: x.descricao, ativo: x.ativo, padrao: x.padrao, mensalidade: par('mensalidade'), material: par('material'), matricula: par('matricula'), outros: par('outros'), web_disponivel: !!w.disponivel, web_texto: s(w.texto) }
       }))
       setDocs(dc.data.map((x: any) => ({ nome: x.nome, obrigatorio: x.obrigatorio })))
       setPronto(true)
@@ -122,11 +122,21 @@ export function CursoForm({ inicial, onClose }: { inicial: { id?: number; nome?:
         if (linhas.length) { const ins = await T(supabase.from(tabela).insert(linhas)); if (ins.error) throw ins.error }
       }
       await troca('ac_programa_disciplinas', discs.filter(d => d.nome.trim()).map((d, i) => ({ programa_id: pid, modulo: Number(d.modulo) || 1, nome: d.nome.trim(), carga_horaria: n(d.carga_horaria), optativa: d.optativa, ordem: i })))
-      await troca('ac_programa_planos', planos.filter(p => p.descricao.trim()).map(p => ({
-        programa_id: pid, modulo: Number(p.modulo) || 1, descricao: p.descricao.trim(), ativo: p.ativo, padrao: p.padrao,
-        dados: Object.fromEntries(PARTES.map(([k]) => [k, { n_parcelas: n(p[k].n_parcelas), valor: n(p[k].valor), data_inicial: p[k].data_inicial || null, forma: p[k].forma.trim(), categoria: p[k].categoria.trim(), bolsa: p[k].bolsa.trim(), abatimento: n(p[k].abatimento) }])),
-        matricula_web: { disponivel: p.web_disponivel, texto: p.web_texto.trim() },
-      })))
+      // os planos mantêm o id: as ofertas de matrícula ficam ligadas a eles
+      const validos = planos.filter(p => p.descricao.trim())
+      const idsMantidos = validos.filter(p => p.id).map(p => p.id!)
+      const atuais = await T(supabase.from('ac_programa_planos').select('id').eq('programa_id', pid!)); if (atuais.error) throw atuais.error
+      const apagar = (atuais.data ?? []).map((x: any) => x.id as number).filter((x: number) => !idsMantidos.includes(x))
+      if (apagar.length) { const d = await T(supabase.from('ac_programa_planos').delete().in('id', apagar)); if (d.error) throw d.error }
+      for (const p of validos) {
+        const linhaPlano = {
+          programa_id: pid, modulo: Number(p.modulo) || 1, descricao: p.descricao.trim(), ativo: p.ativo, padrao: p.padrao,
+          dados: Object.fromEntries(PARTES.map(([k]) => [k, { n_parcelas: n(p[k].n_parcelas), valor: n(p[k].valor), data_inicial: p[k].data_inicial || null, forma: p[k].forma.trim(), categoria: p[k].categoria.trim(), bolsa: p[k].bolsa.trim(), abatimento: n(p[k].abatimento) }])),
+          matricula_web: { disponivel: p.web_disponivel, texto: p.web_texto.trim() },
+        }
+        const r = p.id ? await T(supabase.from('ac_programa_planos').update(linhaPlano).eq('id', p.id)) : await T(supabase.from('ac_programa_planos').insert(linhaPlano))
+        if (r.error) throw r.error
+      }
       await troca('ac_programa_documentos', docs.filter(d => d.nome.trim()).map(d => ({ programa_id: pid, nome: d.nome.trim(), obrigatorio: d.obrigatorio })))
     },
     onSuccess: () => { showSuccess('Curso salvo.'); qc.invalidateQueries({ queryKey: ['academico'] }); qc.invalidateQueries({ queryKey: ['curso-completo'] }); onClose() },

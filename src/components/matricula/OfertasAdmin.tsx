@@ -12,8 +12,15 @@ type Oferta = {
   semestre_letivo: string | null; periodo_letivo: string | null; data_inicio: string | null; data_termino: string | null
   valor_total: number | null; num_parcelas: number | null; valor_parcela: number | null; dia_vencimento: number | null; desconto_pontualidade_pct: number | null
   min_alunos: number | null; prazo_min_alunos: string | null; prazo_restituicao_dias: number | null; vagas: number | null; ativo: boolean; conferido: boolean; origem: string
+  plano_id: number | null; programa_id: number | null
 }
-const COLS = 'id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,conferido,origem'
+type PlanoOpc = { id: number; descricao: string; programa_id: number; dados: any; curso: string }
+/** mesma conta da função ac_plano_valores do banco (mensalidade do plano) */
+function valoresDoPlano(p: PlanoOpc) {
+  const m = p.dados?.mensalidade ?? {}, q = Number(m.n_parcelas) || null, v = m.valor == null ? null : Number(m.valor)
+  return { num_parcelas: q, valor_parcela: v, valor_total: q && v != null ? Math.round((q * v - (Number(m.abatimento) || 0)) * 100) / 100 : null, dia_vencimento: m.data_inicial ? Math.min(28, Number(String(m.data_inicial).slice(8, 10))) : null }
+}
+const COLS = 'id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,conferido,origem,plano_id,programa_id'
 const brl = (v: number | null) => v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const slugDe = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/matricula-aceite`
@@ -34,6 +41,23 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
   const num = (k: keyof Oferta) => ({ className: CAMPO, type: 'number' as const, step: 'any', value: (f[k] as number | null) ?? '', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === '' ? null : Number(e.target.value) }) })
   const dt = (k: keyof Oferta) => ({ className: CAMPO, type: 'date' as const, value: (f[k] as string | null) ?? '', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value || null }) })
   const falta = faltaParaAtivar(f)
+  const planosQ = useQuery({
+    queryKey: ['mat-planos-opcoes'],
+    queryFn: async () => {
+      const { data, error } = await withTimeout(supabase.from('ac_programa_planos').select('id,descricao,programa_id,dados,ac_programas(nome)').eq('ativo', true).order('descricao'), 15000, 'Planos')
+      if (error) throw error
+      return (data ?? []).map((x: any) => ({ id: x.id, descricao: x.descricao, programa_id: x.programa_id, dados: x.dados, curso: x.ac_programas?.nome ?? '' })) as PlanoOpc[]
+    },
+  })
+  const planos = planosQ.data ?? []
+  const planoAtual = planos.find(p => p.id === f.plano_id)
+  const doPlano = f.plano_id != null
+  const escolherPlano = (v: string) => {
+    if (!v) { setF({ ...f, plano_id: null }); return }
+    const p = planos.find(x => x.id === Number(v)); if (!p) return
+    const val = valoresDoPlano(p)
+    setF({ ...f, plano_id: p.id, programa_id: p.programa_id, valor_total: val.valor_total ?? f.valor_total, num_parcelas: val.num_parcelas ?? f.num_parcelas, valor_parcela: val.valor_parcela ?? f.valor_parcela, dia_vencimento: val.dia_vencimento ?? f.dia_vencimento })
+  }
 
   const salvar = async () => {
     if (f.ativo && falta.length) { toast.error(`Para ativar, preencha: ${falta.join(', ')}.`); return }
@@ -65,14 +89,25 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
         <Campo r="Vagas"><input {...num('vagas')} /></Campo>
       </div>
       <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">Valores (entram no contrato, com valor por extenso)</p>
+      <div className="rounded-xl bg-[var(--bg-card-hover)] p-3">
+        <Campo r="Plano financeiro do curso">
+          <select className={CAMPO} value={f.plano_id ?? ''} onChange={e => escolherPlano(e.target.value)}>
+            <option value="">Sem plano (valores digitados à mão)</option>
+            {[...planos].sort((a, b) => (a.programa_id === f.programa_id ? -1 : 0) - (b.programa_id === f.programa_id ? -1 : 0) || a.curso.localeCompare(b.curso)).map(p => <option key={p.id} value={p.id}>{p.curso ? `${p.curso} · ` : ''}{p.descricao}</option>)}
+          </select>
+        </Campo>
+        <p className="mt-2 text-xs text-[var(--text-muted)]">{doPlano
+          ? `Valor total, parcelas, valor da parcela e vencimento vêm da mensalidade do plano${planoAtual ? ` "${planoAtual.descricao}"` : ''} e acompanham o plano quando ele mudar (Acadêmico > Cursos > Financeiro). Matrículas já feitas não mudam.`
+          : 'Cadastre os planos no curso (Acadêmico > Cursos > Financeiro) e escolha um aqui para preencher os valores sozinho.'}</p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-4">
-        <Campo r="Valor total (R$)"><input {...num('valor_total')} /></Campo>
-        <Campo r="Nº de parcelas"><input {...num('num_parcelas')} /></Campo>
+        <Campo r="Valor total (R$)"><input {...num('valor_total')} disabled={doPlano} /></Campo>
+        <Campo r="Nº de parcelas"><input {...num('num_parcelas')} disabled={doPlano} /></Campo>
         <Campo r="Valor da parcela (R$)">
-          <div className="flex gap-2"><input {...num('valor_parcela')} />
+          <div className="flex gap-2"><input {...num('valor_parcela')} disabled={doPlano} />
             <button type="button" title="Calcular total ÷ parcelas" className="btn-pill px-3 text-xs" onClick={() => f.valor_total && f.num_parcelas && setF({ ...f, valor_parcela: Math.round((f.valor_total / f.num_parcelas) * 100) / 100 })}>÷</button></div>
         </Campo>
-        <Campo r="Dia do vencimento (1–28)"><input {...num('dia_vencimento')} /></Campo>
+        <Campo r="Dia do vencimento (1–28)"><input {...num('dia_vencimento')} disabled={doPlano} /></Campo>
         <Campo r="Desconto de pontualidade (%)"><input {...num('desconto_pontualidade_pct')} /></Campo>
         <Campo r="Mínimo de alunos (cláusula 7ª)"><input {...num('min_alunos')} /></Campo>
         <Campo r="Prazo para o mínimo"><input {...dt('prazo_min_alunos')} /></Campo>
