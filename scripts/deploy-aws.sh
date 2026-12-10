@@ -111,13 +111,13 @@ sitepublico() {
   SERVICE=$(srv "grep '^SERVICE_ROLE_KEY=' $STACK/.env | cut -d= -f2-")
   [ -n "$ANON" ] && [ -n "$SERVICE" ] || { echo "Chaves não encontradas no servidor."; exit 1; }
   if [ "$AMB" = "hml" ]; then
-    SITE_URL="https://$(dig +short "$HOST" | tail -1 | tr . -).sslip.io"; NOINDEX=1
+    SITE_URL="https://$(dig +short "$HOST" | tail -1 | tr . -).sslip.io"; NOINDEX=1; MAT_PADRAO="teste-aceite"
   else
-    SITE_URL="${SITE_URL:-}"; NOINDEX=0
+    SITE_URL="${SITE_URL:-}"; NOINDEX=0; MAT_PADRAO=""
     [ -n "$SITE_URL" ] || { echo "Produção: informe SITE_URL=https://ficv.edu.br no ambiente."; exit 1; }
   fi
   OUT=$(mktemp -d)
-  SUPABASE_URL="$API" SERVICE_KEY="$SERVICE" ANON_KEY="$ANON" SITE_URL="$SITE_URL" NOINDEX="$NOINDEX" MATRICULA_BASE="https://$HOST/matricula" node site-publico/build.mjs "$OUT"
+  SUPABASE_URL="$API" SERVICE_KEY="$SERVICE" ANON_KEY="$ANON" SITE_URL="$SITE_URL" NOINDEX="$NOINDEX" MATRICULA_BASE="https://$HOST/matricula" MATRICULA_PADRAO="$MAT_PADRAO" node site-publico/build.mjs "$OUT"
   srv "mkdir -p ficv-stack/site-publico"
   rsync -az --delete -e "ssh ${SSH_OPTS[*]}" "$OUT/" "ubuntu@$HOST:ficv-stack/site-publico/"
   rm -rf "$OUT"
@@ -125,7 +125,7 @@ sitepublico() {
   # gerador + agendador no servidor: o botão "Publicar site" do painel passa a funcionar
   srv "mkdir -p ficv-stack/site-gerador"
   rsync -az --delete --exclude dist -e "ssh ${SSH_OPTS[*]}" site-publico/ "ubuntu@$HOST:ficv-stack/site-gerador/"
-  printf 'API_URL=%s\nSITE_URL=%s\nNOINDEX=%s\nMATRICULA_BASE=%s\n' "$API" "$SITE_URL" "$NOINDEX" "https://$HOST/matricula" | srv "cat > ficv-stack/site-gerador/ambiente"
+  printf 'API_URL=%s\nSITE_URL=%s\nNOINDEX=%s\nMATRICULA_BASE=%s\nMATRICULA_PADRAO=%s\n' "$API" "$SITE_URL" "$NOINDEX" "https://$HOST/matricula" "$MAT_PADRAO" | srv "cat > ficv-stack/site-gerador/ambiente"
   rsync -az -e "ssh ${SSH_OPTS[*]}" scripts/site-publicador.sh "ubuntu@$HOST:ficv-stack/site-publicador.sh"
   srv "chmod +x ficv-stack/site-publicador.sh && (crontab -l 2>/dev/null | grep -v site-publicador.sh; echo '* * * * * \$HOME/ficv-stack/site-publicador.sh >> /tmp/site-publicador.log 2>&1') | crontab -"
   echo "   botão Publicar site ativo (agendador no servidor)"

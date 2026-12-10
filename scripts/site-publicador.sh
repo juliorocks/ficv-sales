@@ -12,7 +12,7 @@ set -a; . "$GER/ambiente"; set +a   # API_URL, SITE_URL, NOINDEX, MATRICULA_BASE
 ANON=$(grep '^ANON_KEY=' "$STACK/.env" | cut -d= -f2-); SERVICE=$(grep '^SERVICE_ROLE_KEY=' "$STACK/.env" | cut -d= -f2-)
 OUT=$(mktemp -d "$STACK/.site-novo.XXXX"); chmod 755 "$OUT"
 LOG=$(sudo docker run --rm -u 0 -v "$GER:/g:ro" -v "$OUT:/o" -e SUPABASE_URL="$API_URL" -e SERVICE_KEY="$SERVICE" -e ANON_KEY="$ANON" \
-  -e SITE_URL="$SITE_URL" -e NOINDEX="${NOINDEX:-0}" -e MATRICULA_BASE="$MATRICULA_BASE" node:22-alpine node /g/build.mjs /o/site 2>&1)
+  -e SITE_URL="$SITE_URL" -e NOINDEX="${NOINDEX:-0}" -e MATRICULA_BASE="$MATRICULA_BASE" -e MATRICULA_PADRAO="${MATRICULA_PADRAO:-}" node:22-alpine node /g/build.mjs /o/site 2>&1)
 RC=$?
 if [ $RC -ne 0 ] || [ ! -s "$OUT/site/index.html" ]; then
   MSG=$(printf '%s' "$LOG" | tail -c 600 | sed "s/'/''/g")
