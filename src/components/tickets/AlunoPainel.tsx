@@ -553,7 +553,7 @@ export function AlunoNotas({ foco }: { foco?: NotasFoco | null }) {
                   return (
                   <div key={i} className="py-3 flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-[var(--text-main)] leading-snug">{d.disciplina}</p>
+                      <p className="text-sm uppercase text-[var(--text-main)] leading-snug">{d.disciplina}</p>
                       {meta && <p className="text-xs text-[var(--text-muted)] mt-0.5">{meta}</p>}
                       {!!d.avaliacoes?.length && (
                         <div className="mt-1 space-y-0.5 max-w-[240px]">
