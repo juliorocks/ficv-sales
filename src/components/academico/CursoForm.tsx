@@ -11,6 +11,7 @@ import { withTimeout } from '@/utils/withTimeout'
 import { showError, showSuccess } from '@/utils/toast'
 import { Btn, CAMPO, Inp } from '../cpa/cpaUi'
 import { Modal, Rot } from '../ava-admin/ui'
+import { AlunosDoCurso } from './AlunosDoCurso'
 
 const T = (p: PromiseLike<any>) => withTimeout(p, 20000, 'Consulta')
 
@@ -22,7 +23,7 @@ type Doc = { nome: string; obrigatorio: boolean }
 const PARTE0: Parte = { n_parcelas: '', valor: '', data_inicial: '', forma: '', categoria: '', bolsa: '', abatimento: '' }
 const PLANO0: Plano = { modulo: '1', descricao: '', ativo: true, padrao: false, mensalidade: PARTE0, material: PARTE0, matricula: PARTE0, outros: PARTE0, web_disponivel: false, web_texto: '', pontualidade: '' }
 const REQ = ['Ensino Fundamental Completo', 'Ensino Médio Completo', 'Ensino Superior Completo']
-const ABAS = ['Dados do curso', 'Matriz curricular', 'Autorização', 'Perfil e currículo', 'Financeiro', 'Horas complementares', 'Documentos de matrícula'] as const
+const ABAS = ['Dados do curso', 'Matriz curricular', 'Autorização', 'Perfil e currículo', 'Financeiro', 'Horas complementares', 'Documentos de matrícula', 'Alunos'] as const
 const PARTES: [keyof Pick<Plano, 'mensalidade' | 'material' | 'matricula' | 'outros'>, string][] = [['mensalidade', 'Mensalidade'], ['material', 'Material'], ['matricula', 'Matrícula'], ['outros', 'Outros']]
 
 const n = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
@@ -51,7 +52,7 @@ function parcelas(p: Parte): { i: number; valor: number; venc: string }[] {
   })
 }
 
-export function CursoForm({ inicial, onClose }: { inicial: { id?: number; nome?: string; nivel?: 'graduacao' | 'pos'; ativo?: boolean }; onClose: () => void }) {
+export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (alunoId: number) => void; inicial: { id?: number; nome?: string; nivel?: 'graduacao' | 'pos'; ativo?: boolean }; onClose: () => void }) {
   const qc = useQueryClient()
   const id = inicial.id
   const [aba, setAba] = useState<(typeof ABAS)[number]>('Dados do curso')
@@ -152,9 +153,10 @@ export function CursoForm({ inicial, onClose }: { inicial: { id?: number; nome?:
     <Modal titulo={`${id ? 'Editar curso' : 'Novo curso'}${f.nome ? ` · ${f.nome}` : ''}`} onClose={onClose} largura="max-w-4xl">
       {!pronto ? <p className="py-10 text-center text-sm text-[var(--text-muted)]">Carregando…</p> : (<>
         <div className="mb-4 flex flex-wrap gap-1.5">
-          {ABAS.map(a => <button key={a} onClick={() => setAba(a)} className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{a}</button>)}
+          {ABAS.filter(a => a !== 'Alunos' || id).map(a => <button key={a} onClick={() => setAba(a)} className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{a}</button>)}
         </div>
 
+        {aba === 'Alunos' && id && <AlunosDoCurso programaId={id} onAbrir={onAbrirAluno} />}
         {aba === 'Dados do curso' && (<div>
           <Campo rot="Nome do curso *" v={f.nome} set={set('nome')} />
           <Grade c="sm:grid-cols-4">

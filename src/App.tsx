@@ -2205,7 +2205,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
 
                 {activeTab === 'academico' && profile?.role === 'admin' && (
                     <div className="animate-fade-in">
-                        <AcademicoGestao />
+                        <AcademicoGestao onAbrirAluno={id => { setAlvoProntuario({ id, aba: 'resumo', n: Date.now() }); setActiveTab('prontuario'); }} />
                     </div>
                 )}
 

@@ -57,7 +57,7 @@ function useDados() {
 
 type Aba = 'turmas' | 'ofertas' | 'professores' | 'programas' | 'locais' | 'contrato' | 'matricula'
 
-export function AcademicoGestao() {
+export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: number) => void } = {}) {
   const q = useDados()
   const qc = useQueryClient()
   const [aba, setAba] = useState<Aba>('turmas')
@@ -88,7 +88,7 @@ export function AcademicoGestao() {
       {q.data && aba === 'turmas' && <Turmas d={q.data} />}
       {q.data && aba === 'ofertas' && <Ofertas d={q.data} />}
       {q.data && aba === 'professores' && <Professores d={q.data} />}
-      {q.data && aba === 'programas' && <Programas d={q.data} />}
+      {q.data && aba === 'programas' && <Programas d={q.data} onAbrirAluno={onAbrirAluno} />}
       {aba === 'contrato' && <ContratoPreview />}
       {aba === 'matricula' && <OfertasAdmin />}
       {q.data && aba === 'locais' && <Locais d={q.data} />}
@@ -294,7 +294,7 @@ function Professores({ d }: { d: D }) {
 }
 
 // ── Cursos (tabela ac_programas) ─────────────────────────────
-function Programas({ d }: { d: D }) {
+function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number) => void }) {
   const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Programa> | null>(null); const [nivel, setNivel] = useState('todos')
   const qtd = useMemo(() => { const m = new Map<number, number>(); for (const t of d.turmas) if (t.programa_id) m.set(t.programa_id, (m.get(t.programa_id) ?? 0) + t.vigentes); return m }, [d.turmas])
   const lista = d.programas.filter(p => (nivel === 'todos' || p.nivel === nivel) && (!busca || norm(p.nome).includes(norm(busca))))
@@ -324,7 +324,7 @@ function Programas({ d }: { d: D }) {
             </Tabela>
           )} />
       )}
-      {edit && <CursoForm inicial={edit} onClose={() => setEdit(null)} />}
+      {edit && <CursoForm inicial={edit} onClose={() => setEdit(null)} onAbrirAluno={onAbrirAluno} />}
     </div>
   )
 }
