@@ -150,13 +150,13 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
   const ultimoModulo = Math.max(1, ...discs.map(d => Number(d.modulo) || 1))
 
   return (
-    <Modal titulo={`${id ? 'Editar curso' : 'Novo curso'}${f.nome ? ` · ${f.nome}` : ''}`} onClose={onClose} largura="max-w-4xl">
+    <Modal titulo={`${id ? 'Editar curso' : 'Novo curso'}${f.nome ? ` · ${f.nome}` : ''}`} onClose={onClose} largura="max-w-7xl">
       {!pronto ? <p className="py-10 text-center text-sm text-[var(--text-muted)]">Carregando…</p> : (<>
         <div className="mb-4 flex flex-wrap gap-1.5">
           {ABAS.filter(a => a !== 'Alunos' || id).map(a => <button key={a} onClick={() => setAba(a)} className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{a}</button>)}
         </div>
 
-        {aba === 'Alunos' && id && <AlunosDoCurso programaId={id} onAbrir={onAbrirAluno} />}
+        {aba === 'Alunos' && id && <AlunosDoCurso programaIds={[id]} onAbrir={onAbrirAluno} />}
         {aba === 'Dados do curso' && (<div>
           <Campo rot="Nome do curso *" v={f.nome} set={set('nome')} />
           <Grade c="sm:grid-cols-4">

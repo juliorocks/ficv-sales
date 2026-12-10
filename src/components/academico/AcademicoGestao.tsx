@@ -16,6 +16,7 @@ import { Modal, Rot } from '../ava-admin/ui'
 import { grupoDoCurso } from '@/utils/cursoNome'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { CursoForm } from './CursoForm'
+import { AlunosDoCurso } from './AlunosDoCurso'
 
 type Nivel = 'graduacao' | 'pos'
 type Programa = { id: number; nome: string; nivel: Nivel; ativo: boolean }
@@ -155,6 +156,7 @@ function Turmas({ d }: { d: D }) {
       <p className="text-xs text-[var(--text-muted)]">{lista.length} turmas · {vigentes} alunos vigentes. Clique no curso para ver os períodos e as turmas.</p>
       {lista.length === 0 ? <Vazio n={0} /> : (
         <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
+          acaoCurso={l => <div><Btn variant="ghost" onClick={() => setVerAlunos({ curso: l[0].curso, ids: l.map(i => i.dado.id) })}><Users size={14} /> Ver todos os alunos do curso</Btn></div>}
           resumo={l => `${l.length} ${l.length === 1 ? 'turma' : 'turmas'} · ${l.reduce((n, i) => n + i.dado.vigentes, 0)} vigentes`}
           renderAba={dados => (
             <Tabela cab={['Turma', 'Semestre', 'Vigentes', 'Início', 'Término', 'Turno']}>
@@ -295,7 +297,7 @@ function Professores({ d }: { d: D }) {
 
 // ── Cursos (tabela ac_programas) ─────────────────────────────
 function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number) => void }) {
-  const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Programa> | null>(null); const [nivel, setNivel] = useState('todos')
+  const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Programa> | null>(null); const [nivel, setNivel] = useState('todos'); const [verAlunos, setVerAlunos] = useState<{ curso: string; ids: number[] } | null>(null)
   const qtd = useMemo(() => { const m = new Map<number, number>(); for (const t of d.turmas) if (t.programa_id) m.set(t.programa_id, (m.get(t.programa_id) ?? 0) + t.vigentes); return m }, [d.turmas])
   const lista = d.programas.filter(p => (nivel === 'todos' || p.nivel === nivel) && (!busca || norm(p.nome).includes(norm(busca))))
   // o Sponte cadastra o mesmo curso uma vez por oferta, ex.: "Bacharelado Em Direito (Direito 2022.1)": o curso é o nome sem o parêntese
@@ -324,6 +326,7 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
             </Tabela>
           )} />
       )}
+      {verAlunos && <Modal titulo={`Alunos · ${verAlunos.curso}`} largura="max-w-5xl" onClose={() => setVerAlunos(null)}><AlunosDoCurso completo programaIds={verAlunos.ids} onAbrir={onAbrirAluno} /></Modal>}
       {edit && <CursoForm inicial={edit} onClose={() => setEdit(null)} onAbrirAluno={onAbrirAluno} />}
     </div>
   )
