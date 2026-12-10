@@ -35,6 +35,13 @@ function cpfOk(c: string): boolean {
 }
 const str = (x: unknown, max = 200) => String(x ?? "").trim().slice(0, max);
 
+/** idade completa em anos hoje (data AAAA-MM-DD) */
+function idade(nasc: string): number {
+    const [a, m, d] = nasc.split("-").map(Number);
+    const h = new Date();
+    return h.getFullYear() - a - (h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d) ? 1 : 0);
+}
+
 function limparPessoa(p: any, rotulo: string): Pessoa {
     const nome = str(p?.nome, 150).replace(/\s+/g, " ");
     if (nome.split(" ").length < 2) throw new Error(`${rotulo}: informe o nome completo.`);
@@ -46,7 +53,11 @@ function limparPessoa(p: any, rotulo: string): Pessoa {
     if (telefone.length < 10 || telefone.length > 13) throw new Error(`${rotulo}: telefone inválido (DDD + número).`);
     const cep = str(p?.cep, 12).replace(/\D/g, "");
     if (cep.length !== 8) throw new Error(`${rotulo}: CEP inválido.`);
+    const nasc = str(p?.nascimento, 10);
+    const dn = /^\d{4}-\d{2}-\d{2}$/.test(nasc) ? new Date(nasc + "T12:00:00Z") : null;
+    if (!dn || isNaN(dn.getTime()) || dn.getTime() > Date.now() || idade(nasc) > 110) throw new Error(`${rotulo}: informe a data de nascimento.`);
     const out: Pessoa = { nome, cpf, email, telefone, cep };
+    (out as any).nascimento = nasc;
     for (const k of ["logradouro", "numero", "complemento", "bairro", "cidade", "uf"] as const) out[k] = str(p?.[k], 120);
     if (!out.logradouro || !out.numero || !out.bairro || !out.cidade || !out.uf) throw new Error(`${rotulo}: preencha o endereço completo.`);
     return out;
@@ -107,6 +118,11 @@ Deno.serve(async (req) => {
             try {
                 aluno = limparPessoa(body.aluno, "Aluno");
                 if (!eAluno) resp = limparPessoa(body.responsavel, "Responsável financeiro");
+                // Regras de idade: o responsável financeiro e quem assina o contrato precisa ser maior de idade.
+                // Gancho para a consulta oficial do CPF (Receita/Serpro): quando houver provedor, validar nome, nascimento e situação aqui.
+                if (eAluno && idade((aluno as any).nascimento) < 18) return j({ error: "Aluno menor de 18 anos precisa de um responsável financeiro maior de idade. Desmarque \"Eu mesmo sou o responsável financeiro\" e informe os dados dele." }, 400);
+                if (resp && idade((resp as any).nascimento) < 18) return j({ error: "O responsável financeiro precisa ter 18 anos ou mais." }, 400);
+                if (resp && resp.cpf === aluno.cpf) return j({ error: "O CPF do responsável é o mesmo do aluno. Marque \"Eu mesmo sou o responsável financeiro\"." }, 400);
             } catch (e) { return j({ error: (e as Error).message }, 400); }
             const cupomPct = body.cupom_pct == null || body.cupom_pct === "" ? null : Number(body.cupom_pct);
             if (cupomPct != null && !(cupomPct > 0 && cupomPct <= 100)) return j({ error: "Cupom inválido." }, 400);

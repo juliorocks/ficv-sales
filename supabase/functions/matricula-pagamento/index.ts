@@ -1,6 +1,6 @@
 // matricula-pagamento — endpoint PÚBLICO (sem JWT) do pagamento da matrícula, em modo SIMULADOR (sem gateway).
 //   opcoes             { matricula_id }                       -> valor a pagar agora, formas e parcelas do cartão
-//   pagar              { matricula_id, forma, parcelas?, cartao? } -> cria a cobrança simulada
+//   pagar              { matricula_id, forma, modo: "matricula"|"total", parcelas?, cartao? } -> cria a cobrança simulada
 //                        pix: código copia-e-cola fictício; boleto: linha digitável fictícia; cartão: aprova na hora
 //                        (cartão 4000000000000002 é recusado, para mostrar o erro na demonstração)
 //   confirmar_simulado { pagamento_id }                       -> "já paguei" de PIX/boleto no simulador
@@ -16,7 +16,7 @@ const cors = {
 };
 const j = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_PARCELAS_CARTAO = 3;
+const MAX_PARCELAS_CARTAO = 12;   // teto; o parcelamento só existe no pagamento do semestre/curso inteiro e nunca passa do nº de parcelas da oferta
 const digitos = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
 
 function bandeira(n: string): string {
@@ -41,7 +41,8 @@ async function liberarAcessos(db: any, m: any) {
 }
 
 async function concluir(db: any, pag: any, m: any) {
-    const forma = pag.forma === "cartao" ? `cartao_${pag.parcelas}x_simulado` : `${pag.forma}_simulado`;
+    const modo = pag.dados?.modo === "total" ? "_total" : "";
+    const forma = pag.forma === "cartao" ? `cartao_${pag.parcelas}x${modo}_simulado` : `${pag.forma}${modo}_simulado`;
     const r = await confirmarPagamento(db, m.id, forma);
     if (!r.ok) return { ok: false, error: r.error };
     await db.from("mat_pagamentos").update({ status: "pago", pago_em: new Date().toISOString() }).eq("id", pag.id);
@@ -75,13 +76,20 @@ Deno.serve(async (req) => {
         if (m.status === "ativa") return j({ estado: "ativa", numero: m.numero });
         if (m.status !== "aguardando_pagamento") return j({ error: "Assine o contrato antes de pagar." }, 409);
 
-        // cobrança de hoje = valor da 1ª parcela (matrícula); as demais saem pelo financeiro depois
-        const valor = Number(m.condicoes?.oferta?.valor_parcela ?? 0);
-        if (!(valor > 0)) return j({ error: "Valor da matrícula não cadastrado." }, 409);
+        // Duas formas de pagar: só a matrícula (1ª parcela, À VISTA: nunca se parcela uma mensalidade) ou o semestre (graduação)
+        // / curso (pós) inteiro, que é o único que pode ser parcelado no cartão.
+        const of = m.condicoes?.oferta ?? {};
+        const valorMatricula = Number(of.valor_parcela ?? 0);
+        const valorTotal = Number(of.valor_total ?? 0);
+        const nParcelas = Math.min(MAX_PARCELAS_CARTAO, Math.max(1, Number(of.num_parcelas ?? 1)));
+        if (!(valorMatricula > 0) || !(valorTotal > 0)) return j({ error: "Valores da matrícula não cadastrados." }, 409);
+        const rotuloTotal = of.nivel === "pos" ? "curso" : "semestre";
 
         if (acao === "opcoes") {
-            return j({ numero: m.numero, curso: m.condicoes?.oferta?.curso, valor, max_parcelas: MAX_PARCELAS_CARTAO, simulado: true });
+            return j({ numero: m.numero, curso: of.curso, valor_matricula: valorMatricula, valor_total: valorTotal, rotulo_total: rotuloTotal, max_parcelas: nParcelas, simulado: true });
         }
+        const modo = body.modo === "total" ? "total" : "matricula";
+        const valor = modo === "total" ? valorTotal : valorMatricula;
 
         if (acao === "pagar") {
             const forma = String(body.forma);
@@ -93,7 +101,7 @@ Deno.serve(async (req) => {
                 const venc = new Date(Date.now() + 3 * 86400_000);
                 dados = { linha: `${digitos(5)}.${digitos(5)} ${digitos(5)}.${digitos(6)} ${digitos(5)}.${digitos(6)} ${digitos(1)} ${digitos(14)}`, vencimento: venc.toISOString().slice(0, 10) };
             } else {
-                parcelas = Math.min(MAX_PARCELAS_CARTAO, Math.max(1, Math.floor(Number(body.parcelas) || 1)));
+                parcelas = modo === "total" ? Math.min(nParcelas, Math.max(1, Math.floor(Number(body.parcelas) || 1))) : 1;
                 const c = body.cartao ?? {};
                 const num = String(c.numero ?? "").replace(/\D/g, "");
                 const val = String(c.validade ?? "").replace(/\D/g, "");
@@ -110,7 +118,7 @@ Deno.serve(async (req) => {
             }
             // cancela cobranças pendentes anteriores desta matrícula
             await db.from("mat_pagamentos").update({ status: "cancelado" }).eq("matricula_id", m.id).eq("status", "pendente");
-            const { data: pag, error } = await db.from("mat_pagamentos").insert({ matricula_id: m.id, forma, parcelas, valor, status: status === "pago_pendente" ? "pendente" : status, dados }).select("*").single();
+            const { data: pag, error } = await db.from("mat_pagamentos").insert({ matricula_id: m.id, forma, parcelas, valor, status: status === "pago_pendente" ? "pendente" : status, dados: { ...dados, modo } }).select("*").single();
             if (error || !pag) return j({ error: "Não foi possível criar a cobrança." }, 500);
             if (status === "recusado") return j({ error: "Cartão recusado pela operadora (simulação). Tente outro cartão ou outra forma de pagamento." }, 402);
             if (forma === "cartao") {

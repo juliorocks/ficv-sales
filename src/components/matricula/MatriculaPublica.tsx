@@ -15,8 +15,9 @@ async function chamar(body: Record<string, unknown>): Promise<any> {
   return d
 }
 
-type Pessoa = { nome: string; cpf: string; email: string; telefone: string; cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string }
-const VAZIA: Pessoa = { nome: '', cpf: '', email: '', telefone: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' }
+type Pessoa = { nome: string; cpf: string; nascimento: string; email: string; telefone: string; cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string }
+const VAZIA: Pessoa = { nome: '', cpf: '', nascimento: '', email: '', telefone: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' }
+const idadeDe = (n: string) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(n)) return null; const [a, m, d] = n.split('-').map(Number); const h = new Date(); return h.getFullYear() - a - (h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d) ? 1 : 0) }
 const brl = (v: number | null | undefined) => v == null ? '' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const maskCpf = (v: string) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
 const maskCep = (v: string) => v.replace(/\D/g, '').slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2')
@@ -43,6 +44,9 @@ function FormPessoa({ p, set, titulo }: { p: Pessoa; set: (p: Pessoa) => void; t
     <fieldset className="space-y-3">
       <legend className="text-sm font-semibold text-slate-800 mb-1">{titulo}</legend>
       <Campo rotulo="Nome completo"><input className={CAMPO} value={p.nome} onChange={e => up('nome', e.target.value)} autoComplete="name" /></Campo>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Campo rotulo="Data de nascimento"><input className={CAMPO} type="date" value={p.nascimento} max={new Date().toISOString().slice(0, 10)} onChange={e => up('nascimento', e.target.value)} autoComplete="bday" /></Campo>
+      </div>
       <div className="grid sm:grid-cols-2 gap-3">
         <Campo rotulo="CPF"><input className={CAMPO} inputMode="numeric" value={p.cpf} onChange={e => up('cpf', maskCpf(e.target.value))} placeholder="000.000.000-00" /></Campo>
         <Campo rotulo="Telefone / WhatsApp"><input className={CAMPO} inputMode="tel" value={p.telefone} onChange={e => up('telefone', maskTel(e.target.value))} placeholder="(83) 99999-9999" autoComplete="tel" /></Campo>
@@ -106,8 +110,15 @@ export function MatriculaPublica() {
     }).catch(e => setErro(e.message))
   }, [slug, retomarId])
 
+  const idadeAluno = idadeDe(aluno.nascimento)
+  const menor = idadeAluno != null && idadeAluno < 18
+  useEffect(() => { if (menor && eResp) setEResp(false) }, [menor, eResp])
   const seguir = async () => {
-    setErro(''); setOcupado(true)
+    setErro('')
+    const idResp = idadeDe(resp.nascimento)
+    if (idadeAluno == null) { setErro('Informe a data de nascimento do aluno.'); return }
+    if (!eResp && idResp != null && idResp < 18) { setErro('O responsável financeiro precisa ter 18 anos ou mais.'); return }
+    setOcupado(true)
     try {
       const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin })
       if (d.ja_assinada) { setContrato({ matricula_id: d.matricula_id, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pagamento'); return }
@@ -157,7 +168,8 @@ export function MatriculaPublica() {
       {etapa === 'dados' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-6">
           <FormPessoa titulo="Dados do aluno" p={aluno} set={setAluno} />
-          <label className="flex items-start gap-2.5 text-sm text-slate-800"><input type="checkbox" className="mt-1" checked={eResp} onChange={e => setEResp(e.target.checked)} /> Eu mesmo sou o responsável financeiro</label>
+          <label className="flex items-start gap-2.5 text-sm text-slate-800"><input type="checkbox" className="mt-1" checked={eResp} disabled={menor} onChange={e => setEResp(e.target.checked)} /> Eu mesmo sou o responsável financeiro</label>
+          {menor && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Aluno menor de 18 anos: o responsável financeiro precisa ser um adulto. Preencha os dados dele abaixo.</p>}
           {!eResp && <FormPessoa titulo="Dados do responsável financeiro" p={resp} set={setResp} />}
           {erro && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>}
           <button onClick={seguir} disabled={ocupado} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 text-white font-semibold px-6 py-3 disabled:opacity-60">

@@ -21,7 +21,8 @@ export type Concluido = { forma: Forma; parcelas?: number; valor_parcela?: numbe
 
 /** Etapa de pagamento SIMULADA (demonstração): nenhuma cobrança real é feita. */
 export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { matriculaId: string; onPago: (r: Concluido) => void; onIndisponivel: () => void }) {
-  const [op, setOp] = useState<{ valor: number; max_parcelas: number; curso: string } | null>(null)
+  const [op, setOp] = useState<{ valor_matricula: number; valor_total: number; rotulo_total: string; max_parcelas: number; curso: string } | null>(null)
+  const [modo, setModo] = useState<'matricula' | 'total'>('matricula')
   const [forma, setForma] = useState<Forma>('pix')
   const [parcelas, setParcelas] = useState(1)
   const [cartao, setCartao] = useState({ numero: '', nome: '', validade: '', cvv: '' })
@@ -35,7 +36,7 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
   const pagar = async () => {
     setErro(''); setOcupado(true)
     try {
-      const d = await chamar('matricula-pagamento', { action: 'pagar', matricula_id: matriculaId, forma, parcelas, cartao: forma === 'cartao' ? cartao : undefined })
+      const d = await chamar('matricula-pagamento', { action: 'pagar', matricula_id: matriculaId, forma, modo, parcelas: modo === 'total' ? parcelas : 1, cartao: forma === 'cartao' ? cartao : undefined })
       if (forma === 'cartao') onPago({ forma, parcelas: d.parcelas, valor_parcela: d.valor_parcela, acesso: d.acesso })
       else setCobranca(d)
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
@@ -48,9 +49,11 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
 
   if (!op) return erro ? <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p> : <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
 
+  const valor = modo === 'total' ? op.valor_total : op.valor_matricula
+  const nParc = modo === 'total' ? op.max_parcelas : 1
   const FORMAS: { k: Forma; t: string; i: React.ReactNode; s: string }[] = [
     { k: 'pix', t: 'PIX', i: <QrCode className="w-5 h-5" />, s: 'Aprovação na hora' },
-    { k: 'cartao', t: 'Cartão de crédito', i: <CreditCard className="w-5 h-5" />, s: `Em até ${op.max_parcelas}x sem juros` },
+    { k: 'cartao', t: 'Cartão de crédito', i: <CreditCard className="w-5 h-5" />, s: modo === 'total' ? `Em até ${op.max_parcelas}x sem juros` : 'À vista' },
     { k: 'boleto', t: 'Boleto', i: <Barcode className="w-5 h-5" />, s: 'Compensa em até 2 dias úteis' },
   ]
 
@@ -59,8 +62,20 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
       <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Ambiente de demonstração: nenhuma cobrança real é feita. Para testar o cartão use qualquer número válido (ex.: 4111 1111 1111 1111); o 4000 0000 0000 0002 é recusado pela operadora.</p>
       <div className="flex items-end justify-between border-b border-slate-200 pb-4">
         <div><p className="text-xs text-slate-500">Pagamento da matrícula</p><p className="font-semibold text-slate-900">{op.curso}</p></div>
-        <p className="text-2xl font-bold text-slate-900">{brl(op.valor)}</p>
+        <p className="text-2xl font-bold text-slate-900">{brl(valor)}</p>
       </div>
+      {!cobranca && (
+        <div className="grid sm:grid-cols-2 gap-2">
+          {([
+            { k: 'matricula', t: 'Pagar só a matrícula', v: op.valor_matricula, s: 'À vista. As próximas mensalidades chegam pelo financeiro.' },
+            { k: 'total', t: `Pagar o ${op.rotulo_total} todo`, v: op.valor_total, s: `Cartão em até ${op.max_parcelas}x sem juros, PIX ou boleto.` },
+          ] as const).map(o => (
+            <button key={o.k} onClick={() => { setModo(o.k); setParcelas(1); setErro('') }} className={`text-left rounded-xl border p-3 transition ${modo === o.k ? 'border-slate-900 bg-slate-50 ring-2 ring-slate-900/15' : 'border-slate-300 hover:border-slate-400'}`}>
+              <span className="flex items-center justify-between font-semibold text-slate-900">{o.t}<span>{brl(o.v)}</span></span><span className="block text-xs text-slate-600 mt-1">{o.s}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {!cobranca && (
         <>
@@ -80,11 +95,13 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
                 <label className="block"><span className="block text-xs font-medium text-slate-600 mb-1">Validade</span><input className={CAMPO} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/AA" value={cartao.validade} onChange={e => setCartao({ ...cartao, validade: maskVal(e.target.value) })} /></label>
                 <label className="block"><span className="block text-xs font-medium text-slate-600 mb-1">CVV</span><input className={CAMPO} inputMode="numeric" autoComplete="cc-csc" maxLength={4} value={cartao.cvv} onChange={e => setCartao({ ...cartao, cvv: e.target.value.replace(/\D/g, '') })} /></label>
               </div>
-              <label className="block"><span className="block text-xs font-medium text-slate-600 mb-1">Parcelas</span>
-                <select className={CAMPO} value={parcelas} onChange={e => setParcelas(Number(e.target.value))}>
-                  {Array.from({ length: op.max_parcelas }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}x de {brl(op.valor / n)} sem juros</option>)}
-                </select>
-              </label>
+              {modo === 'total' ? (
+                <label className="block"><span className="block text-xs font-medium text-slate-600 mb-1">Parcelas</span>
+                  <select className={CAMPO} value={parcelas} onChange={e => setParcelas(Number(e.target.value))}>
+                    {Array.from({ length: nParc }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}x de {brl(valor / n)} sem juros</option>)}
+                  </select>
+                </label>
+              ) : <p className="text-xs text-slate-600">A matrícula é paga à vista. Para parcelar no cartão, escolha pagar o {op.rotulo_total} todo.</p>}
             </div>
           )}
           {forma === 'pix' && <p className="text-sm text-slate-600">Vamos gerar um código PIX para você pagar no app do seu banco. A matrícula é confirmada assim que o pagamento cair.</p>}
@@ -93,7 +110,7 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
           {erro && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>}
           <button onClick={pagar} disabled={ocupado} className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 text-white font-semibold px-6 py-3 disabled:opacity-60">
             {ocupado && <Loader2 className="w-4 h-4 animate-spin" />}
-            {forma === 'cartao' ? `Pagar ${brl(op.valor)}${parcelas > 1 ? ` em ${parcelas}x` : ''}` : forma === 'pix' ? 'Gerar código PIX' : 'Gerar boleto'}
+            {forma === 'cartao' ? `Pagar ${brl(valor)}${modo === 'total' && parcelas > 1 ? ` em ${parcelas}x` : ''}` : forma === 'pix' ? 'Gerar código PIX' : 'Gerar boleto'}
           </button>
         </>
       )}
