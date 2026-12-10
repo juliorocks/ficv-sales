@@ -447,3 +447,6 @@ verify_jwt = false
 
 [functions.documento-verificar]
 verify_jwt = false
+
+[functions.matricula-pagamento]
+verify_jwt = false

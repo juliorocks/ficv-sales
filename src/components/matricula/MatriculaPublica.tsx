@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Download, FileText, Loader2, ShieldCheck } from 'lucide-react'
 import { ContratoView } from './ContratoView'
+import { MatriculaConfirmada, PagamentoSimulado, type Concluido } from './PagamentoSimulado'
+import { supabase } from '../../lib/supabase'
 
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/matricula-aceite`
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string
@@ -77,7 +79,7 @@ export function MatriculaPublica() {
   const retomarId = busca.get('m')
   const [oferta, setOferta] = useState<any>(null)
   const [erroOferta, setErroOferta] = useState('')
-  const [etapa, setEtapa] = useState<'dados' | 'contrato' | 'pronto'>('dados')
+  const [etapa, setEtapa] = useState<'dados' | 'contrato' | 'pronto' | 'pagamento' | 'confirmada'>('dados')
   const [aluno, setAluno] = useState<Pessoa>(VAZIA)
   const [eResp, setEResp] = useState(true)
   const [resp, setResp] = useState<Pessoa>(VAZIA)
@@ -88,7 +90,8 @@ export function MatriculaPublica() {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const caixa = useRef<HTMLDivElement>(null)
-  const [pendente, setPendente] = useState<{ id: string; numero: number } | null>(null)
+  const [pago, setPago] = useState<Concluido | null>(null)
+  const [entrando, setEntrando] = useState(false)
 
   useEffect(() => {
     document.title = 'Matrícula · FICV'
@@ -98,7 +101,7 @@ export function MatriculaPublica() {
       if (d.estado === 'aguardando_aceite') {
         setContrato(d); setAluno({ ...VAZIA, ...d.aluno }); setEResp(d.responsavel_e_aluno); if (d.responsavel) setResp({ ...VAZIA, ...d.responsavel }); setEtapa('contrato')
       } else if (d.estado === 'aguardando_pagamento') {
-        setContrato({ matricula_id: retomarId, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pronto')
+        setContrato({ matricula_id: retomarId, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pagamento')
       } else if (d.estado === 'ativa') setErroOferta('Sua matrícula já está ativa. Acesse o Portal do Aluno.')
     }).catch(e => setErro(e.message))
   }, [slug, retomarId])
@@ -107,7 +110,7 @@ export function MatriculaPublica() {
     setErro(''); setOcupado(true)
     try {
       const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin })
-      if (d.ja_assinada) { setContrato({ matricula_id: d.matricula_id, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pronto'); return }
+      if (d.ja_assinada) { setContrato({ matricula_id: d.matricula_id, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pagamento'); return }
       setContrato(d); setEtapa('contrato'); setAba(0); setLido(false); setConcordo(false); window.scrollTo({ top: 0 })
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
   }
@@ -116,13 +119,22 @@ export function MatriculaPublica() {
     setErro(''); setOcupado(true)
     try {
       await chamar({ action: 'aceitar', matricula_id: contrato.matricula_id, texto_hash: contrato.hash, concordo: true })
-      setEtapa('pronto'); window.scrollTo({ top: 0 })
+      setEtapa('pagamento'); window.scrollTo({ top: 0 })
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
   }
   const onScroll = () => { const el = caixa.current; if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 40) setLido(true) }
   useEffect(() => { setLido(false); caixa.current?.scrollTo({ top: 0 }) }, [aba])
-  const passos = useMemo(() => ['Seus dados', 'Contrato', 'Concluído'], [])
-  const idx = etapa === 'dados' ? 0 : etapa === 'contrato' ? 1 : 2
+  const passos = useMemo(() => ['Seus dados', 'Contrato', 'Pagamento', 'Concluído'], [])
+  const idx = etapa === 'dados' ? 0 : etapa === 'contrato' ? 1 : etapa === 'pagamento' || etapa === 'pronto' ? 2 : 3
+  const entrar = async (destino: string) => {
+    if (!pago) return
+    setErro(''); setEntrando(true)
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: pago.acesso.usuario, password: pago.acesso.cpf })
+      if (error) throw error
+    } catch { /* cai na tela de login do Portal */ }
+    window.location.href = destino
+  }
 
   if (erroOferta) return <Casca><div className="bg-white rounded-2xl border border-slate-200 p-8 text-center"><p className="text-slate-700">{erroOferta}</p></div></Casca>
   if (!oferta) return <Casca><div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div></Casca>
@@ -137,7 +149,7 @@ export function MatriculaPublica() {
       <ol className="flex items-center gap-2 mb-5 text-xs">
         {passos.map((p, i) => (
           <li key={p} className={`flex items-center gap-1.5 ${i <= idx ? 'text-slate-900 font-semibold' : 'text-slate-400'}`}>
-            <span className={`w-5 h-5 rounded-full grid place-items-center text-[11px] ${i < idx ? 'bg-emerald-600 text-white' : i === idx ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-500'}`}>{i < idx ? '✓' : i + 1}</span>{p}{i < 2 && <span className="w-4 sm:w-8 h-px bg-slate-300" />}
+            <span className={`w-5 h-5 rounded-full grid place-items-center text-[11px] ${i < idx ? 'bg-emerald-600 text-white' : i === idx ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-500'}`}>{i < idx ? '✓' : i + 1}</span>{p}{i < 3 && <span className="w-4 sm:w-8 h-px bg-slate-300" />}
           </li>
         ))}
       </ol>
@@ -177,6 +189,17 @@ export function MatriculaPublica() {
             </button>
           </div>
         </div>
+      )}
+
+      {etapa === 'pagamento' && contrato && (
+        <>
+          <div className="mb-3 flex items-center gap-2 text-sm text-emerald-700"><ShieldCheck className="w-4 h-4" /> Contrato assinado · matrícula nº {contrato.numero}</div>
+          <PagamentoSimulado matriculaId={contrato.matricula_id} onPago={r => { setPago(r); setEtapa('confirmada'); window.scrollTo({ top: 0 }) }} onIndisponivel={() => setEtapa('pronto')} />
+        </>
+      )}
+
+      {etapa === 'confirmada' && contrato && pago && (
+        <MatriculaConfirmada r={pago} numero={contrato.numero} entrando={entrando} erro={erro} onEntrar={entrar} onPdf={() => baixarPdf(contrato.matricula_id, contrato.numero).catch(e => setErro(e.message))} />
       )}
 
       {etapa === 'pronto' && contrato && (
