@@ -227,5 +227,5 @@ export function MatriculaPublica() {
 }
 
 function Casca({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-dvh bg-slate-50 text-slate-900 [color-scheme:light]" style={{ ['--text-main' as any]: '#0f172a', ['--bg-card-hover' as any]: '#f1f5f9' }}><div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">{children}</div></div>
+  return <div className="min-h-dvh bg-slate-50 text-slate-900 [color-scheme:light]" style={{ ['--text-main' as any]: '#0f172a', ['--bg-card-hover' as any]: '#f1f5f9' }}><header style={{ background: '#0d1431' }}><div className="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between"><img src="/ficv-logo-dourado.png" alt="Faculdade Internacional Cidade Viva" width={126} height={54} className="h-11 w-auto" /><span className="text-xs sm:text-sm" style={{ color: '#e9b64a' }}>Matrícula online</span></div><div style={{ height: 3, background: '#e9b64a' }} /></header><div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">{children}</div><footer className="max-w-2xl mx-auto px-4 pb-10 text-center text-xs text-slate-500">Faculdade Internacional Cidade Viva · Ambiente seguro</footer></div>
 }
