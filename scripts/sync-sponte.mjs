@@ -308,6 +308,53 @@ async function syncAlunos(limite = 800) {
     console.log(`  ✓ ${n} cadastros gravados`);
 }
 
+// Cursos: GetCursos (sigla, nº de módulos, modular), GetMatrizCurricular (disciplinas por módulo com C.H.) e GetPlanosCursos (planos
+// financeiros) para cada ac_programas ligado ao Sponte. Só PREENCHE o que está vazio (campo nulo; matriz e planos só se o curso ainda
+// não tem nenhum), então o que a equipe editou no Acadêmico nunca é sobrescrito. DRY=1 só mostra o que faria.
+async function syncCursos() {
+    const H = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' };
+    const base = `${process.env.SUPABASE_URL}/rest/v1`;
+    const get = async (q) => (await fetch(`${base}/${q}`, { headers: H })).json();
+    const send = async (method, q, body) => { const r = await fetch(`${base}/${q}`, { method, headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(`${method} ${q}: ${r.status} ${(await r.text()).slice(0, 200)}`); };
+    const dry = process.env.DRY === '1';
+    const progs = await get('ac_programas?select=id,nome,sponte_curso_id,sigla,n_modulos&sponte_curso_id=not.is.null&order=id');
+    const comDisc = new Set((await get('ac_programa_disciplinas?select=programa_id&limit=100000')).map(x => x.programa_id));
+    const comPlano = new Set((await get('ac_programa_planos?select=programa_id&limit=100000')).map(x => x.programa_id));
+    const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+    const dt = (v) => { if (!/^\d{2}\/\d{2}\/\d{4}$/.test(v ?? '')) return null; const d = dataBr(v); return d && d > '1901-01-01' ? d : null; };
+    const parte = (b, k, conta, bolsa) => ({ n_parcelas: num(campo(b, `NumeroParcelas${k}`)) || null, valor: num(campo(b, `ValorParcela${k}`)) || null, data_inicial: dt(campo(b, `DataInicial${k}`)), forma: '', categoria: (conta && campo(b, conta)) || '', bolsa: (bolsa && campo(b, bolsa)) || '', abatimento: null });
+    let nCur = 0, nDisc = 0, nPlano = 0;
+    for (const p of progs) {
+        try {
+            const cx = await soapCall('GetCursos', `<sParametrosBusca>CursoID=${p.sponte_curso_id}</sParametrosBusca>`);
+            if (cx.includes('<wsCurso>')) {
+                const c = cx.replace(/<wsDisciplinas>[\s\S]*?<\/wsDisciplinas>/g, '');
+                const patch = {};
+                if (!p.sigla && campo(c, 'Sigla')) patch.sigla = campo(c, 'Sigla');
+                if (p.n_modulos == null && Number(campo(c, 'NumeroModulos'))) { patch.n_modulos = Number(campo(c, 'NumeroModulos')); patch.modular = /^sim$/i.test(campo(c, 'Modular') ?? ''); }
+                if (Object.keys(patch).length) { nCur++; if (!dry) await send('PATCH', `ac_programas?id=eq.${p.id}`, patch); }
+            }
+            if (!comDisc.has(p.id)) {
+                const mx = await soapCall('GetMatrizCurricular', `<sParametrosBusca>CursoID=${p.sponte_curso_id}</sParametrosBusca>`);
+                const mat = mx.match(/<wsMatrizCurricular>[\s\S]*?<\/wsMatrizCurricular>/)?.[0] ?? '';
+                const linhas = extractAll(mat, 'Disciplinas').map((d, i) => ({ programa_id: p.id, modulo: Number(campo(d, 'Modulo')) || 1, nome: campo(d, 'Nome') ?? '', carga_horaria: Number(campo(d, 'CH')) || null, optativa: /optativ/i.test(campo(d, 'Nome') ?? ''), ordem: i })).filter(l => l.nome);
+                if (linhas.length) { nDisc += linhas.length; if (!dry) await send('POST', 'ac_programa_disciplinas', linhas); }
+            }
+            if (!comPlano.has(p.id)) {
+                const px = await soapCall('GetPlanosCursos', `<nCursoID>${p.sponte_curso_id}</nCursoID><sParametrosBusca></sParametrosBusca>`);
+                const planos = extractAll(px, 'PlanoCurso').map(b => ({
+                    programa_id: p.id, modulo: 1, descricao: campo(b, 'DescricaoPlano') ?? 'Plano', ativo: campo(b, 'Situacao') === '0', padrao: campo(b, 'Padrao') === '1',
+                    dados: { mensalidade: parte(b, 'Mensalidade', 'DescricaoPlanoContaMensalidade', 'DescricaoBolsaMensalidade'), material: parte(b, 'Material', 'DescricaoPlanoMaterial'), matricula: parte(b, 'Matricula', 'DescricaoPlanoMatricula'), outros: parte(b, 'Outros', 'DescricaoPlanoOutros') },
+                    matricula_web: {},
+                }));
+                if (planos.length) { nPlano += planos.length; if (!dry) await send('POST', 'ac_programa_planos', planos); }
+                if (dry && planos[0]) console.log('  exemplo', p.nome, JSON.stringify(planos[0]).slice(0, 400), 'Situacao bruta:', extractAll(px, 'PlanoCurso').slice(0, 3).map(b => campo(b, 'Situacao') + '/' + campo(b, 'Padrao')).join(' '));
+            }
+        } catch (e) { console.error(`  curso ${p.id}: ${e.message}`); }
+    }
+    console.log(`  ${dry ? '(simulação) ' : ''}${progs.length} cadastros lidos: ${nCur} com dados do curso, ${nDisc} disciplinas da matriz, ${nPlano} planos`);
+}
+
 // Histórico: GetBoletim por aluno × turma (uma chamada devolve todas as disciplinas da turma). Turma já lida e encerrada não volta;
 // turma de matrícula Vigente/Pré é relida a cada 3 dias (a nota muda).
 async function syncHistorico(limite = 400) {
@@ -475,6 +522,7 @@ if (mode === 'abertas'    || mode === 'full') {
 if (mode === 'contatos') await syncContatos(Number(process.argv[3]) || 600);
 if ((mode === 'alunos' || mode === 'historico' || mode === 'moodle' || mode === 'fotos') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
 if (mode === 'moodle') await syncMoodle(Number(process.argv[3]) || 500);
+if (mode === 'cursos') { if (ESCOLA) throw new Error('Cursos só para a Faculdade'); await syncCursos(); }
 if (mode === 'alunos') await syncAlunos(Number(process.argv[3]) || 800);
 if (mode === 'fotos') await syncFotos(Number(process.argv[3]) || 1500);
 if (mode === 'historico') await syncHistorico(Number(process.argv[3]) || 400);
