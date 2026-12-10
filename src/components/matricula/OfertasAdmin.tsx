@@ -12,15 +12,15 @@ type Oferta = {
   semestre_letivo: string | null; periodo_letivo: string | null; data_inicio: string | null; data_termino: string | null
   valor_total: number | null; num_parcelas: number | null; valor_parcela: number | null; dia_vencimento: number | null; desconto_pontualidade_pct: number | null
   min_alunos: number | null; prazo_min_alunos: string | null; prazo_restituicao_dias: number | null; vagas: number | null; ativo: boolean; conferido: boolean; origem: string
-  plano_id: number | null; programa_id: number | null
+  plano_id: number | null; programa_id: number | null; valor_matricula: number | null
 }
 type PlanoOpc = { id: number; descricao: string; programa_id: number; dados: any; curso: string }
 /** mesma conta da função ac_plano_valores do banco (mensalidade do plano) */
 function valoresDoPlano(p: PlanoOpc) {
   const m = p.dados?.mensalidade ?? {}, q = Number(m.n_parcelas) || null, v = m.valor == null ? null : Number(m.valor)
-  return { num_parcelas: q, valor_parcela: v, valor_total: q && v != null ? Math.round((q * v - (Number(m.abatimento) || 0)) * 100) / 100 : null, dia_vencimento: m.data_inicial ? Math.min(28, Number(String(m.data_inicial).slice(8, 10))) : null }
+  return { num_parcelas: q, valor_parcela: v, valor_total: q && v != null ? Math.round((q * v - (Number(m.abatimento) || 0)) * 100) / 100 : null, valor_matricula: (() => { const x = p.dados?.matricula ?? {}, q = Number(x.n_parcelas) || 0, w = x.valor == null || x.valor === '' ? null : Number(x.valor); return q > 0 && w != null ? Math.round((q * w - (Number(x.abatimento) || 0)) * 100) / 100 : null })(), dia_vencimento: m.data_inicial ? Math.min(28, Number(String(m.data_inicial).slice(8, 10))) : null }
 }
-const COLS = 'id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,conferido,origem,plano_id,programa_id'
+const COLS = 'id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,conferido,origem,plano_id,programa_id,valor_matricula'
 const brl = (v: number | null) => v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const slugDe = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/matricula-aceite`
@@ -53,10 +53,10 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
   const planoAtual = planos.find(p => p.id === f.plano_id)
   const doPlano = f.plano_id != null
   const escolherPlano = (v: string) => {
-    if (!v) { setF({ ...f, plano_id: null }); return }
+    if (!v) { setF({ ...f, plano_id: null, valor_matricula: null }); return }
     const p = planos.find(x => x.id === Number(v)); if (!p) return
     const val = valoresDoPlano(p)
-    setF({ ...f, plano_id: p.id, programa_id: p.programa_id, valor_total: val.valor_total ?? f.valor_total, num_parcelas: val.num_parcelas ?? f.num_parcelas, valor_parcela: val.valor_parcela ?? f.valor_parcela, dia_vencimento: val.dia_vencimento ?? f.dia_vencimento })
+    setF({ ...f, plano_id: p.id, programa_id: p.programa_id, valor_total: val.valor_total ?? f.valor_total, num_parcelas: val.num_parcelas ?? f.num_parcelas, valor_parcela: val.valor_parcela ?? f.valor_parcela, dia_vencimento: val.dia_vencimento ?? f.dia_vencimento, valor_matricula: val.valor_matricula })
   }
 
   const salvar = async () => {
@@ -97,7 +97,7 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
           </select>
         </Campo>
         <p className="mt-2 text-xs text-[var(--text-muted)]">{doPlano
-          ? `Valor total, parcelas, valor da parcela e vencimento vêm da mensalidade do plano${planoAtual ? ` "${planoAtual.descricao}"` : ''} e acompanham o plano quando ele mudar (Acadêmico > Cursos > Financeiro). Matrículas já feitas não mudam.`
+          ? `${f.valor_matricula ? `Matrícula: ${brl(f.valor_matricula)}, cobrada à parte no checkout (o semestre/curso todo a inclui). ` : 'O plano não tem valor de matrícula: a 1ª parcela faz o papel dela. '}Valor total, parcelas, valor da parcela e vencimento vêm da mensalidade do plano${planoAtual ? ` "${planoAtual.descricao}"` : ''} e acompanham o plano quando ele mudar (Acadêmico > Cursos > Financeiro). Matrículas já feitas não mudam.`
           : 'Cadastre os planos no curso (Acadêmico > Cursos > Financeiro) e escolha um aqui para preencher os valores sozinho.'}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-4">

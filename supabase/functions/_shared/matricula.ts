@@ -119,8 +119,12 @@ export async function lancarFinanceiro(db: any, m: any, forma: string, pag?: { m
     const { count } = await db.from("mat_parcelas").select("id", { count: "exact", head: true }).eq("matricula_id", m.id);
     if ((count ?? 0) > 0) return;
     const of = m.condicoes?.oferta ?? {};
-    const n = Math.max(1, Number(of.num_parcelas ?? 1));
+    const vm = Number(of.valor_matricula ?? 0);
+    const sep = vm > 0; // matrícula do plano: cobrança à parte, e as N mensalidades vêm depois dela
+    const nMens = Math.max(1, Number(of.num_parcelas ?? 1));
+    const n = nMens + (sep ? 1 : 0);
     const v = Number(of.valor_parcela ?? 0);
+    const valorDe = (i: number) => (sep && i === 1 ? vm : v);
     const dia = Math.min(28, Math.max(1, Number(of.dia_vencimento ?? 10)));
     const hoje = isoDia(new Date());
     const modo = pag?.modo ?? "matricula";
@@ -128,14 +132,14 @@ export async function lancarFinanceiro(db: any, m: any, forma: string, pag?: { m
     const base = new Date();
     const linhas: any[] = [];
     if (modo === "total") {
-        const pago = Number(pag?.valor ?? v * n);
+        const pago = Number(pag?.valor ?? (sep ? vm + v * nMens : v * n));
         const cada = Math.floor((pago / n) * 100) / 100;
         for (let i = 1; i <= n; i++) {
             const venc = i === 1 ? hoje : isoDia(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + (i - 1), dia)));
-            linhas.push({ matricula_id: m.id, numero: i, categoria: i === 1 ? "Matrícula" : "Mensalidade", vencimento: venc, valor: v, valor_pago: i === n ? Math.round((pago - cada * (n - 1)) * 100) / 100 : cada, data_pagamento: hoje, situacao: "Quitada", forma, desconto_pct: pct });
+            linhas.push({ matricula_id: m.id, numero: i, categoria: i === 1 ? "Matrícula" : "Mensalidade", vencimento: venc, valor: valorDe(i), valor_pago: i === n ? Math.round((pago - cada * (n - 1)) * 100) / 100 : cada, data_pagamento: hoje, situacao: "Quitada", forma, desconto_pct: pct });
         }
     } else {
-        linhas.push({ matricula_id: m.id, numero: 1, categoria: "Matrícula", vencimento: hoje, valor: v, valor_pago: Number(pag?.valor ?? v), data_pagamento: hoje, situacao: "Quitada", forma, desconto_pct: pct });
+        linhas.push({ matricula_id: m.id, numero: 1, categoria: "Matrícula", vencimento: hoje, valor: valorDe(1), valor_pago: Number(pag?.valor ?? valorDe(1)), data_pagamento: hoje, situacao: "Quitada", forma, desconto_pct: pct });
         for (let i = 2; i <= n; i++) {
             linhas.push({ matricula_id: m.id, numero: i, categoria: "Mensalidade", vencimento: isoDia(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + (i - 1), dia))), valor: v, situacao: "Pendente" });
         }

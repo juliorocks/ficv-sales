@@ -80,8 +80,11 @@ Deno.serve(async (req) => {
         // Duas formas de pagar: só a matrícula (1ª parcela, À VISTA: nunca se parcela uma mensalidade) ou o semestre (graduação)
         // / curso (pós) inteiro, que é o único que pode ser parcelado no cartão.
         const of = m.condicoes?.oferta ?? {};
-        const valorMatricula = Number(of.valor_parcela ?? 0);
-        const valorTotal = Number(of.valor_total ?? 0);
+        // Com valor_matricula (vem do plano do curso) a matrícula é cobrança à parte e o semestre/curso todo a inclui;
+        // sem ele, a matrícula é a 1ª parcela da oferta (comportamento antigo).
+        const matSeparada = Number(of.valor_matricula ?? 0) > 0;
+        const valorMatricula = matSeparada ? Number(of.valor_matricula) : Number(of.valor_parcela ?? 0);
+        const valorTotal = Math.round((Number(of.valor_total ?? 0) + (matSeparada ? valorMatricula : 0)) * 100) / 100;
         const nParcelas = Math.min(MAX_PARCELAS_CARTAO, Math.max(1, Number(of.num_parcelas ?? 1)));
         if (!(valorMatricula > 0) || !(valorTotal > 0)) return j({ error: "Valores da matrícula não cadastrados." }, 409);
         const rotuloTotal = of.nivel === "pos" ? "curso" : "semestre";

@@ -73,7 +73,7 @@ function ofertaDeLinha(x: any): OfertaContrato {
         min_alunos: x.min_alunos, prazo_min_alunos: x.prazo_min_alunos, prazo_restituicao_dias: x.prazo_restituicao_dias,
     };
 }
-const COLS = "id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,empresa";
+const COLS = "id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,empresa,valor_matricula";
 
 /** Modelo publicado mais novo; sem nenhum publicado usa o rascunho mais novo (marcado como teste no comprovante). */
 async function modeloVigente(db: any, empresa: string) {
@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
             const modelo = await modeloVigente(db, o.empresa);
             if (!modelo) return j({ error: "Contrato não cadastrado." }, 409);
 
-            const oferta = ofertaDeLinha(o);
+            const oferta = { ...ofertaDeLinha(o), valor_matricula: o.valor_matricula == null ? null : Number(o.valor_matricula) };
             const dataRef = new Date().toISOString();
             const base = /^https:\/\/[a-z0-9.-]+\.(cidadeviva\.org|ficv\.edu\.br|vercel\.app)$/i.test(str(body.base, 100)) ? str(body.base, 100) : null;
             const condicoes = { oferta, cupom_pct: cupomPct, data_ref: dataRef, modelo_id: modelo.id, modelo_rascunho: !modelo.publicado_em, slug: o.slug ?? null, base_url: base };
