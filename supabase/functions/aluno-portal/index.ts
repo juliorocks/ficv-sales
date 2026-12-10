@@ -79,7 +79,18 @@ Deno.serve(async (req) => {
         }
     }
 
-    if (!aluno?.sponte_aluno_id) return j({ error: "Sua conta ainda não está ligada ao Sponte. Procure a secretaria." }, 404);
+    if (!aluno?.sponte_aluno_id) {
+        // conta criada pela matrícula interna (sem Sponte): Início, Financeiro e Notas saem das nossas tabelas
+        const body = await req.json().catch(() => ({}));
+        const action = body.action ?? "overview";
+        const ov = await visaoInterna(db, aluno);
+        if (!ov) return j({ error: "Sua conta ainda não está ligada ao Sponte. Procure a secretaria." }, 404);
+        if (action === "overview") return j(ov);
+        if (action === "boletim") return j({ turmas: (Array.isArray(body.turmas) ? body.turmas : []).slice(0, 20).map((x: any) => ({ turma_id: Number(x?.turma_id), turma: x?.turma ?? null, disciplinas: [] })) });
+        if (action === "foto") return j({ foto: null });
+        if (action === "pagamento") return j({ indisponivel: true, motivo: "O pagamento online das próximas parcelas será liberado em breve. Se precisar, abra um chamado no Financeiro." });
+        return j({ error: "Esta ação ainda não está disponível para a sua conta." }, 400);
+    }
     const A = aluno.sponte_aluno_id;
 
     try {
@@ -136,3 +147,27 @@ Deno.serve(async (req) => {
         return j({ error: (e as Error).message.includes("Token do Sponte") ? "Portal em manutenção (Sponte não configurado)." : "Não foi possível falar com o Sponte agora. Tente de novo em instantes." }, 502);
     }
 });
+
+
+/** Visão do aluno que veio pela matrícula interna: mesmo formato do overview do Sponte, com as parcelas de mat_parcelas. */
+async function visaoInterna(db: any, aluno: any) {
+    const cpf = String(aluno.cpf ?? "").replace(/\D/g, "");
+    if (!cpf) return null;
+    const { data: ms } = await db.from("mat_matriculas").select("id, numero, status, aluno, condicoes, pago_em").eq("aluno->>cpf", cpf).eq("status", "ativa").order("criado_em", { ascending: false });
+    if (!ms?.length) return null;
+    const ids = ms.map((m: any) => m.id);
+    const { data: ps } = await db.from("mat_parcelas").select("matricula_id, numero, categoria, vencimento, valor, valor_pago, data_pagamento, situacao, forma").in("matricula_id", ids).neq("situacao", "Cancelada").order("vencimento");
+    const numDe = new Map<string, number>(ms.map((m: any) => [m.id, m.numero]));
+    const p0 = ms[0];
+    return {
+        aluno: { nome: aluno.nome, ra: aluno.ra ?? null, email: aluno.email ?? null, celular: aluno.telefone ?? null, situacao: "Vigente", turma_atual: p0.condicoes?.oferta?.curso ?? null, inadimplente: false, data_nascimento: p0.aluno?.nascimento ?? null, cpf: aluno.cpf ?? null },
+        matriculas: ms.map((m: any) => {
+            const o = m.condicoes?.oferta ?? {};
+            return { contrato_id: m.numero, curso: o.curso ?? null, turma: o.curso ?? null, turma_id: -1, situacao: "Vigente", data_matricula: (m.pago_em ?? "").slice(0, 10) || null, data_inicio: o.data_inicio ?? null, data_termino: o.data_termino ?? null, numero_contrato: String(m.numero) };
+        }),
+        parcelas: (ps ?? []).map((x: any) => ({
+            conta_receber_id: numDe.get(x.matricula_id) ?? 0, numero_parcela: x.numero, vencimento: x.vencimento, valor: Number(x.valor), valor_pago: x.valor_pago == null ? null : Number(x.valor_pago),
+            data_pagamento: x.data_pagamento, situacao: x.situacao, forma: /pix/i.test(x.forma ?? "") ? "PIX" : /cartao/i.test(x.forma ?? "") ? "Cartão de crédito" : /boleto/i.test(x.forma ?? "") ? "Boleto" : x.forma, categoria: x.categoria, bolsa: null,
+        })),
+    };
+}

@@ -61,7 +61,7 @@ export async function emailAssinou(m: any): Promise<void> {
 }
 
 /** Pagamento confirmado: a matrícula vira ativa e a pessoa vira aluno (conta do Portal). Idempotente. */
-export async function confirmarPagamento(db: any, id: string, forma: string): Promise<{ ok: boolean; error?: string; conta_nova?: boolean }> {
+export async function confirmarPagamento(db: any, id: string, forma: string, pag?: { modo: "matricula" | "total"; valor: number; desconto_pct?: number }): Promise<{ ok: boolean; error?: string; conta_nova?: boolean }> {
     const { data: m } = await db.from("mat_matriculas").select("*").eq("id", id).maybeSingle();
     if (!m) return { ok: false, error: "Matrícula não encontrada." };
     if (m.status === "ativa") return { ok: true };
@@ -81,6 +81,7 @@ export async function confirmarPagamento(db: any, id: string, forma: string): Pr
     const agora = new Date().toISOString();
     const { error: uErr } = await db.from("mat_matriculas").update({ status: "ativa", pago_em: agora, forma_pagamento: forma, atualizado_em: agora }).eq("id", id).eq("status", "aguardando_pagamento");
     if (uErr) return { ok: false, error: "Não foi possível atualizar a matrícula." };
+    await lancarFinanceiro(db, m, forma, pag);
 
     if (m.aluno.email) {
         const portal = await portalUrl();
@@ -93,4 +94,41 @@ export async function confirmarPagamento(db: any, id: string, forma: string): Pr
         await sendEmail(m.aluno.email, "Matrícula confirmada: bem-vindo(a) à FICV", emailLayout("Matrícula confirmada", corpo, { label: "Abrir o Portal do Aluno", url: portal })).catch(() => {});
     }
     return { ok: true, conta_nova: contaNova };
+}
+
+const isoDia = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Lança as parcelas da matrícula no financeiro (mat_parcelas), que o Portal do Aluno mostra. Idempotente.
+ *  - pagou só a matrícula (padrão, inclusive baixa manual): parcela 1 = Matrícula, quitada; 2..N pendentes, vencendo no dia
+ *    da oferta, a partir do mês seguinte;
+ *  - pagou o semestre/curso todo: as N parcelas quitadas, o valor pago rateado entre elas.
+ */
+export async function lancarFinanceiro(db: any, m: any, forma: string, pag?: { modo: "matricula" | "total"; valor: number; desconto_pct?: number }) {
+    const { count } = await db.from("mat_parcelas").select("id", { count: "exact", head: true }).eq("matricula_id", m.id);
+    if ((count ?? 0) > 0) return;
+    const of = m.condicoes?.oferta ?? {};
+    const n = Math.max(1, Number(of.num_parcelas ?? 1));
+    const v = Number(of.valor_parcela ?? 0);
+    const dia = Math.min(28, Math.max(1, Number(of.dia_vencimento ?? 10)));
+    const hoje = isoDia(new Date());
+    const modo = pag?.modo ?? "matricula";
+    const pct = pag?.desconto_pct ?? null;
+    const base = new Date();
+    const linhas: any[] = [];
+    if (modo === "total") {
+        const pago = Number(pag?.valor ?? v * n);
+        const cada = Math.floor((pago / n) * 100) / 100;
+        for (let i = 1; i <= n; i++) {
+            const venc = i === 1 ? hoje : isoDia(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + (i - 1), dia)));
+            linhas.push({ matricula_id: m.id, numero: i, categoria: i === 1 ? "Matrícula" : "Mensalidade", vencimento: venc, valor: v, valor_pago: i === n ? Math.round((pago - cada * (n - 1)) * 100) / 100 : cada, data_pagamento: hoje, situacao: "Quitada", forma, desconto_pct: pct });
+        }
+    } else {
+        linhas.push({ matricula_id: m.id, numero: 1, categoria: "Matrícula", vencimento: hoje, valor: v, valor_pago: Number(pag?.valor ?? v), data_pagamento: hoje, situacao: "Quitada", forma, desconto_pct: pct });
+        for (let i = 2; i <= n; i++) {
+            linhas.push({ matricula_id: m.id, numero: i, categoria: "Mensalidade", vencimento: isoDia(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + (i - 1), dia))), valor: v, situacao: "Pendente" });
+        }
+    }
+    const { error } = await db.from("mat_parcelas").insert(linhas);
+    if (error) console.error("lancarFinanceiro:", error.message);
 }

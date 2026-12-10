@@ -21,7 +21,7 @@ export type Concluido = { forma: Forma; parcelas?: number; valor_parcela?: numbe
 
 /** Etapa de pagamento SIMULADA (demonstração): nenhuma cobrança real é feita. */
 export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { matriculaId: string; onPago: (r: Concluido) => void; onIndisponivel: () => void }) {
-  const [op, setOp] = useState<{ valor_matricula: number; valor_total: number; rotulo_total: string; max_parcelas: number; curso: string } | null>(null)
+  const [op, setOp] = useState<{ valor_matricula: number; valor_total: number; rotulo_total: string; max_parcelas: number; desconto_pix_pct: number; curso: string } | null>(null)
   const [modo, setModo] = useState<'matricula' | 'total'>('matricula')
   const [forma, setForma] = useState<Forma>('pix')
   const [parcelas, setParcelas] = useState(1)
@@ -49,10 +49,11 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
 
   if (!op) return erro ? <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p> : <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
 
-  const valor = modo === 'total' ? op.valor_total : op.valor_matricula
+  const cheio = modo === 'total' ? op.valor_total : op.valor_matricula
+  const valor = forma === 'pix' ? Math.round(cheio * (1 - op.desconto_pix_pct / 100) * 100) / 100 : cheio
   const nParc = modo === 'total' ? op.max_parcelas : 1
   const FORMAS: { k: Forma; t: string; i: React.ReactNode; s: string }[] = [
-    { k: 'pix', t: 'PIX', i: <QrCode className="w-5 h-5" />, s: 'Aprovação na hora' },
+    { k: 'pix', t: 'PIX', i: <QrCode className="w-5 h-5" />, s: `${op.desconto_pix_pct}% de desconto · aprovação na hora` },
     { k: 'cartao', t: 'Cartão de crédito', i: <CreditCard className="w-5 h-5" />, s: modo === 'total' ? `Em até ${op.max_parcelas}x sem juros` : 'À vista' },
     { k: 'boleto', t: 'Boleto', i: <Barcode className="w-5 h-5" />, s: 'Compensa em até 2 dias úteis' },
   ]
@@ -62,7 +63,7 @@ export function PagamentoSimulado({ matriculaId, onPago, onIndisponivel }: { mat
       <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Ambiente de demonstração: nenhuma cobrança real é feita. Para testar o cartão use qualquer número válido (ex.: 4111 1111 1111 1111); o 4000 0000 0000 0002 é recusado pela operadora.</p>
       <div className="flex items-end justify-between border-b border-slate-200 pb-4">
         <div><p className="text-xs text-slate-500">Pagamento da matrícula</p><p className="font-semibold text-slate-900">{op.curso}</p></div>
-        <p className="text-2xl font-bold text-slate-900">{brl(valor)}</p>
+        <div className="text-right">{forma === 'pix' && <p className="text-xs text-slate-500 line-through">{brl(cheio)}</p>}<p className="text-2xl font-bold text-slate-900">{brl(valor)}</p>{forma === 'pix' && <p className="text-xs font-semibold text-emerald-700">{op.desconto_pix_pct}% off no PIX</p>}</div>
       </div>
       {!cobranca && (
         <div className="grid sm:grid-cols-2 gap-2">

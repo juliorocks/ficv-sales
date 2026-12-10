@@ -16,6 +16,7 @@ const cors = {
 };
 const j = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DESCONTO_PIX_PCT = 5;           // desconto para quem paga no PIX (decisão comercial de 2026-12-10, "por enquanto")
 const MAX_PARCELAS_CARTAO = 12;   // teto; o parcelamento só existe no pagamento do semestre/curso inteiro e nunca passa do nº de parcelas da oferta
 const digitos = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
 
@@ -43,7 +44,7 @@ async function liberarAcessos(db: any, m: any) {
 async function concluir(db: any, pag: any, m: any) {
     const modo = pag.dados?.modo === "total" ? "_total" : "";
     const forma = pag.forma === "cartao" ? `cartao_${pag.parcelas}x${modo}_simulado` : `${pag.forma}${modo}_simulado`;
-    const r = await confirmarPagamento(db, m.id, forma);
+    const r = await confirmarPagamento(db, m.id, forma, { modo: pag.dados?.modo === "total" ? "total" : "matricula", valor: Number(pag.valor), desconto_pct: pag.dados?.desconto_pct ?? undefined });
     if (!r.ok) return { ok: false, error: r.error };
     await db.from("mat_pagamentos").update({ status: "pago", pago_em: new Date().toISOString() }).eq("id", pag.id);
     const ac = await liberarAcessos(db, m);
@@ -86,13 +87,15 @@ Deno.serve(async (req) => {
         const rotuloTotal = of.nivel === "pos" ? "curso" : "semestre";
 
         if (acao === "opcoes") {
-            return j({ numero: m.numero, curso: of.curso, valor_matricula: valorMatricula, valor_total: valorTotal, rotulo_total: rotuloTotal, max_parcelas: nParcelas, simulado: true });
+            return j({ numero: m.numero, curso: of.curso, valor_matricula: valorMatricula, valor_total: valorTotal, rotulo_total: rotuloTotal, max_parcelas: nParcelas, desconto_pix_pct: DESCONTO_PIX_PCT, simulado: true });
         }
         const modo = body.modo === "total" ? "total" : "matricula";
-        const valor = modo === "total" ? valorTotal : valorMatricula;
+        const valorCheio = modo === "total" ? valorTotal : valorMatricula;
 
         if (acao === "pagar") {
             const forma = String(body.forma);
+            const descPct = forma === "pix" ? DESCONTO_PIX_PCT : 0;
+            const valor = Math.round(valorCheio * (1 - descPct / 100) * 100) / 100;
             if (!["pix", "boleto", "cartao"].includes(forma)) return j({ error: "Forma de pagamento inválida." }, 400);
             let parcelas = 1, dados: Record<string, unknown> = {}, status = "pendente";
             if (forma === "pix") {
@@ -118,14 +121,14 @@ Deno.serve(async (req) => {
             }
             // cancela cobranças pendentes anteriores desta matrícula
             await db.from("mat_pagamentos").update({ status: "cancelado" }).eq("matricula_id", m.id).eq("status", "pendente");
-            const { data: pag, error } = await db.from("mat_pagamentos").insert({ matricula_id: m.id, forma, parcelas, valor, status: status === "pago_pendente" ? "pendente" : status, dados: { ...dados, modo } }).select("*").single();
+            const { data: pag, error } = await db.from("mat_pagamentos").insert({ matricula_id: m.id, forma, parcelas, valor, status: status === "pago_pendente" ? "pendente" : status, dados: { ...dados, modo, ...(descPct ? { desconto_pct: descPct, valor_cheio: valorCheio } : {}) } }).select("*").single();
             if (error || !pag) return j({ error: "Não foi possível criar a cobrança." }, 500);
             if (status === "recusado") return j({ error: "Cartão recusado pela operadora (simulação). Tente outro cartão ou outra forma de pagamento." }, 402);
             if (forma === "cartao") {
                 const r = await concluir(db, pag, m);
                 return r.ok ? j({ ...r, pagamento_id: pag.id, forma, parcelas, valor_parcela: Math.round((valor / parcelas) * 100) / 100 }) : j({ error: r.error }, 409);
             }
-            return j({ pagamento_id: pag.id, forma, valor, dados });
+            return j({ pagamento_id: pag.id, forma, valor, valor_cheio: valorCheio, desconto_pct: descPct, dados });
         }
         return j({ error: "Ação inválida." }, 400);
     } catch (e) {
