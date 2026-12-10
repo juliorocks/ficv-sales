@@ -501,7 +501,7 @@ function soCortesia(texto: string): boolean {
 
 // Lead novo que já pergunta algo (valor, grade, bolsa...) não pode receber SÓ o texto fixo de apresentação: a dúvida
 // ficava sem resposta (caso Larissa, 2026-12-04: "Qual valor do curso de psicologia?" → só "Aqui é a Vivi").
-const PERGUNTA_CONCRETA = /\?|\b(valor(es)?|pre[çc]o|quanto|mensalidade|investimento|grade|disciplinas?|dura[çc][ãa]o|inscri[çc][ãa]o|matr[íi]cula|bolsa|desconto|vestibular|presencial|ead|como funciona|quando (come[çc]a|inicia)|certificado|diploma|carga hor[áa]ria|pravaler|financiamento)\b/i;
+const PERGUNTA_CONCRETA = /\?|\b(valor(es)?|pre[çc]o|quanto|mensalidade|investimento|grade|disciplinas?|dura[çc][ãa]o|inscri[çc][ãa]o|matr[íi]cula|bolsa|desconto|vestibular|presencial|ead|como funciona|quando (come[çc]a|inicia)|certificado|diploma|carga hor[áa]ria|pravaler|financiamento|informa[çc][õo]es|saber mais|interesse|preench\w+ (meus )?dados|p[áa]gina)\b/i;
 function temPerguntaConcreta(hist: any[]): boolean {
     const cauda: string[] = [];
     for (const h of hist) { if (h.origin === "channel") { if (h.message) cauda.push(String(h.message)); } else break; }
@@ -559,6 +559,16 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
     const messages = (hist ?? []).reverse()
         .filter((h: any) => h.message)
         .map((h: any) => ({ role: h.origin === "channel" ? "user" : "assistant", content: h.message }));
+    // Corrida (caso lucianomarcal37, 2026-12-09): a saudação fixa já saiu e foi gravada ANTES desta checagem, então a última
+    // fala parecia nossa e a pergunta do cliente ficava sem resposta. Saudação automática nos últimos 2 min depois de
+    // fala do cliente não conta como resposta: sai da lista e segue como "já saudou".
+    let saudouAgora = false;
+    const ultAuto = (hist ?? []).filter((h: any) => h.message)[(hist ?? []).filter((h: any) => h.message).length - 1];
+    if (ultAuto && ultAuto.origin === "auto" && Date.now() - new Date(ultAuto.created_at).getTime() < 120_000
+        && messages.length >= 2 && messages[messages.length - 1].role === "assistant" && messages[messages.length - 2].role === "user") {
+        messages.pop();
+        saudouAgora = true;
+    }
     if (!messages.length || messages[messages.length - 1].role !== "user") {
         // Última fala do cliente é só mídia (áudio, imagem, arquivo, contato): a IA não tem texto
         // para responder e o lead ficava parado em "IA Atendendo" para sempre (2026-11-17).
@@ -650,7 +660,7 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
 
     const lastAuto = (hist ?? []).find((h: any) => h.origin === "auto" && h.message);
     const contatoRecente = !!lastAuto && Date.now() - new Date(lastAuto.created_at).getTime() < Number(settings.first_message_skip_hours ?? 48) * 3600_000;
-    let saudacaoJaEnviada = false;
+    let saudacaoJaEnviada = saudouAgora;
     if (!sess && !isReopen && !contatoRecente && settings.first_message_enabled && String(settings.first_message_template ?? "").trim()) {
         // lead literalmente recém-criado nesta mesma request já pode ter o gatilho do banco
         // (vivaconnect_enqueue_first_message) enfileirado o mesmo texto — não manda 2x.
