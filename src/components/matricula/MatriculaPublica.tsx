@@ -44,10 +44,8 @@ function FormPessoa({ p, set, titulo }: { p: Pessoa; set: (p: Pessoa) => void; t
     <fieldset className="space-y-3">
       <legend className="text-sm font-semibold text-slate-800 mb-1">{titulo}</legend>
       <Campo rotulo="Nome completo"><input className={CAMPO} value={p.nome} onChange={e => up('nome', e.target.value)} autoComplete="name" /></Campo>
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid sm:grid-cols-3 gap-3">
         <Campo rotulo="Data de nascimento"><input className={CAMPO} type="date" value={p.nascimento} max={new Date().toISOString().slice(0, 10)} onChange={e => up('nascimento', e.target.value)} autoComplete="bday" /></Campo>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-3">
         <Campo rotulo="CPF"><input className={CAMPO} inputMode="numeric" value={p.cpf} onChange={e => up('cpf', maskCpf(e.target.value))} placeholder="000.000.000-00" /></Campo>
         <Campo rotulo="Telefone / WhatsApp"><input className={CAMPO} inputMode="tel" value={p.telefone} onChange={e => up('telefone', maskTel(e.target.value))} placeholder="(83) 99999-9999" autoComplete="tel" /></Campo>
       </div>
