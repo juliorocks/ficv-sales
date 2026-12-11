@@ -330,7 +330,7 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
             </Tabela></>
           )} />
       )}
-      {dup && <DuplicarPeriodo programas={dup.ps} rotulo={dup.rotulo} onClose={() => setDup(null)} />}
+      {dup && <DuplicarPeriodo d={d} programas={dup.ps} rotulo={dup.rotulo} onClose={() => setDup(null)} />}
       {verAlunos && <Modal titulo={`Alunos · ${verAlunos.curso}`} largura="max-w-5xl" onClose={() => setVerAlunos(null)}><AlunosDoCurso completo programaIds={verAlunos.ids} onAbrir={onAbrirAluno} /></Modal>}
       {edit && <CursoForm inicial={edit} onClose={() => setEdit(null)} onAbrirAluno={onAbrirAluno} />}
     </div>
