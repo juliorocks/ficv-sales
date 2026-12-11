@@ -221,3 +221,12 @@ html:not(.dark) .placeholder\:text-amber-300::placeholder { color: #b45309; }
 @keyframes ava-barra { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
 .ava-barra { animation: ava-barra 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ava-barra { animation: none; width: 100%; opacity: .5; } }
+
+/* Campos de digitar do CRM: fundo claro e borda, para mostrar que dá para escrever (não vale para Portal, AVA e páginas públicas: body[data-forms="nativo"]) */
+body:not([data-forms='nativo']) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden'], [type='submit'], [type='button']), textarea, select):not(.ava-tema *) {
+  background-color: var(--bg-input) !important;
+  border-color: var(--border-input) !important;
+}
+body:not([data-forms='nativo']) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden'], [type='submit'], [type='button']), textarea, select):not(:focus):not(.ava-tema *) {
+  box-shadow: inset 0 0 0 1px var(--border-input) !important;
+}

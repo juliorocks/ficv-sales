@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react'
+import React, { Suspense, useEffect } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import App from './App'
@@ -47,6 +47,8 @@ const CRM_PATH = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matri
 function Rotas() {
     const { pathname } = useLocation()
     const isCrmPath = CRM_PATH.test(pathname)
+    // o visual novo dos campos (index.css) vale só para o CRM; páginas do aluno e públicas têm tema próprio
+    useEffect(() => { document.body.dataset.forms = isPortalHost || isCrmPath || /^\/(aluno|atendimento)(\/|$)/.test(pathname) ? 'nativo' : '' }, [isCrmPath, pathname])
     return isPortalHost && !isCrmPath ? (
                 <Routes>
                     <Route path="/*" element={<AlunoPortalPage />} />
