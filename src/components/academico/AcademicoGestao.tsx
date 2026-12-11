@@ -70,7 +70,7 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
     onSuccess: r => { showSuccess(`Sincronizado: ${r.programas} cursos, ${r.turmas} turmas, ${r.professores} professores, ${r.ofertas} ofertas novas.`); qc.invalidateQueries({ queryKey: ['academico'] }) },
     onError: (e: Error) => showError(e.message),
   })
-  const abas: [Aba, string, typeof Users][] = [['programas', 'Cursos', Layers], ['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['locais', 'Salas e turnos', Building2], ['matricula', 'Matrícula', ClipboardList], ['contrato', 'Contrato', FileText]]
+  const abas: [Aba, string, typeof Users][] = [['programas', 'Cursos', Layers], ['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas', BookOpen], ['professores', 'Professores', GraduationCap], ['locais', 'Salas e turnos', Building2], ['matricula', 'Matrícula', ClipboardList], ['contrato', 'Contrato', FileText]]
   return (
     <SlotBarra.Provider value={slot}>
     <div className="space-y-6 p-4 md:p-6">
