@@ -6,8 +6,9 @@ import { withTimeout } from '@/utils/withTimeout'
 import { CAMPO } from '../cpa/cpaUi'
 import { SituacaoBadge } from './BuscaAlunoGlobal'
 
-type Linha = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; celular: string | null; email: string | null; situacao: string | null; situacao_id: number | null; cad_situacao: string | null; turma: string | null; semestre: string | null; periodo: string | null; programa: string | null }
+type Linha = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; celular: string | null; email: string | null; situacao: string | null; situacao_id: number | null; cad_situacao: string | null; turma: string | null; data_matricula: string | null; semestre: string | null; periodo: string | null; programa: string | null }
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const dataBr = (d?: string | null) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—')
 const cpfMask = (c?: string | null) => { const d = (c ?? '').replace(/\D/g, ''); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : (c ?? '') }
 const periodoDe = (a: Linha) => [a.semestre, a.periodo].filter(Boolean).join(' · ') || 'Sem período'
 const Chip = ({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) => (
@@ -45,7 +46,7 @@ export function AlunosDoCurso({ programaIds, onAbrir, completo }: { programaIds:
 
   function csv() {
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-    const linhas = [['Nome', 'RA', 'CPF', 'Celular', 'E-mail', 'Situação', 'Cadastro do aluno', 'Período', 'Turma', 'Cadastro do curso'], ...lista.map(a => [a.nome, a.ra, cpfMask(a.cpf), a.celular, a.email, a.situacao, a.cad_situacao, periodoDe(a), a.turma, a.programa])]
+    const linhas = [['Nome', 'RA', 'CPF', 'Celular', 'E-mail', 'Situação', 'Cadastro do aluno', 'Período', 'Turma', 'Data da matrícula', 'Cadastro do curso'], ...lista.map(a => [a.nome, a.ra, cpfMask(a.cpf), a.celular, a.email, a.situacao, a.cad_situacao, periodoDe(a), a.turma, dataBr(a.data_matricula), a.programa])]
     const url = URL.createObjectURL(new Blob(['\ufeff' + linhas.map(l => l.map(esc).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' }))
     const el = document.createElement('a'); el.href = url; el.download = 'alunos-do-curso.csv'; el.click(); URL.revokeObjectURL(url)
   }
@@ -78,12 +79,12 @@ export function AlunosDoCurso({ programaIds, onAbrir, completo }: { programaIds:
       {lista.length === 0 ? <p className="text-sm text-[var(--text-muted)]">Nenhum aluno com esses filtros.</p> : (
         <div className="max-h-[50vh] overflow-auto rounded-xl border border-[var(--border)]">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-[var(--bg-card)] text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><tr><th className="px-3 py-2">Aluno</th><th className="px-3 py-2">RA</th><th className="px-3 py-2">CPF</th>{completo && <th className="px-3 py-2">Período</th>}<th className="px-3 py-2">Turma</th><th className="px-3 py-2">Situação</th></tr></thead>
+            <thead className="sticky top-0 bg-[var(--bg-card)] text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><tr><th className="px-3 py-2">Aluno</th><th className="px-3 py-2">RA</th><th className="px-3 py-2">CPF</th>{completo && <th className="px-3 py-2">Período</th>}<th className="px-3 py-2">Turma</th><th className="px-3 py-2">Matrícula</th><th className="px-3 py-2">Situação</th></tr></thead>
             <tbody>{lista.map((a, i) => (
               <tr key={`${a.aluno_id}-${i}`} className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-card-hover)]" onClick={() => onAbrir?.(a.aluno_id)}>
                 <td className="px-3 py-2 font-medium text-primary">{a.nome}</td><td className="px-3 py-2 tabular-nums">{a.ra ?? '—'}</td><td className="px-3 py-2 tabular-nums">{cpfMask(a.cpf) || '—'}</td>
                 {completo && <td className="px-3 py-2 text-[var(--text-muted)]">{periodoDe(a)}</td>}
-                <td className="px-3 py-2 text-[var(--text-muted)]">{a.turma ?? '—'}</td><td className="px-3 py-2"><SituacaoBadge situacao={a.situacao} /></td></tr>))}</tbody>
+                <td className="px-3 py-2 text-[var(--text-muted)]">{a.turma ?? '—'}</td><td className="px-3 py-2 tabular-nums">{dataBr(a.data_matricula)}</td><td className="px-3 py-2"><SituacaoBadge situacao={a.situacao} /></td></tr>))}</tbody>
           </table>
         </div>)}
       <p className="text-xs text-[var(--text-muted)]">{lista.length} {lista.length === 1 ? 'aluno' : 'alunos'}. Clique no nome para abrir a ficha (cadastro, notas, financeiro).</p>
