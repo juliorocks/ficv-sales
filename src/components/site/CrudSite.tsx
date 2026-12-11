@@ -172,7 +172,7 @@ export function CrudSite({ def }: { def: Tabela }) {
             </div>
             {edicao && createPortal(
                 <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-3 md:p-8" onMouseDown={(e) => { if (e.target === e.currentTarget) setEdicao(null) }}>
-                    <div className="glass-card relative w-full max-w-3xl p-5 md:p-6">
+                    <div className="glass-card !bg-[var(--bg-card-hover)] relative w-full max-w-3xl p-5 md:p-6">
                         <button type="button" aria-label="Fechar" onClick={() => setEdicao(null)} className="absolute right-3 top-3 rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--bg-card-hover)]"><X className="h-4 w-4" /></button>
                         <h3 className="mb-4 text-lg font-bold">{linhas.some((x) => x.id === edicao.id) ? "Editar" : "Novo(a)"} {def.singular.toLowerCase()}</h3>
                         <FormUnico def={def} valor={edicao} salvando={salvar.isPending} onSalvar={(v) => salvar.mutate(v)} onCancelar={() => setEdicao(null)} />

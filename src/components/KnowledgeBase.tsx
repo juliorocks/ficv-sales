@@ -780,7 +780,7 @@ export const KnowledgeBase: React.FC<{ profile: UserProfile | null }> = ({ profi
             )}
             {importOpen && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => !importing && setImportOpen(false)}>
-                    <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+                    <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-card-hover)] border border-[var(--border)] p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
                         <h3 className="text-lg font-bold text-[var(--text-main)] flex items-center gap-2"><LinkIcon size={18} /> Importar do Google Drive</h3>
                         <p className="text-xs text-[var(--text-muted)]">
                             Cole o link de um <b>PDF, Word ou Excel no Drive</b>, de um <b>Google Docs / Planilhas / Apresentações</b> ou um link direto de PDF.

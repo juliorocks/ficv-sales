@@ -242,7 +242,7 @@ function FormBanner({ valor, salvando, onSalvar, onFechar }: { valor: Rascunho; 
     // no body: dentro do bloco com animação (transform) o "fixed" ficava preso ao tamanho do bloco e o janelão saía cortado
     return createPortal(
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" onClick={onFechar}>
-            <form className="glass-card mt-8 w-full max-w-2xl space-y-5 p-6 shadow-xl" onClick={(e) => e.stopPropagation()}
+            <form className="glass-card !bg-[var(--bg-card-hover)] mt-8 w-full max-w-2xl space-y-5 p-6 shadow-xl" onClick={(e) => e.stopPropagation()}
                 onSubmit={(e) => { e.preventDefault(); onSalvar(r) }}>
                 <div className="flex items-center justify-between">
                     <h3 className="text-lg font-bold">{r.id ? "Editar banner" : "Novo banner"}</h3>

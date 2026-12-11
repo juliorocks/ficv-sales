@@ -267,7 +267,7 @@ function FormPergunta({ valor, blocos, travada, salvando, onSalvar }: {
 function Dialogo({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: React.ReactNode }) {
     return createPortal(
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" onClick={onFechar}>
-            <div className="mt-10 w-full max-w-lg glass-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mt-10 w-full max-w-lg glass-card !bg-[var(--bg-card-hover)] p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
                 <div className="mb-4 flex items-center justify-between">
                     <h2 className="text-sm font-semibold">{titulo}</h2>
                     <button type="button" aria-label="Fechar" onClick={onFechar}><X className="h-4 w-4" /></button>

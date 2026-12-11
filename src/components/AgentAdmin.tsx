@@ -335,7 +335,7 @@ const ReportModal: React.FC<{
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-md glass-card p-8 m-4">
+            <div className="w-full max-w-md glass-card !bg-[var(--bg-card-hover)] p-8 m-4">
                 <div className="flex items-center justify-between mb-6">
                     <div>
                         <h3 className="font-bold text-[var(--text-main)]">Gerar Relatório</h3>
