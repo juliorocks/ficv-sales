@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, Building2, ClipboardList, FileText, GraduationCap, Layers, Loader2, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
+import { BookOpen, Building2, ClipboardList, FileText, Copy, GraduationCap, Layers, Loader2, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
 import { OfertasAdmin } from '../matricula/OfertasAdmin'
 import { ContratoPreview } from '../matricula/ContratoPreview'
 import { supabase } from '@/lib/supabase'
@@ -17,6 +17,7 @@ import { grupoDoCurso } from '@/utils/cursoNome'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { CursoForm } from './CursoForm'
 import { AlunosDoCurso } from './AlunosDoCurso'
+import { DuplicarPeriodo } from './DuplicarPeriodo'
 
 type Nivel = 'graduacao' | 'pos'
 type Programa = { id: number; nome: string; nivel: Nivel; ativo: boolean }
@@ -134,6 +135,8 @@ const Vazio = ({ n }: { n: number }) => n === 0 ? <p className="py-10 text-cente
 const fmtData = (d: string | null) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—')
 
 // ── Turmas ──────────────────────────────────────────────────
+/** Barra de busca e filtros: à direita, em faixa própria para não se confundir com as abas. */
+const BARRA = 'flex flex-wrap items-center justify-end gap-2 rounded-xl bg-[var(--bg-card)] p-2.5 ring-1 ring-[var(--border)]'
 const Chip = ({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) => (
   <button type="button" onClick={onClick} aria-pressed={ativo} className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${ativo ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{children}</button>
 )
@@ -147,8 +150,8 @@ function Turmas({ d }: { d: D }) {
   const vigentes = lista.reduce((n, t) => n + t.vigentes, 0)
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-[220px] flex-1 max-w-md"><Busca v={busca} set={setBusca} ph="Buscar turma ou curso" /></div>
+      <div className={BARRA}>
+        <div className="min-w-[200px] w-72 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar turma ou curso" /></div>
         <div className="flex flex-wrap gap-1.5">{([['todos', 'Todos'], ['graduacao', 'Graduação'], ['pos', 'Pós']] as const).map(([k, n]) => <Chip key={k} ativo={nivel === k} onClick={() => setNivel(k)}>{n}</Chip>)}</div>
         <Sel v={sem} set={setSem}><option value="todos">Todos os semestres</option>{semestres.map(s => <option key={s} value={s}>{s}</option>)}</Sel>
         <Chip ativo={soAtivas} onClick={() => setSoAtivas(!soAtivas)}>Só com alunos vigentes</Chip>
@@ -208,8 +211,8 @@ function Ofertas({ d }: { d: D }) {
   const itens: ItemAgr<Oferta>[] = lista.map(({ o, g }) => ({ dado: o, curso: g.nome, semestre: o.semestre ?? g.semestre, aba: g.aba === 'Geral' ? (o.periodo ?? 'Sem período') : g.aba }))
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-[220px] flex-1 max-w-md"><Busca v={busca} set={setBusca} ph="Buscar disciplina ou curso" /></div>
+      <div className={BARRA}>
+        <div className="min-w-[200px] w-72 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar disciplina ou curso" /></div>
         <Sel v={sem} set={setSem}><option value="todos">Todos os semestres</option>{semestres.map(s => <option key={s} value={s}>{s}</option>)}</Sel>
         <Chip ativo={semProf} onClick={() => setSemProf(!semProf)}>Sem professor</Chip>
         <Chip ativo={outros} onClick={() => setOutros(!outros)}>Incluir escola, EBCV, testes e legado ({fora})</Chip>
@@ -296,7 +299,7 @@ function Professores({ d }: { d: D }) {
 
 // ── Cursos (tabela ac_programas) ─────────────────────────────
 function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number) => void }) {
-  const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Programa> | null>(null); const [nivel, setNivel] = useState('todos'); const [verAlunos, setVerAlunos] = useState<{ curso: string; ids: number[] } | null>(null)
+  const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Programa> | null>(null); const [nivel, setNivel] = useState('todos'); const [verAlunos, setVerAlunos] = useState<{ curso: string; ids: number[] } | null>(null); const [dup, setDup] = useState<{ rotulo: string; ps: Programa[] } | null>(null)
   const qtd = useMemo(() => { const m = new Map<number, number>(); for (const t of d.turmas) if (t.programa_id) m.set(t.programa_id, (m.get(t.programa_id) ?? 0) + t.vigentes); return m }, [d.turmas])
   const lista = d.programas.filter(p => (nivel === 'todos' || p.nivel === nivel) && (!busca || norm(p.nome).includes(norm(busca))))
   // o Sponte cadastra o mesmo curso uma vez por oferta, ex.: "Bacharelado Em Direito (Direito 2022.1)": o curso é o nome sem o parêntese
@@ -306,8 +309,8 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
   })
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-[220px] flex-1 max-w-md"><Busca v={busca} set={setBusca} ph="Buscar curso" /></div>
+      <div className={BARRA}>
+        <div className="min-w-[200px] w-72 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar curso" /></div>
         <div className="flex flex-wrap gap-1.5">{([['todos', 'Todos'], ['graduacao', 'Graduação'], ['pos', 'Pós']] as const).map(([k, n]) => <Chip key={k} ativo={nivel === k} onClick={() => setNivel(k)}>{n}</Chip>)}</div>
         <Btn onClick={() => setEdit({ nome: '', nivel: 'graduacao', ativo: true })}><Plus size={14} /> Novo curso</Btn>
       </div>
@@ -316,16 +319,18 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
         <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
           acaoCurso={l => <div><Btn variant="ghost" onClick={() => setVerAlunos({ curso: l[0].curso, ids: l.map(i => i.dado.id) })}><Users size={14} /> Ver todos os alunos do curso</Btn></div>}
           resumo={l => `${l.length} ${l.length === 1 ? 'cadastro' : 'cadastros'} · ${l.reduce((n, i) => n + (qtd.get(i.dado.id) ?? 0), 0)} alunos vigentes`}
-          renderAba={dados => (
+          renderAba={(dados, _s, aba) => (<>
+            {aba !== 'Cadastro principal' && <div className="mb-2 flex justify-end"><Btn variant="ghost" onClick={() => setDup({ rotulo: aba, ps: dados })}><Copy size={14} /> Duplicar período</Btn></div>}
             <Tabela cab={['Cadastro', 'Nível', 'Alunos vigentes', 'Situação']}>
               {dados.map(p => (
                 <tr key={p.id} onClick={() => setEdit(p)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
                   <td className="px-4 py-3 font-medium text-[var(--text-main)]">{p.nome}</td><td className="px-4 py-3">{NIVEL[p.nivel]}</td><td className="px-4 py-3 tabular-nums">{qtd.get(p.id) ?? 0}</td><td className="px-4 py-3">{p.ativo ? 'Ativo' : 'Inativo'}</td>
                 </tr>
               ))}
-            </Tabela>
+            </Tabela></>
           )} />
       )}
+      {dup && <DuplicarPeriodo programas={dup.ps} rotulo={dup.rotulo} onClose={() => setDup(null)} />}
       {verAlunos && <Modal titulo={`Alunos · ${verAlunos.curso}`} largura="max-w-5xl" onClose={() => setVerAlunos(null)}><AlunosDoCurso completo programaIds={verAlunos.ids} onAbrir={onAbrirAluno} /></Modal>}
       {edit && <CursoForm inicial={edit} onClose={() => setEdit(null)} onAbrirAluno={onAbrirAluno} />}
     </div>

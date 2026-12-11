@@ -6,7 +6,7 @@ import { ordemAba } from '@/utils/cursoNome'
 export type ItemAgr<T> = { dado: T; curso: string; semestre: string | null; aba: string }
 
 /** Um bloco por curso; dentro, abas dos períodos; clicar na aba abre as disciplinas daquele período. */
-export function CursosEmAbas<T>({ itens, renderAba, rodape, resumo, aberto, acaoCurso }: { acaoCurso?: (lista: ItemAgr<T>[]) => React.ReactNode; itens: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[]) => React.ReactNode; rodape?: (curso: string) => React.ReactNode; resumo?: (lista: ItemAgr<T>[]) => string; aberto?: boolean }) {
+export function CursosEmAbas<T>({ itens, renderAba, rodape, resumo, aberto, acaoCurso }: { acaoCurso?: (lista: ItemAgr<T>[]) => React.ReactNode; itens: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[], aba: string) => React.ReactNode; rodape?: (curso: string) => React.ReactNode; resumo?: (lista: ItemAgr<T>[]) => string; aberto?: boolean }) {
   const cursos = new Map<string, ItemAgr<T>[]>()
   itens.forEach((i) => { const k = i.curso.toLowerCase(); cursos.set(k, [...(cursos.get(k) ?? []), i]) })
   return (
@@ -16,7 +16,7 @@ export function CursosEmAbas<T>({ itens, renderAba, rodape, resumo, aberto, acao
   )
 }
 
-function CursoBloco<T>({ lista, renderAba, rodape, resumo, aberto: abertoInicial, acaoCurso }: { acaoCurso?: (lista: ItemAgr<T>[]) => React.ReactNode; lista: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[]) => React.ReactNode; rodape?: (curso: string) => React.ReactNode; resumo?: (lista: ItemAgr<T>[]) => string; aberto?: boolean }) {
+function CursoBloco<T>({ lista, renderAba, rodape, resumo, aberto: abertoInicial, acaoCurso }: { acaoCurso?: (lista: ItemAgr<T>[]) => React.ReactNode; lista: ItemAgr<T>[]; renderAba: (dados: T[], semestres: (string | null)[], aba: string) => React.ReactNode; rodape?: (curso: string) => React.ReactNode; resumo?: (lista: ItemAgr<T>[]) => string; aberto?: boolean }) {
   const abas = [...new Set(lista.map((i) => i.aba))].sort((x, y) => ordemAba(x) - ordemAba(y) || x.localeCompare(y))
   const recente = [...lista].sort((x, y) => (y.semestre ?? '').localeCompare(x.semestre ?? ''))[0]?.aba
   const [aberto, setAberto] = useState(!!abertoInicial)
@@ -44,7 +44,7 @@ function CursoBloco<T>({ lista, renderAba, rodape, resumo, aberto: abertoInicial
               ))}
             </div>
           ) : null}
-          {renderAba(doAba.map((i) => i.dado), doAba.map((i) => i.semestre))}
+          {renderAba(doAba.map((i) => i.dado), doAba.map((i) => i.semestre), aba)}
           {rodape?.(lista[0].curso)}
         </>
       )}
