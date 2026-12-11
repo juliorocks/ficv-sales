@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { showError, showSuccess } from '@/utils/toast'
 import { Btn, CAMPO, Inp } from '../cpa/cpaUi'
-import { Modal, Rot } from '../ava-admin/ui'
+import { Modal, PAINEL, Rot } from '../ava-admin/ui'
 import { AlunosDoCurso } from './AlunosDoCurso'
 import { PerguntaSite, propostaParaSite, type PropostaSite } from './PropostaSite'
 
@@ -184,12 +184,13 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
   return (
     <>
     {propSite && <PerguntaSite proposta={propSite} onFim={() => { setPropSite(null); if (fecharDepois) onClose() }} />}
-    <Modal titulo={`${id ? 'Editar curso' : 'Novo curso'}${f.nome ? ` · ${f.nome}` : ''}`} onClose={onClose} largura="max-w-7xl">
+    <Modal titulo={`${id ? 'Editar curso' : 'Novo curso'}${f.nome ? ` · ${f.nome}` : ''}`} onClose={onClose} largura="max-w-7xl" painel={false}>
       {!pronto ? <p className="py-10 text-center text-sm text-[var(--text-muted)]">Carregando…</p> : (<>
         <div className="mb-4 flex flex-wrap gap-1.5">
           {ABAS.filter(a => a !== 'Alunos' || id).map(a => <button key={a} onClick={() => setAba(a)} className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${aba === a ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{a}</button>)}
         </div>
 
+        <div className={aba === 'Financeiro' ? '' : PAINEL}>
         {aba === 'Alunos' && id && <AlunosDoCurso programaIds={[id]} onAbrir={onAbrirAluno} />}
         {aba === 'Dados do curso' && (<div>
           <Campo rot="Nome do curso *" v={f.nome} set={set('nome')} />
@@ -323,6 +324,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
             </div>
           ))}
         </div>)}
+        </div>
 
         <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border)] pt-4"><Btn variant="ghost" onClick={onClose}>Fechar</Btn><Btn variant="ghost" disabled={salvar.isPending} onClick={() => salvar.mutate(true)}>Salvar e fechar</Btn><Btn disabled={salvar.isPending} onClick={() => salvar.mutate(false)}>{salvar.isPending ? 'Salvando…' : 'Salvar curso'}</Btn></div>
       </>)}
