@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sync Sponte CRM → Supabase (Postgres via PostgREST)
-// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos|alunos|historico|moodle|fotos] [start_date] [end_date]
+// Uso: node scripts/sync-sponte.mjs [full|matriculas|parcelas|abertas|contatos|alunos|historico|moodle|fotos|cursos|professores] [start_date] [end_date]
 
 import { pgUpsert, pgEnabled, pgRpc } from './lib/pg-mirror.mjs';
 
@@ -308,6 +308,60 @@ async function syncAlunos(limite = 800) {
     console.log(`  ✓ ${n} cadastros gravados`);
 }
 
+
+// Professores: GetFuncionarios (só Professor=Sim). Casa com ac_professores pelo nome (igual, ou primeiro+último nome únicos); sem par, cria.
+// Campo que a equipe editou (ac_professores.campos_editados) nunca é sobrescrito. Dados pessoais/bancários vão para ac_professor_privado.
+// A API NÃO traz foto, titulação, tipo de pagamento, PIS/PASEP nem dados bancários: esses ficam por conta da equipe. DRY=1 só mostra.
+async function syncProfessores() {
+    const H = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' };
+    const base = `${process.env.SUPABASE_URL}/rest/v1`;
+    const get = async (q) => (await fetch(`${base}/${q}`, { headers: H })).json();
+    const dry = process.env.DRY === '1';
+    const sa = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const func = new Map();
+    for (const q of ['Cargo=Professor', 'Nome=a', 'Nome=e', 'Nome=i', 'Nome=o', 'Nome=u']) {
+        const xml = await soapCall('GetFuncionarios', `<sParametrosBusca>${q}</sParametrosBusca>`);
+        for (const b of extractAll(xml, 'wsFuncionario')) { const id = Number(campo(b, 'FuncionarioID')); if (id) func.set(id, b); }
+    }
+    const profs = [...func.entries()].filter(([, b]) => /^(sim|true|1)$/i.test(campo(b, 'Professor') ?? '') || /professor/i.test(campo(b, 'Cargo') ?? '')).filter(([, b]) => !/\bteste/i.test(campo(b, 'Nome') ?? ''));
+    console.log(`  ${func.size} funcionários lidos, ${profs.length} professores`);
+    const atuais = await get('ac_professores?select=id,nome,sponte_funcionario_id,campos_editados&limit=5000');
+    const priv = new Map((await get('ac_professor_privado?select=professor_id&limit=5000')).map(x => [x.professor_id, true]));
+    const porNome = new Map(); atuais.forEach(a => { const k = sa(a.nome); porNome.set(k, [...(porNome.get(k) ?? []), a]); });
+    // nome do AVA/Moodle costuma ser abreviado ("Elton Roney" × "Elton Roney Da Silva Carvalho"): vale se TODAS as palavras (2 ou mais) estão no nome do Sponte
+    const toks = (n) => sa(n).split(' ').filter(t => !['de', 'da', 'do', 'dos', 'das', 'e'].includes(t));
+    const contido = (curto, longo) => { const c = toks(curto), l = new Set(toks(longo)); return c.length >= 2 && c.every(t => l.has(t)); };
+    let novos = 0, ligados = 0, ambiguos = 0;
+    for (const [fid, b] of profs) {
+        const nome = campo(b, 'Nome') || campo(b, 'NomeCompleto'); const completo = campo(b, 'NomeCompleto') || nome;
+        let a = atuais.find(x => x.sponte_funcionario_id === fid);
+        if (!a) {
+            const livres = (l) => (l ?? []).filter(x => !x.sponte_funcionario_id);
+            for (const n of [nome, completo]) { const l = livres(porNome.get(sa(n))); if (l.length === 1) { a = l[0]; break; } }
+            if (!a) { const l = livres(atuais).filter(x => contido(x.nome, completo)); if (l.length === 1) a = l[0]; else if (l.length > 1) ambiguos++; }
+        }
+        const ed = new Set(a?.campos_editados ?? []);
+        const dados = {
+            sponte_funcionario_id: fid, nome_completo: completo, cargo: campo(b, 'Cargo'), email: campo(b, 'Email') || undefined, celular: campo(b, 'Celular'), telefone: campo(b, 'Telefone'),
+            situacao_sponte: campo(b, 'Situacao'), data_admissao: dataBr(campo(b, 'DataAdmissao')), obs: campo(b, 'Observacao') || undefined,
+            ativo: !/inativ/i.test(campo(b, 'Situacao') ?? ''), sincronizado_em: new Date().toISOString(),
+        };
+        const priv_ = { cpf: campo(b, 'CPF'), rg: campo(b, 'RG'), nascimento: dataBr(campo(b, 'DataNascimento')), sexo: campo(b, 'Sexo'), estado_civil: campo(b, 'EstadoCivil'), cidade_natal: campo(b, 'CidadeNatal'),
+            cep: campo(b, 'CEP'), endereco: campo(b, 'Endereco'), numero: campo(b, 'NumeroEndereco'), complemento: campo(b, 'ComplementoEndereco'), bairro: campo(b, 'Bairro'), cidade: campo(b, 'Cidade'), carteira_profissional: campo(b, 'CarteiraProfissional') };
+        for (const k of Object.keys(dados)) if (dados[k] === undefined || ed.has(k)) delete dados[k];
+        for (const k of Object.keys(priv_)) if (ed.has(k)) delete priv_[k];
+        for (const k of Object.keys(priv_)) if (priv_[k] === '') priv_[k] = null;
+        if (a) { ligados++; a.sponte_funcionario_id = fid; } else novos++;
+        if (dry) continue;
+        let id = a?.id;
+        if (a) { const r = await fetch(`${base}/ac_professores?id=eq.${a.id}`, { method: 'PATCH', headers: H, body: JSON.stringify(dados) }); if (!r.ok) throw new Error(`prof ${nome}: ${(await r.text()).slice(0, 200)}`); }
+        else { const r = await fetch(`${base}/ac_professores`, { method: 'POST', headers: { ...H, Prefer: 'return=representation' }, body: JSON.stringify({ nome, ...dados }) }); if (!r.ok) throw new Error(`prof ${nome}: ${(await r.text()).slice(0, 200)}`); id = (await r.json())[0].id; }
+        const r2 = await fetch(`${base}/ac_professor_privado${priv.has(id) ? `?professor_id=eq.${id}` : ''}`, { method: priv.has(id) ? 'PATCH' : 'POST', headers: H, body: JSON.stringify(priv.has(id) ? { ...priv_, atualizado_em: new Date().toISOString() } : { professor_id: id, ...priv_ }) });
+        if (!r2.ok) throw new Error(`priv ${nome}: ${(await r2.text()).slice(0, 200)}`);
+    }
+    console.log(`  ✓ ${ligados} já existiam (ligados ao Sponte), ${novos} novos, ${ambiguos} nomes ambíguos${dry ? ' (DRY: nada gravado)' : ''}`);
+}
+
 // Cursos: GetCursos (sigla, nº de módulos, modular), GetMatrizCurricular (disciplinas por módulo com C.H.) e GetPlanosCursos (planos
 // financeiros) para cada ac_programas ligado ao Sponte. Só PREENCHE o que está vazio (campo nulo; matriz e planos só se o curso ainda
 // não tem nenhum), então o que a equipe editou no Acadêmico nunca é sobrescrito. DRY=1 só mostra o que faria.
@@ -523,6 +577,7 @@ if (mode === 'contatos') await syncContatos(Number(process.argv[3]) || 600);
 if ((mode === 'alunos' || mode === 'historico' || mode === 'moodle' || mode === 'fotos') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
 if (mode === 'moodle') await syncMoodle(Number(process.argv[3]) || 500);
 if (mode === 'cursos') { if (ESCOLA) throw new Error('Cursos só para a Faculdade'); await syncCursos(); }
+if (mode === 'professores') { if (ESCOLA) throw new Error('Professores só da Faculdade'); await syncProfessores(); }
 if (mode === 'alunos') await syncAlunos(Number(process.argv[3]) || 800);
 if (mode === 'fotos') await syncFotos(Number(process.argv[3]) || 1500);
 if (mode === 'historico') await syncHistorico(Number(process.argv[3]) || 400);

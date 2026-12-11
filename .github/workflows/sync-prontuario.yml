@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Só um modo (alunos, historico, moodle, fotos, cursos); vazio = todos'
+        description: 'Só um modo (alunos, historico, moodle, fotos, cursos, professores); vazio = todos'
         required: false
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
           node-version: '20'
       - name: Validar modo
         run: |
-          case "${INPUT_MODE:-todos}" in todos|alunos|historico|moodle|fotos|cursos) ;; *) echo "mode inválido"; exit 1;; esac
+          case "${INPUT_MODE:-todos}" in todos|alunos|historico|moodle|fotos|cursos|professores) ;; *) echo "mode inválido"; exit 1;; esac
       - name: Cadastro dos alunos (GetAlunos)
         if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'alunos' }}
         continue-on-error: true
@@ -54,3 +54,7 @@ jobs:
         if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'cursos' }}
         continue-on-error: true
         run: node scripts/sync-sponte.mjs cursos
+      - name: Professores (Funcionários do Sponte)
+        if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'professores' }}
+        continue-on-error: true
+        run: node scripts/sync-sponte.mjs professores

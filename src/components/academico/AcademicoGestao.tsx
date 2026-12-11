@@ -18,12 +18,12 @@ import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { CursoForm } from './CursoForm'
 import { AlunosDoCurso } from './AlunosDoCurso'
 import { DuplicarPeriodo } from './DuplicarPeriodo'
+import { ProfessoresGestao, type Professor } from './ProfessoresGestao'
 
 type Nivel = 'graduacao' | 'pos'
 type Programa = { id: number; nome: string; nivel: Nivel; ativo: boolean }
 type Turno = { id: number; nome: string }
 type Sala = { id: number; nome: string; polo: string | null; capacidade: number | null; ativo: boolean }
-type Professor = { id: number; nome: string; email: string | null; ativo: boolean }
 type Turma = { id: number; nome: string; semestre: string | null; periodo: string | null; modalidade: string; data_inicio: string | null; data_termino: string | null; ativo: boolean; programa_id: number | null; programa: string | null; nivel: Nivel | null; turno_id: number | null; sala_id: number | null; vigentes: number; total: number }
 type Oferta = { id: number; ava_curso_id: number | null; disciplina: string; semestre: string | null; periodo: string | null; nivel: Nivel; programa_id: number | null; turma_id: number | null; turno_id: number | null; sala_id: number | null; ativo: boolean }
 type OfProf = { oferta_id: number; professor_id: number }
@@ -45,7 +45,7 @@ function useDados() {
         T(supabase.from('ac_programas').select('id,nome,nivel,ativo').order('nome')),
         T(supabase.from('ac_turnos').select('id,nome').order('id')),
         T(supabase.from('ac_salas').select('id,nome,polo,capacidade,ativo').order('nome')),
-        T(supabase.from('ac_professores').select('id,nome,email,ativo').order('nome')),
+        T(supabase.from('ac_professores').select('*').order('nome')),
         T(supabase.rpc('ac_turmas_listar')),
         pagina<Oferta>((de, ate) => supabase.from('ac_ofertas').select('id,ava_curso_id,disciplina,semestre,periodo,nivel,programa_id,turma_id,turno_id,sala_id,ativo').order('id').range(de, ate)),
         pagina<OfProf>((de, ate) => supabase.from('ac_oferta_professores').select('oferta_id,professor_id').order('oferta_id').range(de, ate)),
@@ -89,7 +89,7 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
       {q.isError && <p className="text-sm text-[var(--danger)]">{(q.error as Error).message}</p>}
       {q.data && aba === 'turmas' && <Turmas d={q.data} />}
       {q.data && aba === 'ofertas' && <Ofertas d={q.data} />}
-      {q.data && aba === 'professores' && <Professores d={q.data} />}
+      {q.data && aba === 'professores' && <ProfessoresGestao d={q.data} />}
       {q.data && aba === 'programas' && <Programas d={q.data} onAbrirAluno={onAbrirAluno} />}
       {aba === 'contrato' && <ContratoPreview />}
       {aba === 'matricula' && <OfertasAdmin />}
@@ -272,28 +272,6 @@ function OfertaForm({ o, d, atuais, onClose }: { o: Oferta; d: D; atuais: number
       <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={f.ativo} onChange={e => setF({ ...f, ativo: e.target.checked })} /> Oferta ativa</label>
       <div className="mt-5 flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn disabled={m.isPending} onClick={() => m.mutate()}>Salvar</Btn></div>
     </Modal>
-  )
-}
-
-// ── Professores ──────────────────────────────────────────────
-function Professores({ d }: { d: D }) {
-  const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Professor> | null>(null)
-  const qtd = useMemo(() => { const m = new Map<number, number>(); for (const x of d.ofProf) m.set(x.professor_id, (m.get(x.professor_id) ?? 0) + 1); return m }, [d.ofProf])
-  const lista = d.professores.filter(p => !busca || norm(p.nome).includes(norm(busca)))
-  return (
-    <div className="space-y-4">
-      <div className="flex gap-2"><Busca v={busca} set={setBusca} ph="Buscar professor" /><Btn onClick={() => setEdit({ nome: '', email: '', ativo: true })}><Plus size={14} /> Novo</Btn></div>
-      <Tabela cab={['Professor', 'E-mail', 'Disciplinas', 'Situação']}>
-        {lista.map(p => (
-          <tr key={p.id} onClick={() => setEdit(p)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
-            <td className="px-4 py-3 font-medium text-[var(--text-main)]">{p.nome}</td><td className="px-4 py-3 text-[var(--text-muted)]">{p.email ?? '—'}</td>
-            <td className="px-4 py-3 tabular-nums">{qtd.get(p.id) ?? 0}</td><td className="px-4 py-3">{p.ativo ? 'Ativo' : 'Inativo'}</td>
-          </tr>
-        ))}
-      </Tabela>
-      <Vazio n={lista.length} />
-      {edit && <SimplesForm titulo="Professor" tabela="ac_professores" inicial={edit} campos={[['nome', 'Nome'], ['email', 'E-mail']]} onClose={() => setEdit(null)} />}
-    </div>
   )
 }
 
