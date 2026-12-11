@@ -84,8 +84,8 @@ function Ficha({ p, d, atuacao, onClose }: { p: Partial<Professor>; d: Dados; at
   const set = (k: keyof Professor, v: any) => setF({ ...f, [k]: v })
   const val = (k: keyof Professor) => (f[k] as string | null) ?? ''
   const podeEditar = admin
-  const campo = (rot: string, k: keyof Professor, tipo = 'text') => <div><Rot>{rot}</Rot><Inp type={tipo} disabled={!podeEditar} value={val(k)} onChange={e => set(k, e.target.value)} /></div>
-  const campoP = (rot: string, k: keyof Priv, tipo = 'text') => <div><Rot>{rot}</Rot><Inp type={tipo} disabled={!podeEditar} value={pv[k] ?? ''} onChange={e => setP(k, e.target.value)} /></div>
+  const campo = (rot: string, k: keyof Professor, tipo = 'text') => <div><Rot>{rot}</Rot><Inp type={tipo} disabled={!podeEditar} placeholder={`Digite ${rot.toLowerCase()}`} value={val(k)} onChange={e => set(k, e.target.value)} /></div>
+  const campoP = (rot: string, k: keyof Priv, tipo = 'text') => <div><Rot>{rot}</Rot><Inp type={tipo} disabled={!podeEditar} placeholder={`Digite ${rot.toLowerCase()}`} value={pv[k] ?? ''} onChange={e => setP(k, e.target.value)} /></div>
   const fotoRef = useRef<HTMLInputElement>(null)
 
   const salvar = useMutation({
@@ -166,11 +166,11 @@ function Ficha({ p, d, atuacao, onClose }: { p: Partial<Professor>; d: Dados; at
             <div><Rot>Tipo de pagamento</Rot><select disabled={!podeEditar} className={CAMPO} value={val('tipo_pagamento')} onChange={e => set('tipo_pagamento', e.target.value)}><option value="">—</option><option value="horista">Horista</option><option value="mensalista">Mensalista</option></select></div>
             {admin && campoP('Carteira profissional', 'carteira_profissional')}{admin && campoP('PIS/PASEP', 'pis_pasep')}
             {campo('Data de admissão', 'data_admissao', 'date')}{campo('Data de demissão', 'data_demissao', 'date')}
-            <div className="sm:col-span-2"><Rot>Currículo</Rot><textarea disabled={!podeEditar} className={CAMPO + ' min-h-[140px]'} value={val('curriculo')} onChange={e => set('curriculo', e.target.value)} /></div>
+            <div className="sm:col-span-2"><Rot>Currículo</Rot><textarea disabled={!podeEditar} className={CAMPO + ' min-h-[140px]'} placeholder="Formação, experiência e publicações" value={val('curriculo')} onChange={e => set('curriculo', e.target.value)} /></div>
           </>}
           {aba === 'Financeiro' && (admin ? <>{campoP('Banco', 'banco')}{campoP('Agência', 'agencia')}{campoP('Conta', 'conta')}{campoP('Código do cliente no banco', 'cod_cliente_banco')}
             <p className="text-xs text-[var(--text-muted)] sm:col-span-2 mt-2">O Sponte não envia dados bancários nem tipo de pagamento: preencha aqui. Visível só para o administrador.</p></> : <p className="py-6 text-sm text-[var(--text-muted)] sm:col-span-2">Dados bancários são restritos ao administrador.</p>)}
-          {aba === 'Observações' && <div className="sm:col-span-2"><Rot>Observações</Rot><textarea disabled={!podeEditar} className={CAMPO + ' min-h-[160px]'} value={val('obs')} onChange={e => set('obs', e.target.value)} /></div>}
+          {aba === 'Observações' && <div className="sm:col-span-2"><Rot>Observações</Rot><textarea disabled={!podeEditar} className={CAMPO + ' min-h-[160px]'} placeholder="Anotações sobre o professor" value={val('obs')} onChange={e => set('obs', e.target.value)} /></div>}
         </div>
         {aba === 'Atuação' && <Atuacao atuacao={atuacao} d={d} />}
         {admin && aba === 'Dados' && f.id > 0 && (

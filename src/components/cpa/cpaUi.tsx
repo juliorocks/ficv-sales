@@ -12,7 +12,7 @@ export function Btn({ variant = "default", size, className = "", ...rest }: BtnP
     return <button type="button" {...rest} className={`${base} ${tamanho} ${ghost} disabled:opacity-50 disabled:pointer-events-none ${className}`} />
 }
 
-export const CAMPO = "w-full rounded-lg bg-[var(--bg-card-hover)] px-3 py-2 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+export const CAMPO = "w-full rounded-lg bg-[var(--bg-input)] ring-1 ring-[var(--border-input)] px-3 py-2 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
 
 export function Inp(props: React.InputHTMLAttributes<HTMLInputElement>) {
     return <input {...props} className={`${CAMPO} ${props.className ?? ""}`} />

@@ -45,7 +45,7 @@ function Check({ v, set, children }: { v: boolean; set: (v: boolean) => void; ch
 }
 const Grade = ({ children, c = 'sm:grid-cols-3' }: { children: React.ReactNode; c?: string }) => <div className={`grid gap-x-3 ${c}`}>{children}</div>
 function Campo({ rot, v, set, tipo = 'text', ph }: { rot: string; v: string; set: (v: string) => void; tipo?: string; ph?: string }) {
-  return <div><Rot>{rot}</Rot><Inp type={tipo} value={v} placeholder={ph} onChange={e => set(e.target.value)} /></div>
+  return <div><Rot>{rot}</Rot><Inp type={tipo} value={v} placeholder={ph ?? `Digite ${rot.toLowerCase()}`} onChange={e => set(e.target.value)} /></div>
 }
 
 /** parcelas da mensalidade a partir da data inicial (um mês entre cada), só para conferência na tela */
@@ -241,7 +241,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
             <Campo rot="Número do ato (portaria)" v={f.aut_numero} set={set('aut_numero')} /><Campo rot="Data do ato" v={f.aut_data} set={set('aut_data')} tipo="date" />
             <Campo rot="Órgão" v={f.aut_orgao} set={set('aut_orgao')} /><Campo rot="Publicação no DOU" v={f.aut_dou} set={set('aut_dou')} tipo="date" /><Campo rot="Código e-MEC" v={f.aut_emec} set={set('aut_emec')} />
           </Grade>
-          <Rot>Observações</Rot><textarea className={CAMPO} rows={3} value={f.aut_obs} onChange={e => set('aut_obs')(e.target.value)} />
+          <Rot>Observações</Rot><textarea className={CAMPO} rows={3} placeholder="Digite as observações" value={f.aut_obs} onChange={e => set('aut_obs')(e.target.value)} />
         </div>)}
 
         {aba === 'Perfil e currículo' && (<div>
@@ -259,7 +259,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
             const aberto = planoAberto === i
             return (
               <div key={i} className="mb-3 rounded-xl bg-[var(--bg-card-hover)]">
-                <button onClick={() => setPlanoAberto(aberto ? null : i)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${aberto ? 'rounded-t-xl bg-[#0d1431] text-white' : ''}`}>
+                <button onClick={() => setPlanoAberto(aberto ? null : i)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${aberto ? 'rounded-t-xl bg-[var(--bg-destaque)] text-white' : ''}`}>
                   <span className="text-sm font-medium">{p.descricao || 'Novo plano'} <span className={aberto ? 'text-white/60' : 'text-[var(--text-muted)]'}>· módulo {p.modulo}</span></span>
                   <span className="flex gap-1.5 text-[11px]">{p.padrao && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">Padrão</span>}<span className={`rounded-full px-2 py-0.5 ${p.ativo ? 'bg-emerald-500/15 text-emerald-600' : 'bg-[var(--border)] text-[var(--text-muted)]'}`}>{p.ativo ? 'Ativo' : 'Inativo'}</span></span>
                 </button>
@@ -277,7 +277,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
                     </div>
                     {parte === 'web' ? (
                       <div className="mt-3"><Check v={p.web_disponivel} set={v => mut({ web_disponivel: v })}>Disponível para matrícula pela internet</Check>
-                        <Rot>Texto exibido ao aluno</Rot><textarea className={CAMPO} rows={3} value={p.web_texto} onChange={e => mut({ web_texto: e.target.value })} /></div>
+                        <Rot>Texto exibido ao aluno</Rot><textarea className={CAMPO} rows={3} placeholder="Digite o texto que o aluno vai ver" value={p.web_texto} onChange={e => mut({ web_texto: e.target.value })} /></div>
                     ) : (() => {
                       const k = parte as 'mensalidade' | 'material' | 'matricula' | 'outros', pt = p[k]
                       const up = (patch: Partial<Parte>) => mut({ [k]: { ...pt, ...patch } } as Partial<Plano>)

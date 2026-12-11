@@ -7,6 +7,11 @@
   --bg-sidebar: #ffffff;
   --bg-card: #ffffff;
   --bg-card-hover: #f7f8fa;
+  /* campo de digitar: mais claro que o fundo e com borda, para mostrar que dá para escrever */
+  --bg-input: #ffffff;
+  --border-input: #CBD2DC;
+  /* faixa de destaque (cabeçalho de plano, etc.): cinza escuro, menos pesado que o preto */
+  --bg-destaque: #4B5563;
   --primary: #5551FF;
   --text-main: #0F172A;
   --text-muted: #64748B;
@@ -28,6 +33,9 @@
   --bg-sidebar: #0A0D12;
   --bg-card: #12161C;
   --bg-card-hover: #1A1F27;
+  --bg-input: #232A35;
+  --border-input: #3A4352;
+  --bg-destaque: #2A3140;
   --text-main: #FFFFFF;
   --text-muted: #8B949E;
   --success-text: #3FB950;

@@ -187,7 +187,7 @@ function TurmaForm({ t, d, onClose }: { t: Turma; d: D; onClose: () => void }) {
   const num = (s: string) => (s ? Number(s) : null)
   return (
     <Modal titulo="Turma" onClose={onClose}>
-      <Rot>Nome</Rot><Inp value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} />
+      <Rot>Nome</Rot><Inp placeholder="Nome da turma" value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} />
       <div className="grid grid-cols-2 gap-3"><div><Rot>Semestre</Rot><Inp value={f.semestre} onChange={e => setF({ ...f, semestre: e.target.value })} placeholder="2026.2" /></div><div><Rot>Período</Rot><Inp value={f.periodo} onChange={e => setF({ ...f, periodo: e.target.value })} placeholder="P3, Modular" /></div></div>
       <Rot>Curso</Rot><Sel v={f.programa_id} set={v => setF({ ...f, programa_id: v })}><option value="">—</option>{d.programas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</Sel>
       <Rot>Modalidade</Rot><Sel v={f.modalidade} set={v => setF({ ...f, modalidade: v })}><option value="periodo">Por período</option><option value="modular">Modular</option><option value="pos">Pós</option></Sel>
@@ -260,7 +260,7 @@ function OfertaForm({ o, d, atuais, onClose }: { o: Oferta; d: D; atuais: number
   const turmasDoNivel = d.turmas.filter(t => (o.semestre ? t.semestre === o.semestre : true)).slice(0, 300)
   return (
     <Modal titulo="Disciplina ofertada" onClose={onClose}>
-      <Rot>Disciplina</Rot><Inp value={f.disciplina} onChange={e => setF({ ...f, disciplina: e.target.value })} />
+      <Rot>Disciplina</Rot><Inp placeholder="Nome da disciplina" value={f.disciplina} onChange={e => setF({ ...f, disciplina: e.target.value })} />
       <p className="mt-1 text-xs text-[var(--text-muted)]">{NIVEL[o.nivel]} · {o.semestre ?? 'sem semestre'} · {o.periodo ?? 'sem período'}</p>
       <Rot>Curso</Rot><Sel v={f.programa_id} set={v => setF({ ...f, programa_id: v })}><option value="">—</option>{d.programas.filter(p => p.nivel === o.nivel).map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</Sel>
       <Rot>Turma</Rot><Sel v={f.turma_id} set={v => setF({ ...f, turma_id: v })}><option value="">—</option>{turmasDoNivel.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</Sel>
@@ -372,7 +372,7 @@ function SimplesForm({ titulo, tabela, inicial, campos, nivel, semAtivo, onClose
   }
   return (
     <Modal titulo={`${inicial.id ? 'Editar' : 'Novo'} · ${titulo}`} onClose={onClose}>
-      {campos.map(([k, rot]) => <div key={k}><Rot>{rot}</Rot><Inp value={f[k] ?? ''} onChange={e => setF({ ...f, [k]: e.target.value })} /></div>)}
+      {campos.map(([k, rot]) => <div key={k}><Rot>{rot}</Rot><Inp placeholder={`Digite ${rot.toLowerCase()}`} value={f[k] ?? ''} onChange={e => setF({ ...f, [k]: e.target.value })} /></div>)}
       {nivel && <><Rot>Nível</Rot><Sel v={f.nivel} set={v => setF({ ...f, nivel: v })}><option value="graduacao">Graduação</option><option value="pos">Pós-graduação</option></Sel></>}
       {!semAtivo && <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={f.ativo !== false} onChange={e => setF({ ...f, ativo: e.target.checked })} /> Ativo</label>}
       <div className="mt-5 flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn disabled={m.isPending} onClick={salvar}>Salvar</Btn></div>
