@@ -13,6 +13,7 @@ import { showError, showSuccess } from '@/utils/toast'
 import { grupoDoCurso } from '@/utils/cursoNome'
 import { Btn, CAMPO, Inp, AvatarDocente } from '../cpa/cpaUi'
 import { Modal, Rot } from '../ava-admin/ui'
+import { Barra } from './BarraAcademico'
 
 export type Professor = {
   id: number; nome: string; email: string | null; ativo: boolean
@@ -40,12 +41,12 @@ export function ProfessoresGestao({ d }: { d: Dados }) {
   const lista = d.professores.filter(p => (filtro === 'todos' || (filtro === 'ativos' ? p.ativo : (atuacao.get(p.id)?.length ?? 0) === 0)) && (!busca || norm(p.nome + (p.nome_completo ?? '')).includes(norm(busca))))
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-[var(--bg-card)] p-2.5 ring-1 ring-[var(--border)]">
-        <div className="relative min-w-[200px] w-72 max-w-full"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" /><Inp value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar professor" className="pl-9" /></div>
+      <Barra>
+        <div className="relative min-w-[180px] w-60 max-w-full"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" /><Inp value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar professor" className="pl-9" /></div>
         <div className="flex flex-wrap gap-1.5">{([['ativos', 'Ativos'], ['sem', 'Sem disciplinas'], ['todos', 'Todos']] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFiltro(k)} aria-pressed={filtro === k} className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${filtro === k ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{n}</button>))}</div>
         <Btn onClick={() => setAberto({ nome: '', ativo: true })}><Plus size={14} /> Novo professor</Btn>
-      </div>
+      </Barra>
       <p className="text-xs text-[var(--text-muted)]">{lista.length} professores. Dados vindos do Sponte (Funcionários) e do AVA/Moodle; clique para abrir a ficha completa.</p>
       <div className="overflow-x-auto rounded-xl bg-[var(--bg-card)]">
         <table className="w-full text-sm"><thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]">{['Professor', 'Cargo / titulação', 'Cursos', 'Disciplinas', 'Situação'].map(c => <th key={c} className="px-4 py-3 font-medium">{c}</th>)}</tr></thead>

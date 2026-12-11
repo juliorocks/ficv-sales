@@ -18,6 +18,7 @@ import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { CursoForm } from './CursoForm'
 import { AlunosDoCurso } from './AlunosDoCurso'
 import { DuplicarPeriodo } from './DuplicarPeriodo'
+import { Barra, SlotBarra } from './BarraAcademico'
 import { ProfessoresGestao, type Professor } from './ProfessoresGestao'
 
 type Nivel = 'graduacao' | 'pos'
@@ -63,6 +64,7 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
   const q = useDados()
   const qc = useQueryClient()
   const [aba, setAba] = useState<Aba>('programas')
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const sinc = useMutation({
     mutationFn: async () => { const { data, error } = await supabase.rpc('ac_sincronizar'); if (error) throw error; return data as Record<string, number> },
     onSuccess: r => { showSuccess(`Sincronizado: ${r.programas} cursos, ${r.turmas} turmas, ${r.professores} professores, ${r.ofertas} ofertas novas.`); qc.invalidateQueries({ queryKey: ['academico'] }) },
@@ -70,6 +72,7 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
   })
   const abas: [Aba, string, typeof Users][] = [['programas', 'Cursos', Layers], ['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['locais', 'Salas e turnos', Building2], ['matricula', 'Matrícula', ClipboardList], ['contrato', 'Contrato', FileText]]
   return (
+    <SlotBarra.Provider value={slot}>
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -79,11 +82,12 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
         </div>
         <Btn onClick={() => sinc.mutate()} disabled={sinc.isPending}>{sinc.isPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Sincronizar agora</Btn>
       </div>
-      <div className="flex flex-wrap gap-1 border-b border-[var(--border)]">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b border-[var(--border)]">
         {abas.map(([k, t, I]) => (
           <button key={k} onClick={() => setAba(k)} className="px-4 py-2.5 -mb-px border-b-2 text-sm font-medium flex items-center gap-2"
             style={aba === k ? { borderColor: 'var(--primary)', color: 'var(--text-main)' } : { borderColor: 'transparent', color: 'var(--text-muted)' }}><I size={15} />{t}</button>
         ))}
+        <div ref={setSlot} className="ml-auto pb-1.5" />
       </div>
       {q.isLoading && <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>}
       {q.isError && <p className="text-sm text-[var(--danger)]">{(q.error as Error).message}</p>}
@@ -95,6 +99,7 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
       {aba === 'matricula' && <OfertasAdmin />}
       {q.data && aba === 'locais' && <Locais d={q.data} />}
     </div>
+    </SlotBarra.Provider>
   )
 }
 type D = NonNullable<ReturnType<typeof useDados>['data']>
@@ -135,8 +140,6 @@ const Vazio = ({ n }: { n: number }) => n === 0 ? <p className="py-10 text-cente
 const fmtData = (d: string | null) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—')
 
 // ── Turmas ──────────────────────────────────────────────────
-/** Barra de busca e filtros: à direita, em faixa própria para não se confundir com as abas. */
-const BARRA = 'flex flex-wrap items-center justify-end gap-2 rounded-xl bg-[var(--bg-card)] p-2.5 ring-1 ring-[var(--border)]'
 const Chip = ({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) => (
   <button type="button" onClick={onClick} aria-pressed={ativo} className={`rounded-full px-3.5 py-1.5 text-xs font-medium ${ativo ? 'bg-primary text-white' : 'bg-[var(--bg-card-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>{children}</button>
 )
@@ -150,12 +153,12 @@ function Turmas({ d }: { d: D }) {
   const vigentes = lista.reduce((n, t) => n + t.vigentes, 0)
   return (
     <div className="space-y-4">
-      <div className={BARRA}>
-        <div className="min-w-[200px] w-72 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar turma ou curso" /></div>
+      <Barra>
+        <div className="min-w-[180px] w-60 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar turma ou curso" /></div>
         <div className="flex flex-wrap gap-1.5">{([['todos', 'Todos'], ['graduacao', 'Graduação'], ['pos', 'Pós']] as const).map(([k, n]) => <Chip key={k} ativo={nivel === k} onClick={() => setNivel(k)}>{n}</Chip>)}</div>
         <Sel v={sem} set={setSem}><option value="todos">Todos os semestres</option>{semestres.map(s => <option key={s} value={s}>{s}</option>)}</Sel>
         <Chip ativo={soAtivas} onClick={() => setSoAtivas(!soAtivas)}>Só com alunos vigentes</Chip>
-      </div>
+      </Barra>
       <p className="text-xs text-[var(--text-muted)]">{lista.length} turmas · {vigentes} alunos vigentes. Clique no curso para ver os períodos e as turmas.</p>
       {lista.length === 0 ? <Vazio n={0} /> : (
         <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
@@ -211,12 +214,12 @@ function Ofertas({ d }: { d: D }) {
   const itens: ItemAgr<Oferta>[] = lista.map(({ o, g }) => ({ dado: o, curso: g.nome, semestre: o.semestre ?? g.semestre, aba: g.aba === 'Geral' ? (o.periodo ?? 'Sem período') : g.aba }))
   return (
     <div className="space-y-4">
-      <div className={BARRA}>
-        <div className="min-w-[200px] w-72 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar disciplina ou curso" /></div>
+      <Barra>
+        <div className="min-w-[180px] w-60 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar disciplina ou curso" /></div>
         <Sel v={sem} set={setSem}><option value="todos">Todos os semestres</option>{semestres.map(s => <option key={s} value={s}>{s}</option>)}</Sel>
         <Chip ativo={semProf} onClick={() => setSemProf(!semProf)}>Sem professor</Chip>
         <Chip ativo={outros} onClick={() => setOutros(!outros)}>Incluir escola, EBCV, testes e legado ({fora})</Chip>
-      </div>
+      </Barra>
       <p className="text-xs text-[var(--text-muted)]">{lista.length} disciplinas ofertadas da Faculdade{outros ? ' (com escola, EBCV, testes e legado)' : ''}. Clique no curso para ver os períodos.</p>
       {lista.length === 0 ? <Vazio n={0} /> : (
         <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
@@ -301,11 +304,11 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
     .sort((a, b) => a.curso.localeCompare(b.curso))
   return (
     <div className="space-y-4">
-      <div className={BARRA}>
-        <div className="min-w-[200px] w-72 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar curso" /></div>
+      <Barra>
+        <div className="min-w-[180px] w-60 max-w-full"><Busca v={busca} set={setBusca} ph="Buscar curso" /></div>
         <div className="flex flex-wrap gap-1.5">{([['todos', 'Todos'], ['graduacao', 'Graduação'], ['pos', 'Pós']] as const).map(([k, n]) => <Chip key={k} ativo={nivel === k} onClick={() => setNivel(k)}>{n}</Chip>)}</div>
         <Btn onClick={() => setEdit({ nome: '', nivel: 'graduacao', ativo: true })}><Plus size={14} /> Novo curso</Btn>
-      </div>
+      </Barra>
       <p className="text-xs text-[var(--text-muted)]">{lista.length} cadastros do Sponte, agrupados por curso (o Sponte cria um cadastro por oferta). Abra o curso, ajuste o nível e desative os cadastros que não usa.</p>
       {lista.length === 0 ? <Vazio n={0} /> : (
         <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
