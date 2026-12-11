@@ -564,7 +564,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
                 <tbody>
                   {t.linhas.map((x) => (
                     <tr key={x.chave} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                      <td className="py-1.5 pr-3">{x.disciplina}</td>
+                      <td className="py-1.5 pr-3 uppercase">{x.disciplina}</td>
                       <td className="pr-3">{x.notas || '—'}</td>
                       <td className="pr-3">{x.media ?? '—'}</td><td className="pr-3">{x.exame ?? '—'}</td><td className="pr-3">{x.faltas ?? '—'}</td>
                       <td className={x.moodle ? 'text-[var(--text-muted)]' : /^aprovado/i.test(x.situacao ?? '') ? 'text-emerald-600' : /^reprovado/i.test(x.situacao ?? '') ? 'text-red-500' : ''}>
@@ -734,7 +734,7 @@ function Moodle({ m }: { m: any }) {
                 <tbody>
                   {dados.map((c: any) => (
                     <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                      <td className="py-1.5 pr-3">{c.titulo}</td><td className="pr-3">{brData(c.inicio)}</td>
+                      <td className="py-1.5 pr-3 uppercase">{c.titulo}</td><td className="pr-3">{brData(c.inicio)}</td>
                       <td className="pr-3">{c.progresso == null ? '—' : `${Math.round(c.progresso)}%`}</td><td className="pr-3">{c.nota_final ?? '—'}</td>
                       <td className="pr-3">{brData(c.ultimo_acesso)}</td><td>{c.concluido ? 'Sim' : 'Não'}</td>
                     </tr>
@@ -777,7 +777,7 @@ function Ava({ a }: { a: any }) {
                 <tbody>
                   {[...dados].sort((x: any, y: any) => String(y.semestre ?? '').localeCompare(String(x.semestre ?? '')) || String(x.titulo).localeCompare(String(y.titulo))).map((c: any) => (
                     <tr key={c.curso_id} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                      <td className="py-1.5 pr-3">{c.titulo}</td><td className="pr-3">{c.semestre ?? '—'}</td>
+                      <td className="py-1.5 pr-3 uppercase">{c.titulo}</td><td className="pr-3">{c.semestre ?? '—'}</td>
                       <td className="pr-3">{c.aulas ? `${c.concluidas}/${c.aulas} (${Math.round((c.concluidas / c.aulas) * 100)}%)` : '—'}</td>
                       <td className="pr-3">{c.assistidas_seg ? hm(c.assistidas_seg) : '—'}</td><td>{brData(c.ultimo)}</td>
                     </tr>

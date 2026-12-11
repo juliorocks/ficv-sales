@@ -76,7 +76,7 @@ export function CursosGestao({ eu, cursoSel, onSel, onAbrir }: { eu: Eu; cursoSe
           {achadas.length === 0 && <p className="p-6 text-sm text-center text-[var(--text-muted)]">Nada encontrado.</p>}
           {achadas.slice(0, 80).map(({ d, c }) => (
             <button key={d.id} onClick={() => onAbrir(d.id)} className="w-full text-left px-4 py-3 hover:bg-[var(--bg-card-hover)]">
-              <p className="font-medium truncate">{d.titulo}</p>
+              <p className="font-medium uppercase truncate">{d.titulo}</p>
               <p className="text-xs text-[var(--text-muted)] truncate">{[c.nome, d.aba !== 'Geral' ? d.aba : null, d.sem].filter(Boolean).join(' · ')}{d.professor ? ` · Prof. ${d.professor}` : ''}</p>
             </button>
           ))}
@@ -172,7 +172,7 @@ function CursoPagina({ card, eu, onVoltar, onAbrir }: { card: Card; eu: Eu; onVo
         {lista.map((c) => (
           <button key={c.id} onClick={() => onAbrir(c.id)} className="glass-card w-full text-left flex items-center gap-4 p-3 px-4 hover:bg-[var(--bg-card-hover)]">
             <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2"><p className="font-semibold truncate">{c.titulo}</p><span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={c.publicado ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(180,83,9,.15)', color: 'var(--warning)' }}>{c.publicado ? 'Publicada' : 'Rascunho'}</span></div>
+              <div className="flex flex-wrap items-center gap-2"><p className="font-semibold uppercase truncate">{c.titulo}</p><span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={c.publicado ? { background: 'rgba(35,134,54,.15)', color: 'var(--success-text)' } : { background: 'rgba(180,83,9,.15)', color: 'var(--warning)' }}>{c.publicado ? 'Publicada' : 'Rascunho'}</span></div>
               <p className="text-xs text-[var(--text-muted)] truncate">{[c.sem, c.professor ? `Prof. ${c.professor}` : 'sem professor'].filter(Boolean).join(' · ')}</p>
             </div>
             <span className="text-xs text-[var(--text-muted)] hidden sm:block">{c.videos} vídeos</span>

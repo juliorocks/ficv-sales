@@ -188,7 +188,7 @@ function Fonte({ fonte, linhas }: { fonte: string; linhas: Linha[] }) {
                     const sit = l.situacao ? (SITUACAO[l.situacao] ?? l.situacao) : null
                     return (
                       <tr key={i} className="border-t border-[var(--border)] text-[var(--text-main)]">
-                        <td className="py-1.5 pr-3">{l.disciplina ?? '—'}</td>
+                        <td className="py-1.5 pr-3 uppercase">{l.disciplina ?? '—'}</td>
                         {detalhado && <td className="pr-3 text-xs text-[var(--text-muted)]">{avaliacoes(l) || '—'}</td>}
                         <td className="pr-3">{fmt(l.nota)}</td><td className="pr-3">{l.frequencia != null ? `${fmt(l.frequencia)}%` : '—'}</td><td className="pr-3">{fmt(l.carga_horaria)}</td>
                         <td className={/^aprov/i.test(sit ?? '') ? 'text-emerald-600' : /^reprov/i.test(sit ?? '') ? 'text-red-500' : ''}>{sit ?? '—'}</td>

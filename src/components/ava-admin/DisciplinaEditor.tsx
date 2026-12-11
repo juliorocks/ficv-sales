@@ -49,7 +49,7 @@ export function DisciplinaEditor({ cursoId, eu, onVoltar }: { cursoId: number; e
       <button onClick={onVoltar} className="flex items-center gap-1 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)]"><ChevronLeft size={16} /> Voltar</button>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-xl font-bold tracking-tight text-[var(--text-main)]">{curso.titulo}</h3>
+          <h3 className="text-xl font-bold uppercase tracking-tight text-[var(--text-main)]">{curso.titulo}</h3>
           <p className="max-w-2xl text-sm text-[var(--text-muted)]">{[curso.curso_area, curso.periodo, curso.semestre].filter(Boolean).join(' · ')}{curso.professor ? ` · Prof. ${curso.professor}` : ''}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

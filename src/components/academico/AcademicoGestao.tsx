@@ -225,7 +225,7 @@ function Ofertas({ d }: { d: D }) {
             <Tabela cab={['Disciplina', 'Semestre', 'Professor(es)', 'Turma']}>
               {[...dados].sort((a, b) => String(b.semestre ?? '').localeCompare(String(a.semestre ?? '')) || a.disciplina.localeCompare(b.disciplina)).map(o => (
                 <tr key={o.id} onClick={() => setEdit(o)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
-                  <td className="px-4 py-3 font-medium text-[var(--text-main)]">{o.disciplina}</td>
+                  <td className="px-4 py-3 font-medium uppercase text-[var(--text-main)]">{o.disciplina}</td>
                   <td className="px-4 py-3">{o.semestre ?? '—'}</td>
                   <td className="px-4 py-3">{profs.get(o.id)?.join(', ') ?? <span className="text-amber-500">sem professor</span>}</td>
                   <td className="px-4 py-3 text-[var(--text-muted)]">{d.turmas.find(t => t.id === o.turma_id)?.nome ?? '—'}</td>
