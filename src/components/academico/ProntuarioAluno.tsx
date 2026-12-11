@@ -184,7 +184,8 @@ function ResumoAlunos({ onAbrir }: { onAbrir: (id: number) => void }) {
   )
 }
 
-export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
+/** `soFicha`: só a janela da ficha, por cima da tela atual (sem a página Alunos); `onFechar` avisa quando ela fecha. */
+export function ProntuarioAluno({ alvo, soFicha, onFechar }: { alvo?: AlvoProntuario | null; soFicha?: boolean; onFechar?: () => void }) {
   const { user: usuario } = useAuth()
   const [revisaoAberta, setRevisaoAberta] = useState(false)
   const [emitidosAberto, setEmitidosAberto] = useState(false)
@@ -223,7 +224,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
     },
   })
   const [chamadoAberto, setChamadoAberto] = useState(false)
-  const fecharFicha = () => { setAlunoId(null); setAba('resumo'); setChamadoAberto(false) }
+  const fecharFicha = () => { setAlunoId(null); setAba('resumo'); setChamadoAberto(false); onFechar?.() }
   useEffect(() => {
     if (alunoId == null) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fecharFicha() }
@@ -236,6 +237,7 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
 
   return (
     <div className="space-y-4">
+      {!soFicha && <>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-xl font-semibold text-[var(--text-main)]">Alunos</h2>
@@ -280,6 +282,8 @@ export function ProntuarioAluno({ alvo }: { alvo?: AlvoProntuario | null }) {
           </div>
         )}
       </div>
+
+      </>}
 
       {alunoId != null && createPortal(
         <div className={`fixed inset-0 z-[150] flex items-start ${chamadoAberto ? 'invisible' : ''} justify-center overflow-y-auto bg-black/50 p-3 sm:p-6`} onMouseDown={(e) => { if (e.target === e.currentTarget) fecharFicha() }}>

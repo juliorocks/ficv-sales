@@ -17,6 +17,7 @@ import { grupoDoCurso } from '@/utils/cursoNome'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { CursoForm } from './CursoForm'
 import { AlunosDoCurso } from './AlunosDoCurso'
+import { ProntuarioAluno } from './ProntuarioAluno'
 import { DuplicarPeriodo } from './DuplicarPeriodo'
 import { Barra, SlotBarra } from './BarraAcademico'
 import { ProfessoresGestao, type Professor } from './ProfessoresGestao'
@@ -65,6 +66,8 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
   const qc = useQueryClient()
   const [aba, setAba] = useState<Aba>('programas')
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  // a ficha abre POR CIMA da tela atual (curso, lista de alunos): ao fechar, volta exatamente para onde estava
+  const [ficha, setFicha] = useState<{ id: number; aba: 'resumo'; n: number } | null>(null)
   const sinc = useMutation({
     mutationFn: async () => { const { data, error } = await supabase.rpc('ac_sincronizar'); if (error) throw error; return data as Record<string, number> },
     onSuccess: r => { showSuccess(`Sincronizado: ${r.programas} cursos, ${r.turmas} turmas, ${r.professores} professores, ${r.ofertas} ofertas novas.`); qc.invalidateQueries({ queryKey: ['academico'] }) },
@@ -94,10 +97,11 @@ export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: num
       {q.data && aba === 'turmas' && <Turmas d={q.data} />}
       {q.data && aba === 'ofertas' && <Ofertas d={q.data} />}
       {q.data && aba === 'professores' && <ProfessoresGestao d={q.data} />}
-      {q.data && aba === 'programas' && <Programas d={q.data} onAbrirAluno={onAbrirAluno} />}
+      {q.data && aba === 'programas' && <Programas d={q.data} onAbrirAluno={id => setFicha({ id, aba: 'resumo', n: Date.now() })} />}
       {aba === 'contrato' && <ContratoPreview />}
       {aba === 'matricula' && <OfertasAdmin />}
       {q.data && aba === 'locais' && <Locais d={q.data} />}
+      {ficha && <ProntuarioAluno soFicha alvo={ficha} onFechar={() => setFicha(null)} />}
     </div>
     </SlotBarra.Provider>
   )
