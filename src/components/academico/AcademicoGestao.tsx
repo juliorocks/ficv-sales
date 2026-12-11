@@ -62,13 +62,13 @@ type Aba = 'turmas' | 'ofertas' | 'professores' | 'programas' | 'locais' | 'cont
 export function AcademicoGestao({ onAbrirAluno }: { onAbrirAluno?: (alunoId: number) => void } = {}) {
   const q = useDados()
   const qc = useQueryClient()
-  const [aba, setAba] = useState<Aba>('turmas')
+  const [aba, setAba] = useState<Aba>('programas')
   const sinc = useMutation({
     mutationFn: async () => { const { data, error } = await supabase.rpc('ac_sincronizar'); if (error) throw error; return data as Record<string, number> },
     onSuccess: r => { showSuccess(`Sincronizado: ${r.programas} cursos, ${r.turmas} turmas, ${r.professores} professores, ${r.ofertas} ofertas novas.`); qc.invalidateQueries({ queryKey: ['academico'] }) },
     onError: (e: Error) => showError(e.message),
   })
-  const abas: [Aba, string, typeof Users][] = [['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['programas', 'Cursos', Layers], ['locais', 'Salas e turnos', Building2], ['matricula', 'Matrícula', ClipboardList], ['contrato', 'Contrato', FileText]]
+  const abas: [Aba, string, typeof Users][] = [['programas', 'Cursos', Layers], ['turmas', 'Turmas', Users], ['ofertas', 'Disciplinas ofertadas', BookOpen], ['professores', 'Professores', GraduationCap], ['locais', 'Salas e turnos', Building2], ['matricula', 'Matrícula', ClipboardList], ['contrato', 'Contrato', FileText]]
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -275,16 +275,30 @@ function OfertaForm({ o, d, atuais, onClose }: { o: Oferta; d: D; atuais: number
   )
 }
 
+
+/** Curso (Direito, Psicologia, Teologia EAD, Pós · Liderança Cristã...) e período (2027.1, 2026, Reposição) a partir do nome do cadastro do Sponte. */
+function cursoDoCadastro(nome: string, nivel: Nivel): { curso: string; periodo: string | null } {
+  const n = norm(nome)
+  const per = nome.match(/20\d\d(?:\.\d)?/)?.[0] ?? (/repos/.test(n) ? 'Reposição' : null)
+  let curso: string
+  if (nivel === 'pos' || /^pos graduacao/.test(n)) curso = 'Pós · ' + nome.replace(/\s*\(.*$/, '').replace(/^P[óo]s Gradua[çc][ãa]o Em\s+/i, '').trim()
+  else if (/direito/.test(n)) curso = 'Direito'
+  else if (/psicolog/.test(n)) curso = 'Psicologia'
+  else if (/teologia|teo pres|teo ead/.test(n) && /\bead\b/.test(n)) curso = 'Teologia EAD'
+  else if (/teologia|teo pres/.test(n) && /pres/.test(n)) curso = 'Teologia Presencial'
+  else if (/teologia/.test(n)) curso = 'Teologia (outros cadastros)'
+  else curso = 'Outros cadastros'
+  return { curso, periodo: per }
+}
+
 // ── Cursos (tabela ac_programas) ─────────────────────────────
 function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number) => void }) {
   const [busca, setBusca] = useState(''); const [edit, setEdit] = useState<Partial<Programa> | null>(null); const [nivel, setNivel] = useState('todos'); const [verAlunos, setVerAlunos] = useState<{ curso: string; ids: number[] } | null>(null); const [dup, setDup] = useState<{ rotulo: string; ps: Programa[] } | null>(null)
   const qtd = useMemo(() => { const m = new Map<number, number>(); for (const t of d.turmas) if (t.programa_id) m.set(t.programa_id, (m.get(t.programa_id) ?? 0) + t.vigentes); return m }, [d.turmas])
   const lista = d.programas.filter(p => (nivel === 'todos' || p.nivel === nivel) && (!busca || norm(p.nome).includes(norm(busca))))
-  // o Sponte cadastra o mesmo curso uma vez por oferta, ex.: "Bacharelado Em Direito (Direito 2022.1)": o curso é o nome sem o parêntese
-  const itens: ItemAgr<Programa>[] = lista.map(p => {
-    const m = p.nome.match(/^(.*?)\s*\((.*)\)\s*$/)
-    return { dado: p, curso: (m ? m[1] : p.nome).trim(), semestre: null, aba: m ? m[2].trim() : 'Cadastro principal' }
-  })
+  // o Sponte cadastra o mesmo curso uma vez por oferta; o curso (Direito, Teologia EAD, Pós em X...) vem do nome, e a aba é o período
+  const itens: ItemAgr<Programa>[] = lista.map(p => { const c = cursoDoCadastro(p.nome, p.nivel); return { dado: p, curso: c.curso, semestre: c.periodo, aba: c.periodo ?? 'Sem período' } })
+    .sort((a, b) => a.curso.localeCompare(b.curso))
   return (
     <div className="space-y-4">
       <div className={BARRA}>
@@ -298,7 +312,7 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
           acaoCurso={l => <div><Btn variant="ghost" onClick={() => setVerAlunos({ curso: l[0].curso, ids: l.map(i => i.dado.id) })}><Users size={14} /> Ver todos os alunos do curso</Btn></div>}
           resumo={l => `${l.length} ${l.length === 1 ? 'cadastro' : 'cadastros'} · ${l.reduce((n, i) => n + (qtd.get(i.dado.id) ?? 0), 0)} alunos vigentes`}
           renderAba={(dados, _s, aba) => (<>
-            {aba !== 'Cadastro principal' && <div className="mb-2 flex justify-end"><Btn variant="ghost" onClick={() => setDup({ rotulo: aba, ps: dados })}><Copy size={14} /> Duplicar período</Btn></div>}
+            {aba !== 'Sem período' && <div className="mb-2 flex justify-end"><Btn variant="ghost" onClick={() => setDup({ rotulo: aba, ps: dados })}><Copy size={14} /> Duplicar período</Btn></div>}
             <Tabela cab={['Cadastro', 'Nível', 'Alunos vigentes', 'Situação']}>
               {dados.map(p => (
                 <tr key={p.id} onClick={() => setEdit(p)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">
