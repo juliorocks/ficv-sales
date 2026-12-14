@@ -265,7 +265,8 @@ async function syncContatos(limite = 600) {
 
 // ─── Prontuário (Acadêmico): cadastro completo e histórico de notas ──────────────
 // GetAlunos devolve SenhaPortal/LoginPortal: nunca gravar nem imprimir. Só a Faculdade (a Escola entra depois).
-const campo = (xml, t) => { const v = (extractFirst(xml, t) || '').trim(); return v === '' ? null : v; };
+const campoCru = (xml, t) => { const v = (extractFirst(xml, t) || '').trim(); return v === '' ? null : v; };
+const campo = campoCru;
 const dataBr = (s) => { const d = parseBrDate(s); return d || null; };
 
 async function syncAlunos(limite = 800) {
@@ -560,6 +561,95 @@ async function syncFotos(limite = 1500) {
     console.log(`  ✓ ${linhas.length} lidos: ${linhas.filter(l => l.origem === 'sponte').length} com foto do Sponte/Portal, ${moo} do Moodle`);
 }
 
+// ─── Contas a pagar (GetParcelasPagar) ────────────────────────────────────────
+// Traz o Contas a Pagar do Sponte para fin_pagar / fin_pagar_parcelas (uma conta = ContaPagarID). Idempotente.
+// PAGAR_DESDE (padrão 2025-01-01) define o começo; vai até o fim do próximo ano. Sponte é a fonte enquanto o lançamento for feito lá.
+async function syncPagar() {
+    const H = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' };
+    const base = `${process.env.SUPABASE_URL}/rest/v1`;
+    const get = async (q) => { const r = await fetch(`${base}/${q}`, { headers: H }); if (!r.ok) throw new Error(`GET ${q}: ${r.status}`); return r.json(); };
+    const post = async (q, rows, prefer) => { const r = await fetch(`${base}/${q}`, { method: 'POST', headers: { ...H, Prefer: prefer }, body: JSON.stringify(rows) }); if (!r.ok) throw new Error(`POST ${q}: ${r.status} ${(await r.text()).slice(0, 300)}`); return r.json().catch(() => []); };
+    const campo = (b, t) => { const v = campoCru(b, t); return v == null ? v : v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&'); };
+    const empresa = ESCOLA ? 'escola' : 'faculdade';
+    const desde = process.env.PAGAR_DESDE || '2025-01-01';
+    const ate = `${year + 1}-12-31`;
+    const sa = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const grupoDe = (nome) => {
+        const n = sa(nome);
+        if (/salari|folha|encargo|fgts|inss|13o|ferias|vale |rescis|pro.?labore|beneficio/.test(n)) return 'Pessoal e encargos';
+        if (/docente|professor|pedagog|mediacao|coordenacao|tutor|banca/.test(n)) return 'Corpo docente e pedagógico';
+        if (/marketing|publicidade|propaganda|comiss|anuncio/.test(n)) return 'Marketing e comercial';
+        if (/sistema|licenca|software|plataforma|assinatura|hospedagem|dominio/.test(n)) return 'Tecnologia e sistemas';
+        if (/tarifa|taxa|anuidade/.test(n)) return 'Tarifas e taxas (Pix, boleto, cartão)';
+        if (/imposto|tribut|contribuic|iss|irpj|simples/.test(n)) return 'Tributos e impostos';
+        if (/fundacao|repasse/.test(n)) return 'Repasse à Fundação';
+        if (/devolu|restitu|reembolso/.test(n)) return 'Devoluções a alunos';
+        return 'Administrativo e utilidades';
+    };
+    // meses entre desde e ate
+    const janelas = [];
+    for (let d = new Date(`${desde}T12:00:00`); d <= new Date(`${ate}T12:00:00`); d = new Date(d.getFullYear(), d.getMonth() + 1, 1, 12)) {
+        const ini = new Date(d.getFullYear(), d.getMonth(), 1, 12), fim = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12);
+        const f = (x) => `${x.getFullYear()}/${String(x.getMonth() + 1).padStart(2, '0')}/${String(x.getDate()).padStart(2, '0')}`;
+        janelas.push([f(ini), f(fim)]);
+    }
+    const parcelas = new Map(); // `${conta}|${n}` -> bloco
+    for (const [a, b] of janelas) {
+        const xml = await soapCall('GetParcelasPagar', `<sParametrosBusca>DataVencimento=${a} e ${b}</sParametrosBusca>`);
+        const ret = extractFirst(xml, 'RetornoOperacao');
+        if (!/^01/.test(ret) && !/^0?3/.test(ret)) { if (!/nenhum|não encontr/i.test(ret)) console.log(`  ${a}: ${ret}`); }
+        for (const blk of extractAll(xml, 'wsParcelaPagar')) {
+            const conta = Number(campo(blk, 'ContaPagarID')), n = Number(campo(blk, 'NumeroParcela'));
+            if (conta && n) parcelas.set(`${conta}|${n}`, blk);
+        }
+    }
+    console.log(`  ${parcelas.size} parcelas lidas (${desde} → ${ate})`);
+    const planos = new Map();
+    for (const [k, blk] of parcelas) { const c = Number(k.split('|')[0]); planos.set(c, [...(planos.get(c) ?? []), blk]); }
+
+    const cats = new Map((await get('fin_categorias?select=id,nome&limit=5000')).map(c => [sa(c.nome), c.id]));
+    const contas = new Map((await get(`fin_contas_bancarias?select=id,nome&empresa=eq.${empresa}&limit=500`)).map(c => [sa(c.nome), c.id]));
+    const novasCats = new Map(), novasContas = new Set();
+    for (const blks of planos.values()) for (const b of blks) {
+        const c = campo(b, 'Categoria'); if (c && !cats.has(sa(c))) novasCats.set(sa(c), c);
+        for (const t of ['ContaCreditar', 'ContaCreditada']) { const n = campo(b, t); if (n && !contas.has(sa(n))) novasContas.add(n.trim()); }
+    }
+    if (process.env.DRY === '1') { console.log(`  DRY: ${planos.size} contas, ${novasCats.size} categorias novas, ${novasContas.size} contas bancárias novas`); return; }
+    if (novasCats.size) for (const r of await post('fin_categorias?on_conflict=nome', [...novasCats.values()].map(nome => ({ nome: nome.trim(), grupo: grupoDe(nome) })), 'resolution=merge-duplicates,return=representation')) cats.set(sa(r.nome), r.id);
+    if (novasContas.size) for (const r of await post('fin_contas_bancarias?on_conflict=empresa,nome', [...novasContas].map(nome => ({ empresa, nome })), 'resolution=merge-duplicates,return=representation')) contas.set(sa(r.nome), r.id);
+
+    const situ = (v) => /quitad|pag/i.test(v ?? '') ? 'Paga' : /cancel|renegoc/i.test(v ?? '') ? 'Cancelada' : 'Pendente';
+    const linhasPlano = [];
+    for (const [conta, blks] of planos) {
+        blks.sort((x, y) => Number(campo(x, 'NumeroParcela')) - Number(campo(y, 'NumeroParcela')));
+        const p = blks[0], venc = blks.map(b => parcelaData(campo(b, 'Vencimento'))).filter(Boolean).sort();
+        linhasPlano.push({
+            empresa, sponte_conta_id: conta, destino_tipo: 'fornecedor', destino_nome: (campo(p, 'Sacado') || 'Sem destino').trim(),
+            data_entrada: venc[0], valor_parcela: parseBrNumber(campo(p, 'ValorParcela')), num_parcelas: Math.max(...blks.map(b => Number(campo(b, 'NumeroParcela')))),
+            valor_total: blks.reduce((s, b) => s + parseBrNumber(campo(b, 'ValorParcela')), 0), primeiro_vencimento: venc[0],
+            categoria_id: cats.get(sa(campo(p, 'Categoria'))) ?? null, forma_cobranca: campo(p, 'FormaCobranca') || null,
+            conta_id: contas.get(sa(campo(p, 'ContaCreditar'))) ?? null, origem: 'sponte',
+        });
+    }
+    function parcelaData(s) { return parseBrDate(s); }
+    const ids = new Map();
+    for (let i = 0; i < linhasPlano.length; i += 200) for (const r of await post('fin_pagar?on_conflict=empresa,sponte_conta_id', linhasPlano.slice(i, i + 200), 'resolution=merge-duplicates,return=representation')) ids.set(r.sponte_conta_id, r.id);
+    const linhasParc = [];
+    for (const [conta, blks] of planos) for (const b of blks) {
+        const st = situ(campo(b, 'SituacaoParcela')), pago = st === 'Paga';
+        linhasParc.push({
+            pagar_id: ids.get(conta), numero: Number(campo(b, 'NumeroParcela')), valor: parseBrNumber(campo(b, 'ValorParcela')), vencimento: parseBrDate(campo(b, 'Vencimento')),
+            forma_cobranca: (pago ? campo(b, 'TipoRecebimento') : null) || campo(b, 'FormaCobranca') || null, situacao: st,
+            data_pagamento: pago ? parseBrDate(campo(b, 'DataPagamento')) : null, valor_pago: pago ? parseBrNumber(campo(b, 'ValorPago')) : null,
+            conta_id: contas.get(sa(campo(b, 'ContaCreditada') || campo(b, 'ContaCreditar'))) ?? null,
+            data_referencia: null, competencia: null, numero_recibo: null,
+        });
+    }
+    for (let i = 0; i < linhasParc.length; i += 300) await post('fin_pagar_parcelas?on_conflict=pagar_id,numero', linhasParc.slice(i, i + 300), 'resolution=merge-duplicates,return=minimal');
+    const pagas = linhasParc.filter(l => l.situacao === 'Paga').length;
+    console.log(`  ✓ ${linhasPlano.length} contas, ${linhasParc.length} parcelas (${pagas} pagas), ${novasCats.size} categorias novas, ${novasContas.size} contas bancárias novas`);
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 if (!pgEnabled) throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não definidos');
@@ -576,6 +666,7 @@ if (mode === 'abertas'    || mode === 'full') {
 if (mode === 'contatos') await syncContatos(Number(process.argv[3]) || 600);
 if ((mode === 'alunos' || mode === 'historico' || mode === 'moodle' || mode === 'fotos') && ESCOLA) throw new Error('Prontuário só para a Faculdade por enquanto');
 if (mode === 'moodle') await syncMoodle(Number(process.argv[3]) || 500);
+if (mode === 'pagar') await syncPagar();
 if (mode === 'cursos') { if (ESCOLA) throw new Error('Cursos só para a Faculdade'); await syncCursos(); }
 if (mode === 'professores') { if (ESCOLA) throw new Error('Professores só da Faculdade'); await syncProfessores(); }
 if (mode === 'alunos') await syncAlunos(Number(process.argv[3]) || 800);

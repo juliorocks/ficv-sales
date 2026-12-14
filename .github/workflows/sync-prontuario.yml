@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Só um modo (alunos, historico, moodle, fotos, cursos, professores); vazio = todos'
+        description: 'Só um modo (alunos, historico, moodle, fotos, cursos, professores, pagar); vazio = todos'
         required: false
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
           node-version: '20'
       - name: Validar modo
         run: |
-          case "${INPUT_MODE:-todos}" in todos|alunos|historico|moodle|fotos|cursos|professores) ;; *) echo "mode inválido"; exit 1;; esac
+          case "${INPUT_MODE:-todos}" in todos|alunos|historico|moodle|fotos|cursos|professores|pagar) ;; *) echo "mode inválido"; exit 1;; esac
       - name: Cadastro dos alunos (GetAlunos)
         if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'alunos' }}
         continue-on-error: true
@@ -58,3 +58,11 @@ jobs:
         if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'professores' }}
         continue-on-error: true
         run: node scripts/sync-sponte.mjs professores
+      - name: Contas a pagar da Faculdade (GetParcelasPagar)
+        if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'pagar' }}
+        continue-on-error: true
+        run: node scripts/sync-sponte.mjs pagar
+      - name: Contas a pagar da Escola (GetParcelasPagar)
+        if: ${{ github.event.inputs.mode == '' || github.event.inputs.mode == 'pagar' }}
+        continue-on-error: true
+        run: SPONTE_EMPRESA=escola node scripts/sync-sponte.mjs pagar
