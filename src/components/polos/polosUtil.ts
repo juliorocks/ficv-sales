@@ -6,7 +6,7 @@ export interface Polo {
     ativo: boolean; comissao_tipo: "percentual" | "fixo"; comissao_valor: number; comissao_base: Base; repasse_dias: number; meta_mensal: number | null
     pix_chave: string | null; banco: string | null; agencia: string | null; conta: string | null
     fornecedor_id: number | null; observacoes: string | null
-    publicar_site: boolean; site_capa_path: string | null; latitude: number | null; longitude: number | null
+    publicar_site: boolean; site_capa_path: string | null; site_cursos: string[] | null; latitude: number | null; longitude: number | null
     site_endereco: string | null; site_telefone: string | null; site_whatsapp: string | null; site_email: string | null; site_horario: string | null; site_descricao: string | null
 }
 export interface Regra { id?: number; curso_chave: string | null; nivel: "graduacao" | "pos" | "livre" | null; tipo: "percentual" | "fixo"; valor: number; base: Base }

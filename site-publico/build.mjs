@@ -71,7 +71,7 @@ const formDoCurso = (c) => formsTodos.find((f) => f.course_id && f.course_id ===
 const formGeral = formsTodos.find((f) => f.slug === "site-contato")
 // polos que aparecem no mapa (só campos públicos; nunca token, Pix ou dados do responsável)
 let polosSite = []
-try { polosSite = await tabela("polos", "select=codigo,nome,cidade,uf,latitude,longitude,site_capa_path,site_endereco,site_telefone,site_whatsapp,site_email,site_horario,site_descricao&ativo=eq.true&publicar_site=eq.true&order=uf,cidade") } catch (e) { console.warn("polos:", e.message) }
+try { polosSite = await tabela("polos", "select=codigo,nome,cidade,uf,latitude,longitude,site_capa_path,site_cursos,site_endereco,site_telefone,site_whatsapp,site_email,site_horario,site_descricao&ativo=eq.true&publicar_site=eq.true&order=uf,cidade") } catch (e) { console.warn("polos:", e.message) }
 const logoUrl = (await media(cfg.logo_url)) || "/img/logo.png"
 const ogImg = (await media(cfg.og_imagem_url)) || null
 const NOME = cfg.nome || "Faculdade Internacional Cidade Viva"
@@ -401,7 +401,8 @@ ${ufs.map((u) => `<h2 class="pl-h" data-uf="${esc(u)}">${esc(NOME_UF[u] || u)} <
             wa ? `<li><b>WhatsApp</b><span><a href="https://wa.me/${wa.startsWith("55") ? wa : "55" + wa}" rel="noopener">${esc(p.site_whatsapp)}</a></span></li>` : "",
             p.site_email ? `<li><b>E-mail</b><span><a href="mailto:${esc(p.site_email)}">${esc(p.site_email)}</a></span></li>` : "",
         ].join("")
-        const niveisPolo = ["graduacao", "pos", "livre"].filter((n) => cursosTodos.some((c) => c.nivel === n))
+        const cursosPolo = p.site_cursos?.length ? cursosTodos.filter((c) => p.site_cursos.includes(c.slug)) : cursosTodos
+        const niveisPolo = ["graduacao", "pos", "livre"].filter((n) => cursosPolo.some((c) => c.nivel === n))
         const chips = niveisPolo.length > 1 ? `<nav class="filtros pl-nv" aria-label="Filtrar por nível"><button type="button" data-n="" aria-pressed="true">Todos</button>${niveisPolo.map((n) => `<button type="button" data-n="${n}" aria-pressed="false">${esc(NIVEL[n])}</button>`).join("")}</nav>` : ""
         const botoesPolo = [
             wa ? `<a class="bt p g" href="https://wa.me/${wa.startsWith("55") ? wa : "55" + wa}?text=${encodeURIComponent("Olá! Quero saber mais sobre os cursos do " + p.nome)}" rel="noopener">Falar no WhatsApp</a>` : "",
@@ -417,7 +418,7 @@ ${ufs.map((u) => `<h2 class="pl-h" data-uf="${esc(u)}">${esc(NOME_UF[u] || u)} <
 <div class="fatos">${fatosPolo.map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div>
 ${p.site_endereco ? `<ul class="pl-info"><li><b>Endereço</b><span>${esc(p.site_endereco)}</span></li></ul>` : ""}</div>
 <aside class="preco" aria-label="Contato do polo"><div class="v" style="font-size:1.4rem">Fale com o polo</div><small>${esc(p.site_horario || "Tire suas dúvidas e faça sua matrícula.")}</small>${botoesPolo}</aside></div></div></div>
-<section class="sec"><div class="c"><p class="sobre">Matrícula neste polo</p><h2>Cursos disponíveis no ${esc(p.nome)}</h2><p class="lead">A matrícula feita por esta página fica registrada no polo ${esc(p.cidade)}.</p>${chips}${cursosTodos.length ? await grade(cursosTodos, p.codigo) : `<p class="lead">Em breve novos cursos.</p>`}</div></section>
+<section class="sec"><div class="c"><p class="sobre">Matrícula neste polo</p><h2>Cursos disponíveis no ${esc(p.nome)}</h2><p class="lead">A matrícula feita por esta página fica registrada no polo ${esc(p.cidade)}.</p>${chips}${cursosPolo.length ? await grade(cursosPolo, p.codigo) : `<p class="lead">Em breve novos cursos.</p>`}</div></section>
 <script>(function(){var b=document.querySelectorAll(".pl-nv button");b.forEach(function(x){x.addEventListener("click",function(){var n=x.getAttribute("data-n");b.forEach(function(y){y.setAttribute("aria-pressed",String(y===x))});document.querySelectorAll(".grade .cp").forEach(function(c){c.hidden=!!n&&c.getAttribute("data-nivel")!==n})})})})()</script>`,
             jsonld: [orgLd, crumb([["Início", "/"], ["Polos", "/polos/"], [p.nome, rota]]), { "@context": "https://schema.org", "@type": "EducationalOrganization", name: `${NOME} - ${p.nome}`, url: SITE + rota, parentOrganization: { "@id": SITE + "/#org" },
                 address: { "@type": "PostalAddress", streetAddress: p.site_endereco || undefined, addressLocality: p.cidade, addressRegion: p.uf, addressCountry: "BR" },

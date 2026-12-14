@@ -138,6 +138,10 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
     const { data: cursos } = useQuery({ queryKey: ["cursos-lista-polos"], staleTime: 300_000, queryFn: async () => ((await supabase.from("ac_cursos_lista").select("chave,nome").order("nome")).data ?? []) as { chave: string; nome: string }[] })
     const { data: ofertas } = useQuery({ queryKey: ["ofertas-links-polos"], staleTime: 60_000, queryFn: async () => ((await supabase.from("mat_ofertas").select("slug,nome,ativo").not("slug", "is", null).order("nome")).data ?? []) as { slug: string; nome: string; ativo: boolean }[] })
 
+    const [aba, setAba] = useState<"dados" | "cursos">("dados")
+    const { data: cursosSite } = useQuery({ queryKey: ["site-cursos-polos"], staleTime: 60_000, queryFn: async () => ((await supabase.from("site_cursos").select("slug,nome,nivel").eq("status", "publicado").order("ordem")).data ?? []) as { slug: string; nome: string; nivel: string }[] })
+    const marcados = f.site_cursos ?? []
+    const alternar = (slug: string) => set("site_cursos", marcados.includes(slug) ? marcados.filter((x) => x !== slug) : [...marcados, slug])
     const salvar = async () => {
         if (!f.nome?.trim()) return showError("Informe o nome do polo")
         const codigo = (f.codigo || codigoDe(f.nome)).trim()
@@ -164,7 +168,31 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
     const codigo = f.codigo || (f.nome ? codigoDe(f.nome) : "")
     return (
         <Modal titulo={novo ? "Novo polo" : `Polo: ${inicial.nome}`} onClose={onClose} largura="max-w-3xl">
-            <div className="grid gap-x-4 sm:grid-cols-2">
+            <div className="mb-3 flex gap-2">
+                {([["dados", "Dados do polo"], ["cursos", "Cursos na página do polo"]] as const).map(([k, n]) => (
+                    <button key={k} type="button" onClick={() => setAba(k)} className={`rounded-full px-4 py-1.5 text-sm font-medium ${aba === k ? "bg-primary text-white" : "bg-[var(--bg-card-hover)] text-[var(--text-main)]"}`}>{n}</button>
+                ))}
+            </div>
+            {aba === "cursos" && (
+                <div>
+                    <p className="text-sm text-[var(--text-muted)]">Escolha quais cursos aparecem na página pública deste polo. Sem nenhum marcado, aparecem todos os cursos publicados no site.</p>
+                    <div className="mt-2 flex gap-3 text-sm"><button type="button" className="text-primary" onClick={() => set("site_cursos", (cursosSite ?? []).map((c) => c.slug))}>Marcar todos</button><button type="button" className="text-primary" onClick={() => set("site_cursos", null)}>Limpar (mostrar todos)</button></div>
+                    {(["graduacao", "pos", "livre"] as const).map((n) => {
+                        const l = (cursosSite ?? []).filter((c) => c.nivel === n)
+                        return l.length ? (
+                            <div key={n} className="mt-3">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">{n === "graduacao" ? "Graduação" : n === "pos" ? "Pós-graduação" : "Cursos livres"}</p>
+                                <div className="mt-1 grid gap-1 sm:grid-cols-2">{l.map((c) => (
+                                    <label key={c.slug} className="flex items-center gap-2 rounded-lg bg-[var(--bg-card)] p-2 text-sm text-[var(--text-main)]"><input type="checkbox" checked={marcados.includes(c.slug)} onChange={() => alternar(c.slug)} />{c.nome}</label>
+                                ))}</div>
+                            </div>
+                        ) : null
+                    })}
+                    {!cursosSite?.length && <p className="mt-3 text-sm text-[var(--text-muted)]">Nenhum curso publicado no site neste ambiente.</p>}
+                    <p className="mt-3 text-xs text-[var(--text-muted)]">{marcados.length ? `${marcados.length} curso(s) marcado(s).` : "Nenhum marcado: todos aparecem."} Clique em Salvar polo e depois em Publicar site.</p>
+                </div>
+            )}
+            <div className={`grid gap-x-4 sm:grid-cols-2 ${aba === "cursos" ? "hidden" : ""}`}>
                 <div className="sm:col-span-2"><Rot>Nome do polo</Rot><Inp placeholder="Polo Cidade/UF (preenchido pela cidade e estado)" value={f.nome ?? ""} onChange={(e) => set("nome", e.target.value)} /></div>
                 <div><Rot>Código do link</Rot><Inp placeholder="uf-cidade, ex.: pe-recife" value={f.codigo ?? ""} onChange={(e) => set("codigo", codigoDe(e.target.value))} /><p className="mt-1 text-[11px] text-[var(--text-muted)]">Vai no endereço: …/matricula/curso?polo=<b>{codigo || "codigo"}</b></p></div>
                 <div><Rot>Empresa</Rot><select className={CAMPO} value={f.empresa} onChange={(e) => set("empresa", e.target.value as Polo["empresa"])}><option value="faculdade">Faculdade</option><option value="escola">Escola</option></select></div>
