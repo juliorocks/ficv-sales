@@ -7,10 +7,11 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
 import { ContasPagar } from "./ContasPagar"
+import { ContasReceber } from "./ContasReceber"
 import { Conciliacao, Drilldown, DrillTipo, Dre, FluxoCaixa, Modulos } from "./FinanceiroAbas"
 import { Dados, Detalhe, Saidas, Empresa, Kpi, Linha, NOME, PERIODOS, Visao, brl, brlCurto, fmtPct, intervalo, mesLabel, pct, soma } from "./financeiroUtil"
 
-const ABAS = [["geral", "Visão geral"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"], ["dre", "DRE"], ["conciliacao", "Conciliação"], ["modulos", "Módulos"]] as const
+const ABAS = [["geral", "Visão geral"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"], ["dre", "DRE"], ["conciliacao", "Conciliação"], ["modulos", "Módulos"]] as const
 
 export function FinanceiroPainel() {
     const [visao, setVisao] = useState<Visao>("consolidado")
@@ -143,6 +144,7 @@ export function FinanceiroPainel() {
                 ))}
             </div>
 
+            {aba === "receber" && <ContasReceber />}
             {aba === "pagar" && <ContasPagar />}
             {aba === "fluxo" && <FluxoCaixa det={det} empresas={empresas} saidas={saidas} />}
             {aba === "dre" && <Dre det={det} empresas={empresas} saidas={saidas} />}
