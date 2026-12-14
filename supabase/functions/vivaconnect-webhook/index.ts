@@ -524,14 +524,31 @@ async function transcreverAudios(db: any, leadId: number): Promise<void> {
             .eq("lead_id", leadId).eq("provider", "vivaconnect").eq("interno", false).neq("origin", "channel")
             .order("created_at", { ascending: false }).limit(1).maybeSingle();
         let q = db.from("widechat_messages").select("id, media_url, raw_data").eq("lead_id", leadId).eq("provider", "vivaconnect")
-            .eq("origin", "channel").eq("interno", false).in("type", ["sounds", "audio", "ptt"]).not("media_url", "is", null)
+            .eq("origin", "channel").eq("interno", false).in("type", ["sounds", "audio", "ptt"])
             .or("message.is.null,message.eq.").order("created_at", { ascending: false }).limit(2);
         if (ult?.created_at) q = q.gt("created_at", ult.created_at);
         const { data: audios } = await q;
         if (!audios?.length) return;
         const key = await getSecret("OPENAI_API_KEY");
         for (const a of audios) {
-            const r = await fetch(a.media_url);
+            // O webhook não traz o arquivo (o link do WhatsApp exige token): o espelho no nosso bucket é feito pela ação `media` do
+            // vivaconnect-api (busca no Z-PRO). Antes só rodava quando alguém abria a conversa no CRM, então o áudio chegava sem
+            // link na hora da IA e ficava sem resposta (2026-12-14, casos Matheus Fischer e Luis de Melo).
+            let url: string | null = a.media_url ?? null;
+            for (let i = 0; !url && i < 3; i++) {
+                if (i) await new Promise((res) => setTimeout(res, 2500));
+                try {
+                    const mr = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/vivaconnect-api`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+                        body: JSON.stringify({ action: "media", message_row_id: a.id }),
+                        signal: AbortSignal.timeout(20000),
+                    });
+                    url = (await mr.json().catch(() => ({})))?.url ?? null;
+                } catch (e) { console.error("espelho do áudio:", e); }
+            }
+            if (!url) continue;
+            const r = await fetch(url);
             if (!r.ok) continue;
             const blob = await r.blob();
             if (blob.size > 24 * 1024 * 1024) continue;
@@ -539,7 +556,7 @@ async function transcreverAudios(db: any, leadId: number): Promise<void> {
             for (const modelo of ["gpt-4o-mini-transcribe", "whisper-1"]) {
                 const fd = new FormData();
                 const tipo = (r.headers.get("content-type") ?? blob.type ?? "").toLowerCase();
-                const ext = /mpeg|mp3/.test(tipo) ? "mp3" : /ogg|opus/.test(tipo) ? "ogg" : /mp4|m4a|aac/.test(tipo) ? "m4a" : /wav/.test(tipo) ? "wav" : /webm/.test(tipo) ? "webm" : /\.(\w{3,4})(\?|$)/.exec(a.media_url)?.[1] ?? "mp3";
+                const ext = /mpeg|mp3/.test(tipo) ? "mp3" : /ogg|opus/.test(tipo) ? "ogg" : /mp4|m4a|aac/.test(tipo) ? "m4a" : /wav/.test(tipo) ? "wav" : /webm/.test(tipo) ? "webm" : /\.(\w{3,4})(\?|$)/.exec(url)?.[1] ?? "mp3";
                 fd.append("file", new File([blob], `audio.${ext}`, { type: tipo || "audio/mpeg" }));
                 fd.append("model", modelo);
                 fd.append("language", "pt");
