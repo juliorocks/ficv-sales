@@ -863,7 +863,27 @@ async function runFollowups(db: any, settings: any) {
         const sendRes = row ? await sendRow(db, settings, row, ch) : { ok: false, error: "falha ao enfileirar" };
         const now = new Date().toISOString();
         await db.from("ai_lead_sessions").update({ followup_count: c.followup_count + 1, last_followup_at: now, updated_at: now }).eq("lead_id", c.lead_id);
-        if (sendRes.ok) { out.sent++; } else { out.failed++; out.details.push(`lead #${c.lead_id}: ${sendRes.error}`); }
+        if (sendRes.ok) {
+            out.sent++;
+            // Pedido do usuário 14/12: a última tentativa já avisa "vou encerrar"; encerra logo
+            // depois do envio (antes esperava followup_giveup_hours e o lead ficava em IA Atendendo).
+            if (c.followup_count + 1 >= ai.followup_max_count) {
+                const { data: fin } = await db.from("stages").select("id").or("name.ilike.%finaliz%,name.ilike.%encerr%").limit(1).maybeSingle();
+                if (ch.active && c.vivaconnect_ticket_id) {
+                    const execCh = await resolveExecChannel(db, ch);
+                    const z = await zpro(settings.base_url, execCh, "/updateticketinfo", { ticketId: Number(c.vivaconnect_ticket_id), status: "closed" });
+                    if (!z.ok) out.details.push(`lead #${c.lead_id}: fechar ticket falhou (${zproErr(z.status, z.data)}), seguindo assim mesmo`);
+                }
+                await db.from("ai_lead_sessions").update({
+                    status: "handed_off", updated_at: now, handed_off_at: now,
+                    handoff_reason: "Última tentativa de reengajamento enviada (aviso de encerramento) — encerrado automaticamente",
+                }).eq("lead_id", c.lead_id);
+                if (fin) {
+                    await db.from("leads").update({ stage_id: fin.id, stage_entry_date: now, updated_at: now }).eq("id", c.lead_id);
+                    await db.from("lead_notes").insert({ lead_id: c.lead_id, created_at: now, note: `🔒 Encerrado automaticamente logo após a última tentativa de reengajamento da IA (${ai.followup_max_count} de ${ai.followup_max_count}).` });
+                }
+            }
+        } else { out.failed++; out.details.push(`lead #${c.lead_id}: ${sendRes.error}`); }
     }
     return out;
 }
