@@ -295,6 +295,7 @@ function CampoEdit({ campo: c, valor, todos, onChange, onEnviando, tabela, id }:
                         </label>
                         {valor && <button type="button" className="text-xs text-[var(--text-muted)] underline" onClick={() => onChange(null)}>Remover</button>}
                     </div>
+                    <Inp className="mt-2" placeholder="Ou cole o link da imagem (https://...)" value={/^https?:/.test(valor ?? "") ? valor : ""} onChange={(e) => onChange(e.target.value.trim() || null)} />
                 </div>
             )
         case "multi":
