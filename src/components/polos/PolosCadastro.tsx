@@ -10,7 +10,7 @@ import { PoloAcessos } from "./PoloAcessos"
 import { BASES, NIVEIS, Polo, Regra, codigoDe, codigoPadrao, nomePadrao, copiar, linkMatricula, linkPainelPolo, regraTexto } from "./polosUtil"
 
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
-const VAZIO: Partial<Polo> = { codigo: "", nome: "", publicar_site: true, empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 10, comissao_base: "contrato", repasse_dias: 30 }
+const VAZIO: Partial<Polo> = { codigo: "", nome: "", publicar_site: true, empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 30, comissao_base: "matricula", repasse_dias: 30 }
 
 export function PolosCadastro() {
     const qc = useQueryClient()
@@ -70,7 +70,8 @@ export function PolosCadastro() {
 
 function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClose: () => void; onSaved: () => void }) {
     const [f, setF] = useState<Partial<Polo>>(inicial)
-    const [regras, setRegras] = useState<Regra[]>([])
+    // padrão da FICV: graduação 30% e pós 70%, ambos sobre a matrícula
+    const [regras, setRegras] = useState<Regra[]>(inicial.id ? [] : [{ curso_chave: null, nivel: "pos", tipo: "percentual", valor: 70, base: "matricula" }])
     const [salvando, setSalvando] = useState(false)
     const novo = !inicial.id
     const set = <K extends keyof Polo>(k: K, v: Polo[K] | null) => setF((x) => ({ ...x, [k]: v }))
