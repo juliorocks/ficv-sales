@@ -1,0 +1,162 @@
+import { useMemo, useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Copy, ExternalLink, Link2, Loader2, Plus, Search, Trash2 } from "lucide-react"
+import { supabase } from "@/lib/supabase"
+import { withTimeout } from "@/utils/withTimeout"
+import { showError, showSuccess } from "@/utils/toast"
+import { Modal, Rot } from "@/components/ava-admin/ui"
+import { Btn, CAMPO, Inp } from "@/components/cpa/cpaUi"
+import { BASES, NIVEIS, Polo, Regra, codigoDe, copiar, linkMatricula, linkPainelPolo, regraTexto } from "./polosUtil"
+
+const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
+const VAZIO: Partial<Polo> = { codigo: "", nome: "", empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 10, comissao_base: "contrato", repasse_dias: 30 }
+
+export function PolosCadastro() {
+    const qc = useQueryClient()
+    const [busca, setBusca] = useState("")
+    const [filtro, setFiltro] = useState<"ativos" | "todos" | "inativos">("ativos")
+    const [edit, setEdit] = useState<Partial<Polo> | null>(null)
+    const { data: polos, isLoading } = useQuery({
+        queryKey: ["polos-lista"],
+        queryFn: async () => {
+            const { data, error } = await withTimeout(supabase.from("polos").select("*").order("nome"), 15000, "Polos")
+            if (error) throw error
+            return (data ?? []) as Polo[]
+        },
+    })
+    const lista = useMemo(() => (polos ?? []).filter((p) => (filtro === "todos" || (filtro === "ativos" ? p.ativo : !p.ativo))
+        && (!busca || `${p.nome} ${p.cidade ?? ""} ${p.codigo} ${p.responsavel ?? ""}`.toLowerCase().includes(busca.toLowerCase()))), [polos, busca, filtro])
+    return (
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[220px] flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" /><Inp className="!pl-9" placeholder="Buscar por nome, cidade ou código" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
+                {(["ativos", "inativos", "todos"] as const).map((f) => (
+                    <button key={f} type="button" onClick={() => setFiltro(f)} className={`rounded-full px-3 py-1.5 text-sm capitalize ${filtro === f ? "bg-primary text-white" : "bg-[var(--bg-card)] ring-1 ring-[var(--border)] text-[var(--text-main)]"}`}>{f}</button>
+                ))}
+                <Btn onClick={() => setEdit({ ...VAZIO })}><Plus className="mr-1 inline h-4 w-4" />Novo polo</Btn>
+            </div>
+            {isLoading ? <div className="glass-card flex items-center gap-2 p-6 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div> : (
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {lista.map((p) => (
+                        <div key={p.id} className={`glass-card p-4 ${p.ativo ? "" : "opacity-60"}`}>
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0"><p className="truncate font-semibold text-[var(--text-main)]">{p.nome}</p><p className="text-xs text-[var(--text-muted)]">{[p.cidade, p.uf].filter(Boolean).join(" / ") || "sem cidade"} · {p.empresa === "escola" ? "Escola" : "Faculdade"}</p></div>
+                                {!p.ativo && <span className="rounded-full bg-slate-500/15 px-2 py-0.5 text-[10px] text-slate-500">Inativo</span>}
+                            </div>
+                            <p className="mt-2 text-sm text-[var(--text-muted)]">Comissão: <b className="text-[var(--text-main)]">{regraTexto(p.comissao_tipo, p.comissao_valor)}</b> · código <code>{p.codigo}</code></p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                <Btn size="sm" variant="outline" onClick={async () => { (await copiar(linkPainelPolo(p.token))) ? showSuccess("Link da página do polo copiado") : showError("Não foi possível copiar") }}><Link2 className="mr-1 inline h-3.5 w-3.5" />Página do polo</Btn>
+                                <Btn size="sm" variant="outline" onClick={() => setEdit(p)}>Editar</Btn>
+                            </div>
+                        </div>
+                    ))}
+                    {!lista.length && <div className="glass-card col-span-full p-8 text-center text-sm text-[var(--text-muted)]">Nenhum polo por aqui.</div>}
+                </div>
+            )}
+            {edit && <PoloForm inicial={edit} onClose={() => setEdit(null)} onSaved={() => { qc.invalidateQueries({ queryKey: ["polos-lista"] }); qc.invalidateQueries({ queryKey: ["polos-dashboard"] }) }} />}
+        </div>
+    )
+}
+
+function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClose: () => void; onSaved: () => void }) {
+    const [f, setF] = useState<Partial<Polo>>(inicial)
+    const [regras, setRegras] = useState<Regra[]>([])
+    const [salvando, setSalvando] = useState(false)
+    const novo = !inicial.id
+    const set = <K extends keyof Polo>(k: K, v: Polo[K] | null) => setF((x) => ({ ...x, [k]: v }))
+    const { data: regrasBanco } = useQuery({
+        queryKey: ["polo-regras", inicial.id], enabled: !!inicial.id, staleTime: Infinity, refetchOnWindowFocus: false,
+        queryFn: async () => { const { data } = await supabase.from("polo_regras").select("*").eq("polo_id", inicial.id!).order("id"); setRegras((data ?? []) as Regra[]); return data },
+    })
+    void regrasBanco
+    const { data: cursos } = useQuery({ queryKey: ["cursos-lista-polos"], staleTime: 300_000, queryFn: async () => ((await supabase.from("ac_cursos_lista").select("chave,nome").order("nome")).data ?? []) as { chave: string; nome: string }[] })
+    const { data: ofertas } = useQuery({ queryKey: ["ofertas-links-polos"], staleTime: 60_000, queryFn: async () => ((await supabase.from("mat_ofertas").select("slug,nome,ativo").not("slug", "is", null).order("nome")).data ?? []) as { slug: string; nome: string; ativo: boolean }[] })
+
+    const salvar = async () => {
+        if (!f.nome?.trim()) return showError("Informe o nome do polo")
+        const codigo = (f.codigo || codigoDe(f.nome)).trim()
+        if (!/^[a-z0-9][a-z0-9-]{1,38}$/.test(codigo)) return showError("O código do link só aceita letras minúsculas, números e hífen (2 a 39 caracteres)")
+        setSalvando(true)
+        try {
+            await supabase.auth.getSession()
+            const { id, token, ...resto } = f as Polo
+            void token
+            const corpo = { ...resto, codigo, comissao_valor: Number(f.comissao_valor) || 0, repasse_dias: Number(f.repasse_dias) || 0, meta_mensal: f.meta_mensal ? Number(f.meta_mensal) : null, atualizado_em: new Date().toISOString() }
+            const q = id ? supabase.from("polos").update(corpo).eq("id", id) : supabase.from("polos").insert(corpo)
+            const { data, error } = await withTimeout(q.select("id"), 15000, "Salvar polo")
+            if (error) throw new Error(error.code === "23505" ? "Já existe um polo com esse código de link" : error.message)
+            const pid = id ?? data?.[0]?.id
+            if (!pid) throw new Error("Não foi possível salvar o polo")
+            await supabase.from("polo_regras").delete().eq("polo_id", pid)
+            const rs = regras.filter((r) => r.curso_chave || r.nivel).map((r) => ({ polo_id: pid, curso_chave: r.curso_chave || null, nivel: r.curso_chave ? null : r.nivel, tipo: r.tipo, valor: Number(r.valor) || 0, base: r.base }))
+            if (rs.length) { const { error: e2 } = await supabase.from("polo_regras").insert(rs); if (e2) throw e2 }
+            showSuccess("Polo salvo")
+            onSaved(); onClose()
+        } catch (e) { showError((e as Error).message) } finally { setSalvando(false) }
+    }
+    const codigo = f.codigo || (f.nome ? codigoDe(f.nome) : "")
+    return (
+        <Modal titulo={novo ? "Novo polo" : `Polo: ${inicial.nome}`} onClose={onClose} largura="max-w-3xl">
+            <div className="grid gap-x-4 sm:grid-cols-2">
+                <div className="sm:col-span-2"><Rot>Nome do polo</Rot><Inp placeholder="Ex.: Polo Recife Centro" value={f.nome ?? ""} onChange={(e) => set("nome", e.target.value)} /></div>
+                <div><Rot>Código do link</Rot><Inp placeholder="recife-centro" value={f.codigo ?? ""} onChange={(e) => set("codigo", codigoDe(e.target.value))} /><p className="mt-1 text-[11px] text-[var(--text-muted)]">Vai no endereço: …/matricula/curso?polo=<b>{codigo || "codigo"}</b></p></div>
+                <div><Rot>Empresa</Rot><select className={CAMPO} value={f.empresa} onChange={(e) => set("empresa", e.target.value as Polo["empresa"])}><option value="faculdade">Faculdade</option><option value="escola">Escola</option></select></div>
+                <div><Rot>Responsável</Rot><Inp placeholder="Nome de quem responde pelo polo" value={f.responsavel ?? ""} onChange={(e) => set("responsavel", e.target.value)} /></div>
+                <div><Rot>CNPJ ou CPF</Rot><Inp placeholder="Somente números" value={f.documento ?? ""} onChange={(e) => set("documento", e.target.value)} /></div>
+                <div><Rot>E-mail</Rot><Inp placeholder="contato@polo.com.br" value={f.email ?? ""} onChange={(e) => set("email", e.target.value)} /></div>
+                <div><Rot>Telefone / WhatsApp</Rot><Inp placeholder="(00) 00000-0000" value={f.telefone ?? ""} onChange={(e) => set("telefone", e.target.value)} /></div>
+                <div className="sm:col-span-2"><Rot>Endereço</Rot><Inp placeholder="Rua, número, bairro" value={f.endereco ?? ""} onChange={(e) => set("endereco", e.target.value)} /></div>
+                <div><Rot>Cidade</Rot><Inp placeholder="Cidade" value={f.cidade ?? ""} onChange={(e) => set("cidade", e.target.value)} /></div>
+                <div><Rot>Estado</Rot><select className={CAMPO} value={f.uf ?? ""} onChange={(e) => set("uf", e.target.value || null)}><option value="">Escolha</option>{UFS.map((u) => <option key={u}>{u}</option>)}</select></div>
+
+                <p className="sm:col-span-2 mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">Comissão</p>
+                <div><Rot>Tipo</Rot><select className={CAMPO} value={f.comissao_tipo} onChange={(e) => set("comissao_tipo", e.target.value as Polo["comissao_tipo"])}><option value="percentual">Percentual (%)</option><option value="fixo">Valor fixo por matrícula (R$)</option></select></div>
+                <div><Rot>{f.comissao_tipo === "fixo" ? "Valor por matrícula (R$)" : "Percentual (%)"}</Rot><Inp type="number" step="0.01" min="0" placeholder="Ex.: 10" value={f.comissao_valor ?? ""} onChange={(e) => set("comissao_valor", e.target.value as unknown as number)} /></div>
+                {f.comissao_tipo !== "fixo" && <div><Rot>Calculada sobre</Rot><select className={CAMPO} value={f.comissao_base} onChange={(e) => set("comissao_base", e.target.value as Polo["comissao_base"])}>{BASES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>}
+                <div><Rot>Repasse após o aceite (dias)</Rot><Inp type="number" min="0" placeholder="30" value={f.repasse_dias ?? ""} onChange={(e) => set("repasse_dias", e.target.value as unknown as number)} /></div>
+                <div><Rot>Meta mensal de matrículas</Rot><Inp type="number" min="0" placeholder="Opcional" value={f.meta_mensal ?? ""} onChange={(e) => set("meta_mensal", (e.target.value || null) as unknown as number)} /></div>
+
+                <div className="sm:col-span-2 mt-4">
+                    <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">Regras especiais</p>
+                        <button type="button" className="text-sm font-medium text-primary" onClick={() => setRegras((r) => [...r, { curso_chave: null, nivel: "graduacao", tipo: "percentual", valor: 10, base: "contrato" }])}>+ Adicionar regra</button></div>
+                    <p className="text-[11px] text-[var(--text-muted)]">Quando um curso ou nível paga diferente da regra padrão. O curso vale mais que o nível.</p>
+                    {regras.map((r, i) => (
+                        <div key={i} className="mt-2 grid items-end gap-2 sm:grid-cols-[1.4fr_1fr_0.7fr_1fr_auto]">
+                            <select className={CAMPO} value={r.curso_chave ? `c:${r.curso_chave}` : `n:${r.nivel}`} onChange={(e) => { const [t, v] = [e.target.value.slice(0, 1), e.target.value.slice(2)]; setRegras((x) => x.map((y, j) => (j === i ? { ...y, curso_chave: t === "c" ? v : null, nivel: t === "n" ? (v as Regra["nivel"]) : null } : y))) }}>
+                                <optgroup label="Nível">{NIVEIS.map(([k, n]) => <option key={k} value={`n:${k}`}>{n}</option>)}</optgroup>
+                                <optgroup label="Curso">{(cursos ?? []).map((c) => <option key={c.chave} value={`c:${c.chave}`}>{c.nome}</option>)}</optgroup>
+                            </select>
+                            <select className={CAMPO} value={r.tipo} onChange={(e) => setRegras((x) => x.map((y, j) => (j === i ? { ...y, tipo: e.target.value as Regra["tipo"] } : y)))}><option value="percentual">%</option><option value="fixo">R$ fixo</option></select>
+                            <Inp type="number" step="0.01" min="0" placeholder="Valor" value={r.valor} onChange={(e) => setRegras((x) => x.map((y, j) => (j === i ? { ...y, valor: e.target.value as unknown as number } : y)))} />
+                            <select className={CAMPO} disabled={r.tipo === "fixo"} value={r.base} onChange={(e) => setRegras((x) => x.map((y, j) => (j === i ? { ...y, base: e.target.value as Regra["base"] } : y)))}>{BASES.map(([k, n]) => <option key={k} value={k}>{n.split(" (")[0]}</option>)}</select>
+                            <button type="button" aria-label="Remover regra" className="p-2 text-red-500" onClick={() => setRegras((x) => x.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                    ))}
+                </div>
+
+                <p className="sm:col-span-2 mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">Dados para o repasse</p>
+                <div className="sm:col-span-2"><Rot>Chave Pix</Rot><Inp placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" value={f.pix_chave ?? ""} onChange={(e) => set("pix_chave", e.target.value)} /></div>
+                <div><Rot>Banco</Rot><Inp placeholder="Banco" value={f.banco ?? ""} onChange={(e) => set("banco", e.target.value)} /></div>
+                <div className="grid grid-cols-2 gap-2"><div><Rot>Agência</Rot><Inp placeholder="0000" value={f.agencia ?? ""} onChange={(e) => set("agencia", e.target.value)} /></div><div><Rot>Conta</Rot><Inp placeholder="00000-0" value={f.conta ?? ""} onChange={(e) => set("conta", e.target.value)} /></div></div>
+                <div className="sm:col-span-2"><Rot>Observações</Rot><textarea className={CAMPO} rows={2} placeholder="Anotações internas" value={f.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} /></div>
+                <label className="sm:col-span-2 mt-3 flex items-center gap-2 text-sm text-[var(--text-main)]"><input type="checkbox" checked={!!f.ativo} onChange={(e) => set("ativo", e.target.checked)} /> Polo ativo (links desativados não atribuem novas vendas)</label>
+
+                {inicial.id && (
+                    <div className="sm:col-span-2 mt-5">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">Links deste polo</p>
+                        <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-card)] p-2 text-sm"><span className="min-w-0 truncate">Página do polo (vendas, comissões e materiais)</span>
+                            <span className="flex shrink-0 gap-1"><a className="p-1.5 text-primary" href={linkPainelPolo(inicial.token!)} target="_blank" rel="noreferrer" aria-label="Abrir"><ExternalLink className="h-4 w-4" /></a><button type="button" className="p-1.5 text-primary" aria-label="Copiar" onClick={async () => { (await copiar(linkPainelPolo(inicial.token!))) ? showSuccess("Copiado") : showError("Não foi possível copiar") }}><Copy className="h-4 w-4" /></button></span></div>
+                        <div className="mt-1 max-h-48 space-y-1 overflow-y-auto">
+                            {(ofertas ?? []).map((o) => (
+                                <div key={o.slug} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-card)] p-2 text-sm"><span className="min-w-0 truncate">{o.nome}{!o.ativo && <span className="ml-1 text-[10px] text-[var(--text-muted)]">(matrícula fechada)</span>}</span>
+                                    <button type="button" className="p-1.5 text-primary" aria-label="Copiar link" onClick={async () => { (await copiar(linkMatricula(o.slug, inicial.codigo!))) ? showSuccess("Link de matrícula copiado") : showError("Não foi possível copiar") }}><Copy className="h-4 w-4" /></button></div>
+                            ))}
+                            {!ofertas?.length && <p className="p-2 text-xs text-[var(--text-muted)]">Nenhuma oferta com endereço cadastrada em Acadêmico › Matrícula.</p>}
+                        </div>
+                    </div>
+                )}
+            </div>
+            <div className="mt-5 flex justify-end gap-2"><Btn variant="outline" onClick={onClose}>Fechar</Btn><Btn disabled={salvando} onClick={salvar}>{salvando ? "Salvando…" : "Salvar polo"}</Btn></div>
+        </Modal>
+    )
+}

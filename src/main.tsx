@@ -18,6 +18,8 @@ const PublicMarketingFormPage = React.lazy(() =>
 const CpaFormPage = React.lazy(() =>
     import('./components/cpa/CpaFormPage').then((m) => ({ default: m.CpaFormPage })))
 
+const PoloPublico = React.lazy(() =>
+    import('./components/polos/PoloPublico').then((m) => ({ default: m.PoloPublico })))
 // matrícula pública (/matricula/:slug): dados, contrato na tela e aceite
 const MatriculaPublica = React.lazy(() =>
     import('./components/matricula/MatriculaPublica').then((m) => ({ default: m.MatriculaPublica })))
@@ -41,7 +43,7 @@ const AvaPage = React.lazy(() =>
 // o admin gerou o código (achado ao vivo 08/10: snippet gerado em portal.ficv.edu.br/connect caía
 // no catch-all do portal, que não tem a rota /f e renderizava o login do aluno no lugar do form).
 const isPortalHost = /^portal\./i.test(window.location.hostname)
-const CRM_PATH = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula|verificar)(\/|$)/
+const CRM_PATH = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula|polo|verificar)(\/|$)/
 
 // decidido a cada navegação (não só ao carregar): assim /aluno ↔ /ava troca sem recarregar a página
 function Rotas() {
@@ -61,6 +63,7 @@ function Rotas() {
                     <Route path="/atendimento" element={<Navigate to="/aluno" replace />} />
                     <Route path="/avaliacao" element={<AlunoPortalPage />} />
                     <Route path="/avaliacao/:token" element={<Suspense fallback={null}><CpaFormPage /></Suspense>} />
+                    <Route path="/polo/:token" element={<Suspense fallback={null}><PoloPublico /></Suspense>} />
                     <Route path="/matricula/:slug" element={<Suspense fallback={null}><MatriculaPublica /></Suspense>} />
                     <Route path="/verificar/:codigo?" element={<Suspense fallback={null}><VerificarDocumento /></Suspense>} />
                     <Route path="/ava/*" element={<Suspense fallback={null}><AvaPage /></Suspense>} />

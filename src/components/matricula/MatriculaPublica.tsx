@@ -79,6 +79,12 @@ export function MatriculaPublica() {
   const { slug } = useParams()
   const [busca] = useSearchParams()
   const retomarId = busca.get('m')
+  // link de polo: guarda o código (a pessoa pode recarregar ou voltar depois) e envia ao iniciar
+  const polo = (() => {
+    const k = `ficv_polo_${slug}`
+    const v = (busca.get('polo') ?? '').toLowerCase().trim()
+    try { if (v) localStorage.setItem(k, JSON.stringify({ v, t: Date.now() })); const g = JSON.parse(localStorage.getItem(k) ?? 'null'); return g && Date.now() - g.t < 30 * 864e5 ? String(g.v) : '' } catch { return v }
+  })()
   const [oferta, setOferta] = useState<any>(null)
   const [erroOferta, setErroOferta] = useState('')
   const [etapa, setEtapa] = useState<'dados' | 'contrato' | 'pronto' | 'pagamento' | 'confirmada'>('dados')
@@ -118,7 +124,7 @@ export function MatriculaPublica() {
     if (!eResp && idResp != null && idResp < 18) { setErro('O responsável financeiro precisa ter 18 anos ou mais.'); return }
     setOcupado(true)
     try {
-      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin })
+      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin, polo })
       if (d.ja_assinada) { setContrato({ matricula_id: d.matricula_id, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pagamento'); return }
       setContrato(d); setEtapa('contrato'); setAba(0); setLido(false); setConcordo(false); window.scrollTo({ top: 0 })
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }

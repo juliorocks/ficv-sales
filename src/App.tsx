@@ -41,7 +41,8 @@ import {
     Images,
     GanttChart,
     UserPlus,
-    Globe
+    Globe,
+    MapPin
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { reprocessAllAnalyses } from './services/reprocessor';
@@ -104,6 +105,7 @@ import { MarketingFormBuilder } from './components/marketing/MarketingFormBuilde
 import { CpaAdmin } from './components/cpa/CpaAdmin';
 import { PortalBannersAdmin } from './components/admin/PortalBannersAdmin';
 import { SitePainel } from './components/site/SitePainel';
+import { PolosPainel } from './components/polos/PolosPainel';
 import { AvaGestao } from './components/ava-admin/AvaGestao';
 import { AcademicoGestao } from './components/academico/AcademicoGestao';
 import { ProntuarioAluno, type AlvoProntuario } from './components/academico/ProntuarioAluno';
@@ -1158,6 +1160,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                                 {!sidebarCollapsed && <p className="text-[10px] text-[var(--text-muted)] font-bold tracking-widest uppercase mt-8 mb-4 px-2">Site</p>}
                                 <nav className="space-y-1">
                                     <NavItem collapsed={sidebarCollapsed} icon={Globe} label="Site institucional" active={activeTab === 'site'} onClick={() => setActiveTab('site')} />
+                                    <NavItem collapsed={sidebarCollapsed} icon={MapPin} label="Polos e parceiros" active={activeTab === 'polos'} onClick={() => setActiveTab('polos')} />
                                 </nav>
                             </>
                         )}
@@ -2036,6 +2039,12 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                 {activeTab === 'site' && profile?.role === 'admin' && (
                     <div className="animate-fade-in">
                         <SitePainel />
+                    </div>
+                )}
+
+                {activeTab === 'polos' && profile?.role === 'admin' && (
+                    <div className="animate-fade-in">
+                        <PolosPainel />
                     </div>
                 )}
 

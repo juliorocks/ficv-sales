@@ -145,7 +145,14 @@ Deno.serve(async (req) => {
                 if (error) return j({ error: "Não foi possível retomar a matrícula." }, 500);
                 m = ja;
             } else {
-                const { data, error } = await db.from("mat_matriculas").insert({ oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct) }).select("id,numero").single();
+                // link de polo (?polo=codigo): a venda fica atribuída ao polo; código inexistente ou polo inativo é ignorado
+                let poloId: string | null = null;
+                const cod = str(body.polo, 40).toLowerCase();
+                if (/^[a-z0-9][a-z0-9-]{1,38}$/.test(cod)) {
+                    const { data: po } = await db.from("polos").select("id").eq("codigo", cod).eq("ativo", true).maybeSingle();
+                    poloId = po?.id ?? null;
+                }
+                const { data, error } = await db.from("mat_matriculas").insert({ oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), polo_id: poloId }).select("id,numero").single();
                 if (error) return j({ error: "Não foi possível iniciar a matrícula." }, 500);
                 m = data;
             }
