@@ -3,6 +3,13 @@ var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){retur
 var cfg=window.__FICV||{};
 // revelar ao rolar
 var rv=$$('.rv');if(rv.length){if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px'});rv.forEach(function(x,i){x.style.transitionDelay=(i%4)*70+'ms';io.observe(x)})}else rv.forEach(function(x){x.classList.add('in')})}
+// carrossel de cursos: passa sozinho, pausa com mouse/toque e tem setas
+$$('[data-cr]').forEach(function(c){var t=$('.cr-t',c),p=$('.cr-p',c),n=$('.cr-n',c),pausa=false,reduz=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function passo(){var k=t.firstElementChild;return k?k.getBoundingClientRect().width+28:300}
+function ir(d){var fim=t.scrollLeft+t.clientWidth>=t.scrollWidth-8;if(d>0&&fim)t.scrollTo({left:0});else if(d<0&&t.scrollLeft<8)t.scrollTo({left:t.scrollWidth});else t.scrollBy({left:d*passo()})}
+if(p)p.addEventListener('click',function(){ir(-1)});if(n)n.addEventListener('click',function(){ir(1)});
+['mouseenter','focusin','touchstart'].forEach(function(e){c.addEventListener(e,function(){pausa=true})});['mouseleave','focusout'].forEach(function(e){c.addEventListener(e,function(){pausa=false})});c.addEventListener('touchend',function(){setTimeout(function(){pausa=false},4000)});
+if(!reduz)setInterval(function(){if(!pausa&&!document.hidden)ir(1)},3500)});
 // menu do celular
 var mb=$('.menu-bt'),gv=$('.gav');
 if(mb&&gv)mb.addEventListener('click',function(){var on=gv.classList.toggle('on');mb.setAttribute('aria-expanded',on);mb.textContent=on?'✕':'☰';document.body.classList.toggle('gav-on',on)});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&gv&&gv.classList.contains('on'))mb.click()});

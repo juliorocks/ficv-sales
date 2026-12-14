@@ -195,6 +195,8 @@ async function cartao(c, polo = "") {
 }
 const grade = async (lista, polo = "") => `<div class="grade">${(await Promise.all(lista.map((c) => cartao(c, polo)))).join("")}</div>`
 
+const carrossel = async (lista) => `<div class="cr" data-cr><div class="cr-t" tabindex="0" aria-label="Cursos">${(await Promise.all(lista.map((c) => cartao(c)))).join("")}</div><button type="button" class="cr-b cr-p" aria-label="Anterior">‹</button><button type="button" class="cr-b cr-n" aria-label="Próximo">›</button></div>`
+
 // ---------- JSON-LD ----------
 const orgLd = {
     "@context": "https://schema.org", "@type": ["CollegeOrUniversity", "EducationalOrganization"], "@id": SITE + "/#org", name: NOME, url: SITE + "/",
@@ -251,7 +253,7 @@ ${sl.length ? `<section class="ban" aria-label="Destaques"><div class="sl">${sl.
 <p class="lead">Cosmovisão cristã e excelência acadêmica em cursos presenciais e a distância. Escolha seu curso e fale com a gente.</p>
 <div class="btns"><a class="bt p" href="/cursos/">Ver cursos</a><a class="bt s" href="#contato">Fale com um consultor</a></div>
 <div class="faixa"><span>Reconhecida pelo MEC</span><span>Professores mestres e doutores</span><span>Cosmovisão cristã</span></div></div></section>
-${destaques.length ? `<section class="sec"><div class="c">${tt("Nossos cursos", "principais")}${await grade(destaques)}</div></section>` : ""}
+${cursosTodos.length ? `<section class="sec"><div class="c">${tt("Nossos cursos", "principais")}${await carrossel([...destaques, ...cursosTodos.filter((c) => !c.destaque)])}</div></section>` : ""}
 <section class="sec"><div class="c nivs"><div class="rv">${tt("Graduação e", "pós-graduação")}<p class="lead">Escolha o curso pelo seu momento de carreira. Em todas as formações da FICV, base acadêmica reconhecida pelo MEC e cosmovisão cristã entram na mesma grade.</p></div>
 <div class="rv">${nivelAcordeao("graduacao", "Graduação")}${nivelAcordeao("pos", "Pós-graduação")}${nivelAcordeao("livre", "Cursos livres")}</div></div></section>
 <section class="sec alt"><div class="c"><div style="text-align:center;margin-inline:auto">${tt("Conheça a plataforma", "que acompanha sua formação")}<p class="lead" style="margin-inline:auto">Aulas, materiais, atividades e avaliações em um só lugar, no celular ou no computador. Uma plataforma própria, simples e acessível.</p></div>

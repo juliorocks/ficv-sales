@@ -314,3 +314,15 @@ details.ac ul{padding-left:1.1rem}details.ac li{margin:.3rem 0}
 .gav .gm{margin-top:28px;text-align:center;border:0;color:var(--ink)}
 @media(min-width:960px){.gav a{font-size:1.7rem}.gav .gt{font-size:.85rem}}
 body.gav-on{overflow:hidden}
+
+/* carrossel de cursos */
+.cr{position:relative;margin-top:2.2rem}
+.cr-t{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:6px 2px 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cr-t::-webkit-scrollbar{display:none}
+.cr-t .cp{flex:0 0 min(78vw,340px);scroll-snap-align:start}
+.cr-b{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:var(--ink);font-size:28px;line-height:1;box-shadow:0 8px 24px rgba(13,20,49,.22);cursor:pointer;display:none;z-index:2}
+.js .cr-b{display:block}
+.cr-p{left:-14px}.cr-n{right:-14px}
+.cr-b:hover{background:var(--ouro)}
+@media(max-width:700px){.cr-b{display:none!important}}
+@media(prefers-reduced-motion:reduce){.cr-t{scroll-behavior:auto}}
