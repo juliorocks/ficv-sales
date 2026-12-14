@@ -441,6 +441,9 @@ verify_jwt = false
 [functions.polo-publico]
 verify_jwt = false
 
+[functions.polo-senha]
+verify_jwt = false
+
 # Escola: convite do portal dos responsáveis é público (a segurança é o token do convite);
 # as demais funções escola-* checam escola.profiles por conta própria
 [functions.escola-portal-convite]

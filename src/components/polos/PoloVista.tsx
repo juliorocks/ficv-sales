@@ -20,7 +20,7 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
     const pagas = d.vendas.filter((v) => v.status === "ativa").length
     return (
         <div className="min-h-dvh bg-slate-50 text-slate-800">
-            <header className="bg-[#0d1431] px-4 py-6 text-white"><div className="mx-auto flex max-w-5xl items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-widest text-[#e9b64a]">Painel do polo</p><h1 className="text-2xl font-semibold">{d.polo.nome}</h1><p className="text-sm text-white/70">{[d.polo.cidade, d.polo.uf].filter(Boolean).join(" / ")}</p></div>{topo}</div></header>
+            <header className="bg-[#0d1431] px-4 py-6 text-white"><div className="mx-auto flex max-w-5xl items-center justify-between gap-4"><img src="/email/logo-ficv.png" alt="Faculdade Internacional Cidade Viva" className="h-10 w-auto sm:h-14" /><div className="min-w-0 flex-1"><p className="text-xs uppercase tracking-widest text-[#e9b64a]">Painel do polo</p><h1 className="text-2xl font-semibold">{d.polo.nome}</h1><p className="text-sm text-white/70">{[d.polo.cidade, d.polo.uf].filter(Boolean).join(" / ")}</p></div>{topo}</div></header>
             <main className="mx-auto max-w-5xl space-y-8 px-4 py-6">
                 <section className="grid gap-3 sm:grid-cols-4">
                     {[["Matrículas pagas", String(pagas)], ["Comissão a conferir", brl2(d.resumo.a_conferir)], ["Aprovada, a receber", brl2(d.resumo.aprovada)], ["Comissão recebida", brl2(d.resumo.paga)]].map(([t, v]) => <div key={t} className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">{t}</p><p className="text-xl font-semibold">{v}</p></div>)}
