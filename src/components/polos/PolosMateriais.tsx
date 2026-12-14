@@ -9,6 +9,8 @@ import { Modal, Rot } from "@/components/ava-admin/ui"
 import { Btn, CAMPO, Inp } from "@/components/cpa/cpaUi"
 import { CATEGORIAS, Material, Polo, dataBr, fmtBytes, urlArquivo } from "./polosUtil"
 
+const MAX_MB = 100
+const semExt = (n: string) => n.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim()
 const vazio = (): Partial<Material> => ({ titulo: "", descricao: "", categoria: "geral", tipo: "arquivo", url: "", curso_chave: "", polo_id: null, inicio: null, fim: null, ativo: true, destaque: false, ordem: 0 })
 const nomeCat = (c: string) => CATEGORIAS.find(([k]) => k === c)?.[1] ?? c
 const vigente = (m: Material) => { const h = new Date().toISOString().slice(0, 10); return m.ativo && (!m.inicio || m.inicio <= h) && (!m.fim || m.fim >= h) }
@@ -72,32 +74,60 @@ export function PolosMateriais() {
 
 function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos: Polo[]; onClose: () => void; onOk: () => void }) {
     const [f, setF] = useState<Partial<Material>>(m)
-    const [arq, setArq] = useState<File | null>(null)
+    const [arqs, setArqs] = useState<File[]>([])
+    const [feitos, setFeitos] = useState(0)
+    const [arrasto, setArrasto] = useState(false)
+    const arq = arqs[0] ?? null
+    const editando = !!f.id
+    const addArqs = (fl: FileList | File[] | null) => {
+        const novos = Array.from(fl ?? [])
+        if (!novos.length) return
+        const grandes = novos.filter((x) => x.size > MAX_MB * 1048576)
+        if (grandes.length) showError(`Acima de ${MAX_MB} MB (não adicionado): ${grandes.map((x) => x.name).join(", ")}`)
+        const ok = novos.filter((x) => x.size <= MAX_MB * 1048576)
+        setArqs((a) => (editando ? ok.slice(0, 1) : [...a, ...ok.filter((x) => !a.some((y) => y.name === x.name && y.size === x.size))]))
+    }
     const [ocupado, setOcupado] = useState(false)
     const ref = useRef<HTMLInputElement>(null)
     const set = (k: keyof Material, v: unknown) => setF((x) => ({ ...x, [k]: v }))
     const salvar = async () => {
-        if (!f.titulo?.trim()) return showError("Dê um título ao material.")
+        const multi = !editando && f.tipo === "arquivo"
+        if (!multi && !f.titulo?.trim()) return showError("Dê um título ao material.")
+        if (multi && !arqs.length) return showError("Escolha ao menos um arquivo.")
         if (f.tipo === "link" && !/^https?:\/\//.test(f.url ?? "")) return showError("O link precisa começar com https://")
-        if (f.tipo === "arquivo" && !arq && !f.arquivo_path) return showError("Escolha o arquivo.")
-        if (arq && arq.size > 30 * 1048576) return showError("Arquivo acima de 30 MB.")
-        setOcupado(true)
+        if (f.tipo === "arquivo" && editando && !arq && !f.arquivo_path) return showError("Escolha o arquivo.")
+        setOcupado(true); setFeitos(0)
         try {
             await supabase.auth.getSession()
-            const row: Record<string, unknown> = {
-                titulo: f.titulo!.trim(), descricao: f.descricao || null, categoria: f.categoria, tipo: f.tipo,
-                url: f.tipo === "link" ? f.url : null, curso_chave: f.curso_chave || null, polo_id: f.polo_id || null,
+            const comum: Record<string, unknown> = {
+                descricao: f.descricao || null, categoria: f.categoria, tipo: f.tipo,
+                curso_chave: f.curso_chave || null, polo_id: f.polo_id || null,
                 inicio: f.inicio || null, fim: f.fim || null, ativo: !!f.ativo, destaque: !!f.destaque, ordem: Number(f.ordem) || 0,
             }
+            const subir = async (file: File) => {
+                const path = `${new Date().getFullYear()}/${crypto.randomUUID()}-${file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_")}`
+                const up = await supabase.storage.from("polo-materiais").upload(path, file, { contentType: file.type || undefined })
+                if (up.error) throw new Error(`${file.name}: ${up.error.message}`)
+                return { arquivo_path: path, nome_arquivo: file.name, mime: file.type || null, tamanho: file.size }
+            }
+            if (multi) {
+                const falhas: string[] = []
+                for (const file of arqs) {
+                    try {
+                        const info = await subir(file)
+                        const titulo = arqs.length === 1 && f.titulo?.trim() ? f.titulo.trim() : f.titulo?.trim() ? `${f.titulo.trim()} · ${semExt(file.name)}` : semExt(file.name)
+                        const { data, error } = await withTimeout(supabase.from("polo_materiais").insert({ ...comum, ...info, titulo, url: null }).select("id"), 20000, "Salvar")
+                        if (error || !data?.length) { await supabase.storage.from("polo-materiais").remove([info.arquivo_path]); throw new Error(error?.message ?? "não salvou") }
+                    } catch (e) { falhas.push(`${file.name} (${(e as Error).message})`) }
+                    setFeitos((n) => n + 1)
+                }
+                if (falhas.length) { showError(`Não enviados: ${falhas.join("; ")}`); if (falhas.length < arqs.length) onOk(); return }
+                showSuccess(arqs.length === 1 ? "Material salvo" : `${arqs.length} materiais enviados`); onOk(); return
+            }
+            const row: Record<string, unknown> = { ...comum, titulo: f.titulo!.trim(), url: f.tipo === "link" ? f.url : null }
             if (f.tipo === "link") Object.assign(row, { arquivo_path: null, nome_arquivo: null, mime: null, tamanho: null })
             let antigo: string | null = null
-            if (f.tipo === "arquivo" && arq) {
-                const path = `${new Date().getFullYear()}/${crypto.randomUUID()}-${arq.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_")}`
-                const up = await supabase.storage.from("polo-materiais").upload(path, arq, { contentType: arq.type || undefined })
-                if (up.error) throw up.error
-                antigo = f.arquivo_path ?? null
-                Object.assign(row, { arquivo_path: path, nome_arquivo: arq.name, mime: arq.type || null, tamanho: arq.size })
-            }
+            if (f.tipo === "arquivo" && arq) { antigo = f.arquivo_path ?? null; Object.assign(row, await subir(arq)) }
             const q = f.id ? supabase.from("polo_materiais").update(row).eq("id", f.id).select("id") : supabase.from("polo_materiais").insert(row).select("id")
             const { data, error } = await withTimeout(q, 20000, "Salvar")
             if (error) throw error
@@ -108,7 +138,7 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
     }
     return (
         <Modal titulo={f.id ? "Editar material" : "Novo material"} onClose={onClose} largura="max-w-2xl">
-            <Rot>Título</Rot><Inp placeholder="Ex.: Arte da campanha de matrículas 2027.1" value={f.titulo ?? ""} onChange={(e) => set("titulo", e.target.value)} />
+            <Rot>{!editando && f.tipo === "arquivo" ? "Título (opcional: sem ele, usa o nome de cada arquivo)" : "Título"}</Rot><Inp placeholder="Ex.: Arte da campanha de matrículas 2027.1" value={f.titulo ?? ""} onChange={(e) => set("titulo", e.target.value)} />
             <Rot>Descrição</Rot><textarea className={CAMPO} rows={3} placeholder="Para que serve e como usar" value={f.descricao ?? ""} onChange={(e) => set("descricao", e.target.value)} />
             <div className="grid gap-3 sm:grid-cols-2">
                 <div><Rot>Categoria</Rot><select className={CAMPO} value={f.categoria} onChange={(e) => set("categoria", e.target.value)}>{CATEGORIAS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
@@ -122,16 +152,25 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
             <div className="mb-2 flex gap-2">{(["arquivo", "link"] as const).map((t) => <button key={t} type="button" onClick={() => set("tipo", t)} className={`rounded-full px-3 py-1 text-sm ${f.tipo === t ? "bg-primary text-white" : "bg-[var(--bg-card)] ring-1 ring-[var(--border)]"}`}>{t === "arquivo" ? "Arquivo" : "Link"}</button>)}</div>
             {f.tipo === "link" ? <Inp placeholder="https://..." value={f.url ?? ""} onChange={(e) => set("url", e.target.value)} /> : (
                 <div>
-                    <input ref={ref} type="file" className="hidden" onChange={(e) => setArq(e.target.files?.[0] ?? null)} />
-                    <Btn variant="outline" size="sm" onClick={() => ref.current?.click()}><Upload className="mr-1 inline h-3.5 w-3.5" />{arq ? "Trocar arquivo" : f.arquivo_path ? "Substituir arquivo" : "Escolher arquivo"}</Btn>
-                    <span className="ml-2 text-xs text-[var(--text-muted)]">{arq ? `${arq.name} (${fmtBytes(arq.size)})` : f.nome_arquivo ?? "até 30 MB"}</span>
+                    <input ref={ref} type="file" multiple={!editando} accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp4,.mov,.webm,.mp3,.zip,.txt,.csv" className="hidden" onChange={(e) => { addArqs(e.target.files); e.target.value = "" }} />
+                    <div onDragOver={(e) => { e.preventDefault(); setArrasto(true) }} onDragLeave={() => setArrasto(false)} onDrop={(e) => { e.preventDefault(); setArrasto(false); addArqs(e.dataTransfer.files) }}
+                        className={`rounded-xl border-2 border-dashed p-4 text-center ${arrasto ? "border-primary bg-primary/5" : "border-[var(--border)]"}`}>
+                        <Btn variant="outline" size="sm" onClick={() => ref.current?.click()}><Upload className="mr-1 inline h-3.5 w-3.5" />{editando ? (f.arquivo_path || arq ? "Substituir arquivo" : "Escolher arquivo") : "Escolher arquivos"}</Btn>
+                        <p className="mt-1 text-xs text-[var(--text-muted)]">{editando ? "" : "ou arraste vários arquivos para cá · "}PDF, imagens, Word, Excel, PowerPoint, vídeos (MP4), ZIP… até {MAX_MB} MB cada</p>
+                        {editando && !arq && f.nome_arquivo && <p className="mt-1 text-xs text-[var(--text-main)]">Atual: {f.nome_arquivo}</p>}
+                    </div>
+                    {arqs.length > 0 && (
+                        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+                            {arqs.map((a, i) => <li key={`${a.name}-${i}`} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-card)] px-2 py-1 text-sm"><span className="min-w-0 truncate">{a.name} <span className="text-xs text-[var(--text-muted)]">{fmtBytes(a.size)}</span></span><button type="button" aria-label="Tirar da lista" className="p-1 text-[var(--text-muted)] hover:text-red-500" disabled={ocupado} onClick={() => setArqs((x) => x.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></button></li>)}
+                        </ul>
+                    )}
                 </div>
             )}
             <div className="mt-4 flex flex-wrap gap-4 text-sm text-[var(--text-main)]">
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!f.ativo} onChange={(e) => set("ativo", e.target.checked)} />Ativo</label>
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!f.destaque} onChange={(e) => set("destaque", e.target.checked)} />Destaque (aparece primeiro)</label>
             </div>
-            <div className="mt-5 flex justify-end gap-2"><Btn variant="outline" onClick={onClose}>Cancelar</Btn><Btn disabled={ocupado} onClick={salvar}>{ocupado ? "Salvando…" : "Salvar"}</Btn></div>
+            <div className="mt-5 flex justify-end gap-2"><Btn variant="outline" onClick={onClose}>Cancelar</Btn><Btn disabled={ocupado} onClick={salvar}>{ocupado ? (arqs.length > 1 ? `Enviando ${feitos}/${arqs.length}…` : "Salvando…") : !editando && f.tipo === "arquivo" && arqs.length > 1 ? `Enviar ${arqs.length} arquivos` : "Salvar"}</Btn></div>
         </Modal>
     )
 }
