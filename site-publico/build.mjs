@@ -225,7 +225,19 @@ for (const a of ["simbolo.png", "logo.png"]) await copyFile(path.join(AQUI, "img
     }
     const qs = pagina("quem-somos")
     const pil = qs?.blocos?.find((b) => b.tipo === "destaques")
-    const pilHtml = pil ? `<div class="pil">${String(pil.texto).split("\n").map((l) => l.split("|")).filter((x) => x[1]).map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div>` : ""
+    const ICO = {
+        capelo: '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/><path d="M22 10v6"/>',
+        globo: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"/>',
+        livro: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3Z"/>',
+        pasta: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+        estrela: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2Z"/>',
+    }
+    const icone = (t, i) => {
+        const n = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+        const k = /excel|academ|qualidade|docente/.test(n) ? "capelo" : /internac|mundo|global/.test(n) ? "globo" : /cosmov|biblic|biblia|teolog|fe\b/.test(n) ? "livro" : /emprega|carreira|mercado|profission/.test(n) ? "pasta" : ["capelo", "globo", "livro", "pasta"][i % 4] || "estrela"
+        return `<svg class="ic" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`
+    }
+    const pilHtml = pil ? `<div class="pil">${String(pil.texto).split("\n").map((l) => l.split("|")).filter((x) => x[1]).map(([t, d], i) => `<div>${icone(t, i)}<h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div>` : ""
     const secCurso = async (nivel, titulo, sub) => {
         const l = cursosTodos.filter((c) => c.nivel === nivel)
         return l.length ? `<section class="sec ${nivel === "pos" ? "alt" : ""}"><div class="c"><p class="sobre">${esc(sub)}</p><h2>${esc(titulo)}</h2>${await grade(l)}<p style="margin-top:1.4rem"><a class="bt s" href="${NIVEL_ROTA[nivel]}">Ver todos</a></p></div></section>` : ""

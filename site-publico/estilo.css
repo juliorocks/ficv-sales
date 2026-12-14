@@ -113,8 +113,8 @@ h2.d b{display:block;font-weight:800;letter-spacing:-.02em}
 /* pilares / destaques */
 .pil{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:2.2rem}
 .pil div{background:var(--gelo);border-radius:var(--r) var(--r) 90px var(--r);padding:28px 24px 44px}
-.pil div:nth-child(even){background:var(--ouro-l);border-radius:var(--r) var(--r) var(--r) 90px}
-.pil div:nth-child(3n){background:var(--peri)}
+.pil .ic{display:block;color:var(--ink);background:#fff;border-radius:14px;padding:10px;width:50px;height:50px;margin-bottom:14px;box-shadow:0 6px 18px rgba(13,20,49,.08)}
+.pil div:nth-child(even){border-radius:var(--r) var(--r) var(--r) 90px}
 .pil h3{font-family:var(--mono);text-transform:uppercase;margin-bottom:.5rem;font-size:1.05rem}
 .pil p{color:var(--mu);font-size:.96rem}
 /* vitrine da plataforma (AVA) */
