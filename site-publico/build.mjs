@@ -122,9 +122,8 @@ function topo() {
     return `<a class="sr" href="#principal">Ir para o conteúdo</a>
 <header class="cab"><div class="c"><a class="logo" href="/" aria-label="${esc(NOME)}, página inicial"><img src="${esc(logoUrl)}" alt="${esc(NOME)}" width="105" height="45"></a>
 <nav class="nav" aria-label="Principal">${links}${paginasMenu.length ? `<details><summary>Institucional</summary><div>${inst}</div></details>` : ""}${noticias}<a href="/contato/">Fale conosco</a></nav>
-<div class="acoes"><a class="bt s" href="https://portal.ficv.edu.br/" style="display:none" id="pa">Portal do Aluno</a><a class="bt p" href="${MATRICULA_PADRAO && MATRICULA_BASE ? `${MATRICULA_BASE}/${encodeURIComponent(MATRICULA_PADRAO)}` : "/cursos/"}">Matricule-se</a><button class="menu-bt" aria-label="Abrir menu" aria-expanded="false" type="button">☰</button></div></div>
-<style>@media(min-width:1100px){#pa{display:inline-flex!important}}</style></header>
-<div class="gav" aria-label="Menu">${gav}</div>`
+<div class="acoes"><button class="menu-bt" aria-label="Abrir menu" aria-expanded="false" type="button">☰</button></div></div></header>
+<div class="gav" aria-label="Menu"><div class="gi">${gav}<a class="bt p gm" href="${MATRICULA_PADRAO && MATRICULA_BASE ? `${MATRICULA_BASE}/${encodeURIComponent(MATRICULA_PADRAO)}` : "/cursos/"}">Matricule-se</a></div></div>`
 }
 
 function rodape() {

@@ -5,7 +5,7 @@ var cfg=window.__FICV||{};
 var rv=$$('.rv');if(rv.length){if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px'});rv.forEach(function(x,i){x.style.transitionDelay=(i%4)*70+'ms';io.observe(x)})}else rv.forEach(function(x){x.classList.add('in')})}
 // menu do celular
 var mb=$('.menu-bt'),gv=$('.gav');
-if(mb&&gv)mb.addEventListener('click',function(){var on=gv.classList.toggle('on');mb.setAttribute('aria-expanded',on);mb.textContent=on?'✕':'☰'});
+if(mb&&gv)mb.addEventListener('click',function(){var on=gv.classList.toggle('on');mb.setAttribute('aria-expanded',on);mb.textContent=on?'✕':'☰';document.body.classList.toggle('gav-on',on)});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&gv&&gv.classList.contains('on'))mb.click()});
 // vídeo leve: o player do YouTube só carrega no clique
 $$('.vd button').forEach(function(b){b.addEventListener('click',function(){var f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+b.dataset.id+'?autoplay=1&rel=0';f.allow='autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;f.title=b.getAttribute('aria-label')||'Vídeo';b.parentNode.replaceChild(f,b)})});
 // UTM e origem, guardadas por 30 dias
