@@ -308,10 +308,10 @@ for (const c of cursosTodos) {
     const faq = (c.faq || []).filter((q) => q.pergunta && q.resposta)
     const ini = (n) => esc(String(n).split(" ").filter((p) => /^[A-ZÁ-Ú]/.test(p)).slice(0, 2).map((p) => p[0]).join(""))
     const corpo = `
-<div class="c"><nav class="mig" aria-label="Você está em"><a href="/">Início</a> › <a href="${NIVEL_ROTA[c.nivel]}">${esc(NIVEL[c.nivel])}</a> › ${esc(c.nome)}</nav>
+<div class="pl-hero${im ? " com-capa" : ""}">${im ? `<img class="pl-bg" src="${esc(im)}" alt="" width="1920" height="720" fetchpriority="high">` : ""}<div class="c"><nav class="mig" aria-label="Você está em"><a href="/">Início</a> › <a href="${NIVEL_ROTA[c.nivel]}">${esc(NIVEL[c.nivel])}</a> › ${esc(c.nome)}</nav>
 <div class="ch"><div><p class="sobre">${esc(NIVEL[c.nivel])} · ${esc(MODAL[c.modalidade])}</p><h1>${esc(c.nome)}</h1><p class="lead">${esc(c.resumo || "")}</p>
-<div class="fatos">${fatos.map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div>${im ? `<img src="${esc(im)}" alt="${esc(c.nome)}" style="margin-top:1.6rem;border-radius:16px" width="1200" height="675" fetchpriority="high">` : ""}</div>
-<aside class="preco" aria-label="Investimento">${preco}${botoes}</aside></div></div>
+<div class="fatos">${fatos.map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div></div>
+<aside class="preco" aria-label="Investimento">${preco}${botoes}</aside></div></div></div>
 ${c.descricao ? `<section class="sec alt"><div class="c txt"><h2>Sobre o curso</h2><div style="margin-top:1rem">${paras(c.descricao)}</div>${c.publico_alvo ? `<h3 style="margin-top:1.6rem">Para quem é</h3><div style="margin-top:.5rem">${paras(c.publico_alvo)}</div>` : ""}${c.coordenacao ? `<p style="margin-top:1.4rem"><b>Coordenação:</b> ${esc(c.coordenacao)}</p>` : ""}</div></section>` : ""}
 ${(c.diferenciais || []).length ? `<section class="sec"><div class="c"><h2>Por que fazer na FICV</h2><div class="dif">${c.diferenciais.map((d) => `<div><h3>${esc(d.titulo)}</h3>${d.texto ? `<p>${esc(d.texto)}</p>` : ""}</div>`).join("")}</div></div></section>` : ""}
 ${matriz ? `<section class="sec alt"><div class="c txt"><h2>Matriz curricular</h2><div style="margin-top:1rem">${matriz}</div></div></section>` : ""}
