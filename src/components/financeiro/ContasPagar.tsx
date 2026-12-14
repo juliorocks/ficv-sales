@@ -12,7 +12,7 @@ import { dataBr, iso, NOME } from "./financeiroUtil"
 
 const toast = { error: showError, success: showSuccess }
 type Empresa = "faculdade" | "escola"
-interface Cat { id: number; nome: string; grupo: string; ativo: boolean }
+interface Cat { id: number; nome: string; grupo: string; ativo: boolean; tipo: "despesa" | "receita" }
 interface Conta { id: number; empresa: Empresa; nome: string; ativo: boolean }
 interface Forn { id: number; nome: string; ativo: boolean }
 interface Anexo { path: string; nome: string }
@@ -20,12 +20,12 @@ interface Parcela { id?: number; numero: number; valor: number; vencimento: stri
 interface Plano { id?: number; empresa: Empresa; destino_tipo: "aluno" | "fornecedor" | "funcionario"; destino_nome: string; destino_ref: number | null; numero_documento: string; data_entrada: string; valor_parcela: string; num_parcelas: string; valor_total: string; primeiro_vencimento: string; categoria_id: string; complemento: string; descricao: string; data_competencia: string; forma_cobranca: string; conta_id: string; mora_diaria_pct: string; observacoes: string }
 interface Linha { id: number; numero: number; valor: number; vencimento: string; situacao: string; data_pagamento: string | null; valor_pago: number | null; forma_cobranca: string | null; numero_recibo: string | null; pagar: { id: number; empresa: Empresa; destino_nome: string; num_parcelas: number; forma_cobranca: string | null; categoria: { nome: string } | null } }
 
-const FORMAS = ["Pix", "Boleto", "Transferência Bancária", "Dinheiro", "Cartão", "Débito automático", "Cheque"]
-const brl2 = (v: number) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+export const FORMAS = ["Pix", "Boleto", "Transferência Bancária", "Dinheiro", "Cartão", "Débito automático", "Cheque"]
+export const brl2 = (v: number) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
 const hoje = () => iso(new Date())
-const num = (v: string | number | null | undefined) => Number(String(v ?? "").replace(",", ".")) || 0
+export const num = (v: string | number | null | undefined) => Number(String(v ?? "").replace(",", ".")) || 0
 
-function addMeses(d: string, n: number) {
+export function addMeses(d: string, n: number) {
     const [y, m, dia] = d.split("-").map(Number)
     const alvo = new Date(y, m - 1 + n, 1)
     const ultimo = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate()
@@ -35,7 +35,7 @@ const planoVazio = (): Plano => ({ empresa: "faculdade", destino_tipo: "forneced
 const situacaoDe = (p: { situacao: string; vencimento: string }) => (p.situacao === "Pendente" && p.vencimento < hoje() ? "Vencida" : p.situacao)
 const SELO: Record<string, string> = { Paga: "bg-emerald-500/15 text-emerald-600", Vencida: "bg-red-500/15 text-red-600", Pendente: "bg-amber-500/15 text-amber-600", Cancelada: "bg-slate-500/15 text-slate-500" }
 
-function useCadastros() {
+export function useCadastros() {
     return useQuery({
         queryKey: ["fin-cadastros"], staleTime: 60_000,
         queryFn: async () => {
@@ -111,7 +111,7 @@ export function ContasPagar() {
                 <Inp placeholder="Buscar por destino (aluno, fornecedor, funcionário)" value={busca} onChange={(e) => setBusca(e.target.value)} className={`${CAMPO} !w-64`} />
                 <select value={empresa} onChange={(e) => setEmpresa(e.target.value as typeof empresa)} className={SEL}><option value="todas">Todas as empresas</option><option value="faculdade">Faculdade</option><option value="escola">Escola</option></select>
                 <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={SEL}><option value="abertas">Em aberto</option><option value="vencidas">Vencidas</option><option value="pagas">Pagas</option><option value="todas">Todas</option></select>
-                <select value={cat} onChange={(e) => setCat(e.target.value)} className={SEL}><option value="todas">Todas as categorias</option>{cad.data?.categorias.map((c) => <option key={c.id} value={c.nome}>{c.nome}</option>)}</select>
+                <select value={cat} onChange={(e) => setCat(e.target.value)} className={SEL}><option value="todas">Todas as categorias</option>{cad.data?.categorias.filter((c) => c.tipo === "despesa").map((c) => <option key={c.id} value={c.nome}>{c.nome}</option>)}</select>
                 <label className="flex items-center gap-1 text-xs text-[var(--text-muted)]">Vencimento de<Inp type="date" value={de} onChange={(e) => setDe(e.target.value)} className={`${CAMPO} !w-auto`} />até<Inp type="date" value={ate} onChange={(e) => setAte(e.target.value)} className={`${CAMPO} !w-auto`} /></label>
                 <div className="ml-auto flex gap-2">
                     <button type="button" onClick={csv} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs hover:bg-[var(--bg-card)]"><Download className="h-3.5 w-3.5" />CSV</button>
@@ -262,7 +262,7 @@ function ContaForm({ id, cad, onClose, onSaved }: { id: number | null; cad: NonN
                             <Cmp t="Valor total (R$)"><Inp type="number" step="0.01" placeholder="0,00" value={p.valor_total} onChange={(e) => setP((x) => ({ ...x, valor_total: e.target.value, valor_parcela: e.target.value && num(x.num_parcelas) ? String(Math.round((num(e.target.value) / num(x.num_parcelas)) * 100) / 100) : x.valor_parcela }))} /></Cmp>
                             <Cmp t="1º vencimento"><Inp type="date" value={p.primeiro_vencimento} onChange={(e) => set("primeiro_vencimento", e.target.value)} /></Cmp>
                             <Cmp t="Data de competência"><Inp type="date" value={p.data_competencia} onChange={(e) => set("data_competencia", e.target.value)} /></Cmp>
-                            <Cmp t="Categoria (plano de contas)"><select className={CAMPO} value={p.categoria_id} onChange={(e) => set("categoria_id", e.target.value)}><option value="">Selecione a categoria</option>{cad.categorias.filter((c) => c.ativo).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Cmp>
+                            <Cmp t="Categoria (plano de contas)"><select className={CAMPO} value={p.categoria_id} onChange={(e) => set("categoria_id", e.target.value)}><option value="">Selecione a categoria</option>{cad.categorias.filter((c) => c.ativo && c.tipo === "despesa").map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Cmp>
                             <Cmp t="Complemento"><Inp placeholder="Digite o complemento" value={p.complemento} onChange={(e) => set("complemento", e.target.value)} /></Cmp>
                             <Cmp t="Descrição" cls="md:col-span-2"><Inp placeholder="Digite a descrição" value={p.descricao} onChange={(e) => set("descricao", e.target.value)} /></Cmp>
                             <Cmp t="Forma de cobrança"><select className={CAMPO} value={p.forma_cobranca} onChange={(e) => set("forma_cobranca", e.target.value)}>{FORMAS.map((f) => <option key={f}>{f}</option>)}</select></Cmp>
@@ -313,12 +313,12 @@ function Cadastros({ onClose }: { onClose: () => void }) {
     const qc = useQueryClient()
     const { data } = useCadastros()
     const [aba, setAba] = useState<"cat" | "conta" | "forn">("cat")
-    const [nome, setNome] = useState(""); const [grupo, setGrupo] = useState(""); const [emp, setEmp] = useState<Empresa>("faculdade")
+    const [nome, setNome] = useState(""); const [grupo, setGrupo] = useState(""); const [tipo, setTipo] = useState<"despesa" | "receita">("despesa"); const [emp, setEmp] = useState<Empresa>("faculdade")
     const grupos = useMemo(() => [...new Set((data?.categorias ?? []).map((c) => c.grupo))], [data])
     async function add() {
         if (!nome.trim()) return
         await supabase.auth.getSession()
-        const r = aba === "cat" ? await supabase.from("fin_categorias").insert({ nome: nome.trim(), grupo: grupo || "Outras despesas" })
+        const r = aba === "cat" ? await supabase.from("fin_categorias").insert({ nome: nome.trim(), grupo: grupo || (tipo === "receita" ? "Outras receitas" : "Outras despesas"), tipo })
             : aba === "conta" ? await supabase.from("fin_contas_bancarias").insert({ nome: nome.trim(), empresa: emp })
             : await supabase.from("fin_fornecedores").insert({ nome: nome.trim() })
         if (r.error) { toast.error(r.error.message.includes("duplicate") ? "Já existe." : "Não foi possível salvar."); return }
@@ -329,7 +329,7 @@ function Cadastros({ onClose }: { onClose: () => void }) {
         await supabase.from(tab).update({ ativo: !ativo }).eq("id", id)
         qc.invalidateQueries({ queryKey: ["fin-cadastros"] })
     }
-    const itens = aba === "cat" ? data?.categorias.map((c) => ({ id: c.id, t: c.nome, s: c.grupo, ativo: c.ativo, tab: "fin_categorias" }))
+    const itens = aba === "cat" ? data?.categorias.map((c) => ({ id: c.id, t: c.nome, s: `${c.tipo === "receita" ? "Receita" : "Despesa"} · ${c.grupo}`, ativo: c.ativo, tab: "fin_categorias" }))
         : aba === "conta" ? data?.contas.map((c) => ({ id: c.id, t: c.nome, s: NOME[c.empresa], ativo: c.ativo, tab: "fin_contas_bancarias" }))
         : data?.fornecedores.map((c) => ({ id: c.id, t: c.nome, s: "", ativo: c.ativo, tab: "fin_fornecedores" }))
     return (
@@ -337,6 +337,7 @@ function Cadastros({ onClose }: { onClose: () => void }) {
             <div className="mb-3 flex gap-2">{([["cat", "Categorias"], ["conta", "Contas bancárias"], ["forn", "Fornecedores"]] as const).map(([k, t]) => <button key={k} type="button" onClick={() => setAba(k)} className={`rounded-full px-3 py-1 text-sm ${aba === k ? "bg-primary text-white" : "bg-[var(--bg-input)]"}`}>{t}</button>)}</div>
             <div className="flex flex-wrap gap-2">
                 <Inp placeholder={aba === "cat" ? "Digite o nome da categoria" : aba === "conta" ? "Digite o nome da conta" : "Digite o nome do fornecedor"} value={nome} onChange={(e) => setNome(e.target.value)} className={`${CAMPO} !w-64`} />
+                {aba === "cat" && <select className={`${CAMPO} !w-auto`} value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)}><option value="despesa">Despesa</option><option value="receita">Receita</option></select>}
                 {aba === "cat" && <Inp list="dl-grupos" placeholder="Grupo da DRE" value={grupo} onChange={(e) => setGrupo(e.target.value)} className={`${CAMPO} !w-56`} />}
                 <datalist id="dl-grupos">{grupos.map((g) => <option key={g} value={g} />)}</datalist>
                 {aba === "conta" && <select className={`${CAMPO} !w-auto`} value={emp} onChange={(e) => setEmp(e.target.value as Empresa)}><option value="faculdade">Faculdade</option><option value="escola">Escola</option></select>}

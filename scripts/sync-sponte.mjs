@@ -607,7 +607,7 @@ async function syncPagar() {
     const planos = new Map();
     for (const [k, blk] of parcelas) { const c = Number(k.split('|')[0]); planos.set(c, [...(planos.get(c) ?? []), blk]); }
 
-    const cats = new Map((await get('fin_categorias?select=id,nome&limit=5000')).map(c => [sa(c.nome), c.id]));
+    const cats = new Map((await get('fin_categorias?select=id,nome&tipo=eq.despesa&limit=5000')).map(c => [sa(c.nome), c.id]));
     const contas = new Map((await get(`fin_contas_bancarias?select=id,nome&empresa=eq.${empresa}&limit=500`)).map(c => [sa(c.nome), c.id]));
     const novasCats = new Map(), novasContas = new Set();
     for (const blks of planos.values()) for (const b of blks) {
@@ -615,7 +615,7 @@ async function syncPagar() {
         for (const t of ['ContaCreditar', 'ContaCreditada']) { const n = campo(b, t); if (n && !contas.has(sa(n))) novasContas.add(n.trim()); }
     }
     if (process.env.DRY === '1') { console.log(`  DRY: ${planos.size} contas, ${novasCats.size} categorias novas, ${novasContas.size} contas bancárias novas`); return; }
-    if (novasCats.size) for (const r of await post('fin_categorias?on_conflict=nome', [...novasCats.values()].map(nome => ({ nome: nome.trim(), grupo: grupoDe(nome) })), 'resolution=merge-duplicates,return=representation')) cats.set(sa(r.nome), r.id);
+    if (novasCats.size) for (const r of await post('fin_categorias?on_conflict=nome,tipo', [...novasCats.values()].map(nome => ({ nome: nome.trim(), grupo: grupoDe(nome) })), 'resolution=merge-duplicates,return=representation')) cats.set(sa(r.nome), r.id);
     if (novasContas.size) for (const r of await post('fin_contas_bancarias?on_conflict=empresa,nome', [...novasContas].map(nome => ({ empresa, nome })), 'resolution=merge-duplicates,return=representation')) contas.set(sa(r.nome), r.id);
 
     const situ = (v) => /quitad|pag/i.test(v ?? '') ? 'Paga' : /cancel|renegoc/i.test(v ?? '') ? 'Cancelada' : 'Pendente';

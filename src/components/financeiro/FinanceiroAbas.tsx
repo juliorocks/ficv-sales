@@ -193,19 +193,21 @@ export function FluxoCaixa({ det, empresas, saidas }: { det: Detalhe | undefined
     const taxa = base.taxa
     const sai = new Map<string, number>()
     for (const x of (saidas?.semanas ?? []).filter((y) => empresas.includes(y.empresa))) sai.set(x.semana, (sai.get(x.semana) ?? 0) + Number(x.valor))
-    const semanas = [...new Set([...base.linhas.map((l) => l.semana), ...sai.keys()])].sort()
+    const ent = new Map<string, number>()
+    for (const x of (saidas?.receber_semanas ?? []).filter((y) => empresas.includes(y.empresa))) ent.set(x.semana, (ent.get(x.semana) ?? 0) + Number(x.valor))
+    const semanas = [...new Set([...base.linhas.map((l) => l.semana), ...sai.keys(), ...ent.keys()])].sort()
     let accE = 0, accS = 0
     const linhas = semanas.map((sm) => {
         const l = base.linhas.find((x) => x.semana === sm) ?? { semana: sm, face: 0, liquido: 0, provavel: 0, qtd: 0 }
-        const saida = sai.get(sm) ?? 0
-        accE += l.provavel; accS += saida
-        return { ...l, nome: dataBr(sm).slice(0, 5), acumulado: accE, saida, saldo: accE - accS }
+        const saida = sai.get(sm) ?? 0, proprio = ent.get(sm) ?? 0
+        accE += l.provavel + proprio; accS += saida
+        return { ...l, provavel: l.provavel + proprio, face: l.face + proprio, nome: dataBr(sm).slice(0, 5), acumulado: accE, saida, saldo: accE - accS }
     })
     const totSai = linhas.reduce((s, x) => s + x.saida, 0)
     const totFace = linhas.reduce((s, x) => s + x.face, 0), totProv = linhas.reduce((s, x) => s + x.provavel, 0)
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2"><Selo tom="modelo">Projeção simples</Selo><span className="text-sm text-[var(--text-muted)]">Entradas das próximas 12 semanas, a partir das parcelas pendentes que vencem nelas.</span></div>
+            <div className="flex flex-wrap items-center gap-2"><Selo tom="modelo">Projeção simples</Selo><span className="text-sm text-[var(--text-muted)]">Entradas das próximas 12 semanas, a partir das parcelas pendentes que vencem nelas (Sponte com a realização histórica; lançamentos do sistema pelo valor a cobrar).</span></div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div className="glass-card p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">A vencer (tabela)</p><p className="mt-1 text-xl font-bold tabular-nums">{brl(totFace)}</p></div>
                 <div className="glass-card p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Entrada provável</p><p className="mt-1 text-xl font-bold tabular-nums text-emerald-500">{brl(totProv)}</p></div>
@@ -230,7 +232,7 @@ export function FluxoCaixa({ det, empresas, saidas }: { det: Detalhe | undefined
 export function Dre({ det, empresas, saidas }: { det: Detalhe | undefined; empresas: Empresa[]; saidas?: Saidas }) {
     const t = useMemo(() => {
         if (!det) return null
-        const meses = [...new Set([...det.dre.filter((x) => empresas.includes(x.empresa)).map((x) => x.mes), ...(saidas?.dre ?? []).filter((x) => empresas.includes(x.empresa)).map((x) => x.mes)])].sort()
+        const meses = [...new Set([...det.dre.filter((x) => empresas.includes(x.empresa)).map((x) => x.mes), ...(saidas?.dre ?? []).filter((x) => empresas.includes(x.empresa)).map((x) => x.mes), ...(saidas?.receber_dre ?? []).filter((x) => empresas.includes(x.empresa)).map((x) => x.mes)])].sort()
         const val = (mes: string, f: (x: Detalhe["dre"][number]) => number, grupo?: string) =>
             det.dre.filter((x) => empresas.includes(x.empresa) && x.mes === mes && (!grupo || x.grupo === grupo)).reduce((s, x) => s + f(x), 0)
         const GRUPOS = ["Mensalidades", "Matrículas", "Acordos", "Outras receitas"]
@@ -257,8 +259,12 @@ export function Dre({ det, empresas, saidas }: { det: Detalhe | undefined; empre
     const DESPESAS = [...FIXAS, ...[...new Set(sd.map((x) => x.grupo))].filter((g) => !FIXAS.includes(g)).sort()]
     const despMes = (m: string, g?: string) => sd.filter((x) => x.mes.slice(0, 7) === m.slice(0, 7) && (!g || x.grupo === g)).reduce((a, x) => a + Number(x.valor), 0)
     const temDesp = sd.length > 0
+    const rd = (saidas?.receber_dre ?? []).filter((x) => empresas.includes(x.empresa))
+    const recMes = (m: string, g?: string) => rd.filter((x) => x.mes.slice(0, 7) === m.slice(0, 7) && (!g || x.grupo === g)).reduce((a, x) => a + Number(x.valor), 0)
+    const GRUPOS_REC = [...new Set(rd.map((x) => x.grupo))].sort()
+    const totRec = t.meses.reduce((a, m) => a + recMes(m), 0)
     const receitaLiq = (m: string) => t.linhas.find((l) => l.nome.startsWith("Receita líquida de competência"))?.v[t.meses.indexOf(m)] ?? 0
-    const totDesp = t.meses.reduce((a, m) => a + despMes(m), 0), totRes = t.meses.reduce((a, m) => a + receitaLiq(m) - despMes(m), 0)
+    const totDesp = t.meses.reduce((a, m) => a + despMes(m), 0), totRes = t.meses.reduce((a, m) => a + receitaLiq(m) + recMes(m) - despMes(m), 0)
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -275,10 +281,14 @@ export function Dre({ det, empresas, saidas }: { det: Detalhe | undefined; empre
                                 {l.v.map((x, i) => <td key={i} className={`px-2 text-right ${x < 0 ? "text-red-500" : ""}`}>{brlCurto(x)}</td>)}
                                 <td className={`px-2 text-right ${l.v.reduce((a, b) => a + b, 0) < 0 ? "text-red-500" : ""}`}>{brlCurto(l.v.reduce((a, b) => a + b, 0))}</td>
                             </tr>))}
+                        {totRec > 0 && <>
+                        <tr><td colSpan={t.meses.length + 2} className="px-2 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Receitas lançadas no sistema (contas a receber próprias, líquidas de bolsa, por competência)</td></tr>
+                        {GRUPOS_REC.map((g) => <tr key={g} className="border-b border-[var(--border)]/40"><td className="px-2 py-1.5">(+) {g}</td>{t.meses.map((m) => { const x = recMes(m, g); return <td key={m} className="px-2 text-right text-emerald-600">{x ? brlCurto(x) : "—"}</td> })}<td className="px-2 text-right text-emerald-600">{brlCurto(t.meses.reduce((a, m) => a + recMes(m, g), 0))}</td></tr>)}
+                        <tr className="bg-[var(--bg-card-hover)] font-semibold"><td className="px-2 py-2">Total de receitas do sistema</td>{t.meses.map((m) => <td key={m} className="px-2 text-right text-emerald-600">{recMes(m) ? brlCurto(recMes(m)) : "—"}</td>)}<td className="px-2 text-right text-emerald-600">{brlCurto(totRec)}</td></tr></>}
                         <tr><td colSpan={t.meses.length + 2} className="px-2 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Despesas (contas a pagar, por competência){temDesp ? "" : ": nenhuma lançada no período"}</td></tr>
                         {DESPESAS.map((d) => { const tot = t.meses.reduce((a, m) => a + despMes(m, d), 0); return <tr key={d} className={`border-b border-[var(--border)]/40 ${tot ? "" : "text-[var(--text-muted)]"}`}><td className="px-2 py-1.5">(−) {d}</td>{t.meses.map((m) => { const x = despMes(m, d); return <td key={m} className="px-2 text-right text-red-500">{x ? brlCurto(-x) : "—"}</td> })}<td className="px-2 text-right text-red-500">{tot ? brlCurto(-tot) : "—"}</td></tr> })}
                         <tr className="bg-[var(--bg-card-hover)] font-semibold"><td className="px-2 py-2">Total de despesas</td>{t.meses.map((m) => <td key={m} className="px-2 text-right text-red-500">{despMes(m) ? brlCurto(-despMes(m)) : "—"}</td>)}<td className="px-2 text-right text-red-500">{totDesp ? brlCurto(-totDesp) : "—"}</td></tr>
-                        <tr className="bg-[var(--bg-card-hover)] font-semibold"><td className="px-2 py-2">Resultado operacional (receita líquida de competência − despesas)</td>{t.meses.map((m) => { const x = receitaLiq(m) - despMes(m); return <td key={m} className={`px-2 text-right ${x < 0 ? "text-red-500" : ""}`}>{brlCurto(x)}</td> })}<td className={`px-2 text-right ${totRes < 0 ? "text-red-500" : ""}`}>{brlCurto(totRes)}</td></tr>
+                        <tr className="bg-[var(--bg-card-hover)] font-semibold"><td className="px-2 py-2">Resultado operacional (receita líquida de competência + receitas do sistema − despesas)</td>{t.meses.map((m) => { const x = receitaLiq(m) + recMes(m) - despMes(m); return <td key={m} className={`px-2 text-right ${x < 0 ? "text-red-500" : ""}`}>{brlCurto(x)}</td> })}<td className={`px-2 text-right ${totRes < 0 ? "text-red-500" : ""}`}>{brlCurto(totRes)}</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -322,6 +332,16 @@ export function Conciliacao({ det, empresas, saidas }: { det: Detalhe | undefine
                     <button type="button" disabled className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)]"><FileSpreadsheet className="h-3.5 w-3.5" /> Integração direta com a Stone · em breve</button>
                     <button type="button" disabled className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)]"><FileSpreadsheet className="h-3.5 w-3.5" /> Outros bancos (OFX) e SpontePay · depois</button>
                 </div>
+            </section>
+            <section className="glass-card overflow-x-auto p-5">
+                <div className="mb-1 flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Recebimentos lançados no sistema por conta e dia</h3><Selo tom="ok">Contas a receber</Selo></div>
+                {(() => {
+                    const rl = (saidas?.receber_dia_conta ?? []).filter((x) => empresas.includes(x.empresa))
+                    if (!rl.length) return <p className="text-sm text-[var(--text-muted)]">Nenhuma parcela lançada no sistema foi quitada no período. As do Sponte aparecem na tabela acima.</p>
+                    const m = new Map<string, number>(); rl.forEach((x) => m.set(`${x.dia}|${x.conta}`, (m.get(`${x.dia}|${x.conta}`) ?? 0) + Number(x.valor)))
+                    return <table className="w-full min-w-[480px] text-sm"><thead><tr className="border-b border-[var(--border)]"><Th>Dia</Th><Th>Conta creditada</Th><Th d>Valor recebido</Th></tr></thead>
+                        <tbody className="tabular-nums">{[...m.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30).map(([k, v]) => { const [d, c] = k.split("|"); return <tr key={k} className="border-b border-[var(--border)]/50"><td className="px-2 py-1.5">{dataBr(d)}</td><td className="px-2">{c}</td><td className="px-2 text-right font-medium text-emerald-600">{brl(v)}</td></tr> })}</tbody></table>
+                })()}
             </section>
             <section className="glass-card overflow-x-auto p-5">
                 <div className="mb-1 flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Saídas por conta e dia: o que o extrato deveria mostrar de débito</h3><Selo tom="ok">Contas a pagar</Selo></div>

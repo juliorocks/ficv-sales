@@ -63,4 +63,7 @@ export interface Saidas {
     semanas: { empresa: Empresa; semana: string; valor: number }[]
     kpis: { empresa: Empresa; pago: number; a_pagar_periodo: number; vencido: number; a_vencer: number; vence_7d: number }[]
     dia_conta: { empresa: Empresa; dia: string; conta: string; valor: number }[]
+    receber_dre?: { empresa: Empresa; mes: string; grupo: string; valor: number }[]
+    receber_semanas?: { empresa: Empresa; semana: string; valor: number }[]
+    receber_dia_conta?: { empresa: Empresa; dia: string; conta: string; valor: number }[]
 }
