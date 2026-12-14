@@ -20,6 +20,8 @@ const CpaFormPage = React.lazy(() =>
 
 const PoloPublico = React.lazy(() =>
     import('./components/polos/PoloPublico').then((m) => ({ default: m.PoloPublico })))
+const PoloPortal = React.lazy(() =>
+    import('./components/polos/PoloPortal').then((m) => ({ default: m.PoloPortal })))
 // matrícula pública (/matricula/:slug): dados, contrato na tela e aceite
 const MatriculaPublica = React.lazy(() =>
     import('./components/matricula/MatriculaPublica').then((m) => ({ default: m.MatriculaPublica })))
@@ -63,6 +65,7 @@ function Rotas() {
                     <Route path="/atendimento" element={<Navigate to="/aluno" replace />} />
                     <Route path="/avaliacao" element={<AlunoPortalPage />} />
                     <Route path="/avaliacao/:token" element={<Suspense fallback={null}><CpaFormPage /></Suspense>} />
+                    <Route path="/polo" element={<Suspense fallback={null}><PoloPortal /></Suspense>} />
                     <Route path="/polo/:token" element={<Suspense fallback={null}><PoloPublico /></Suspense>} />
                     <Route path="/matricula/:slug" element={<Suspense fallback={null}><MatriculaPublica /></Suspense>} />
                     <Route path="/verificar/:codigo?" element={<Suspense fallback={null}><VerificarDocumento /></Suspense>} />

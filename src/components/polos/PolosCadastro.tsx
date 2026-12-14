@@ -6,6 +6,7 @@ import { withTimeout } from "@/utils/withTimeout"
 import { showError, showSuccess } from "@/utils/toast"
 import { Modal, Rot } from "@/components/ava-admin/ui"
 import { Btn, CAMPO, Inp } from "@/components/cpa/cpaUi"
+import { PoloAcessos } from "./PoloAcessos"
 import { BASES, NIVEIS, Polo, Regra, codigoDe, copiar, linkMatricula, linkPainelPolo, regraTexto } from "./polosUtil"
 
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
@@ -140,6 +141,8 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
                 <div className="grid grid-cols-2 gap-2"><div><Rot>Agência</Rot><Inp placeholder="0000" value={f.agencia ?? ""} onChange={(e) => set("agencia", e.target.value)} /></div><div><Rot>Conta</Rot><Inp placeholder="00000-0" value={f.conta ?? ""} onChange={(e) => set("conta", e.target.value)} /></div></div>
                 <div className="sm:col-span-2"><Rot>Observações</Rot><textarea className={CAMPO} rows={2} placeholder="Anotações internas" value={f.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} /></div>
                 <label className="sm:col-span-2 mt-3 flex items-center gap-2 text-sm text-[var(--text-main)]"><input type="checkbox" checked={!!f.ativo} onChange={(e) => set("ativo", e.target.checked)} /> Polo ativo (links desativados não atribuem novas vendas)</label>
+
+                {inicial.id && <PoloAcessos poloId={inicial.id} />}
 
                 {inicial.id && (
                     <div className="sm:col-span-2 mt-5">
