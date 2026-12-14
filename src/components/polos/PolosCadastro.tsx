@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Copy, ExternalLink, Link2, Loader2, Plus, Search, Trash2 } from "lucide-react"
+import { ImagePlus, ArrowLeft, Copy, ExternalLink, Link2, Loader2, Plus, Search, Trash2 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
 import { showError, showSuccess } from "@/utils/toast"
@@ -8,7 +8,7 @@ import { Modal, Rot } from "@/components/ava-admin/ui"
 import { Btn, CAMPO, Inp } from "@/components/cpa/cpaUi"
 import { UF_PATH } from "./ufPaths"
 import { PoloAcessos } from "./PoloAcessos"
-import { BASES, NIVEIS, Polo, Regra, codigoDe, codigoPadrao, nomePadrao, copiar, linkMatricula, linkPainelPolo, regraTexto } from "./polosUtil"
+import { urlArquivo, BASES, NIVEIS, Polo, Regra, codigoDe, codigoPadrao, nomePadrao, copiar, linkMatricula, linkPainelPolo, regraTexto } from "./polosUtil"
 
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
 const NOME_UF: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" }
@@ -30,11 +30,15 @@ export function PolosCadastro() {
     })
     const lista = useMemo(() => (polos ?? []).filter((p) => (filtro === "todos" || (filtro === "ativos" ? p.ativo : !p.ativo))
         && (!busca || `${p.nome} ${p.cidade ?? ""} ${p.codigo} ${p.responsavel ?? ""}`.toLowerCase().includes(busca.toLowerCase()))), [polos, busca, filtro])
-    const porUf = useMemo(() => { const m = new Map<string, Polo[]>(); for (const p of lista) { const k = p.uf || "Sem estado"; m.set(k, [...(m.get(k) ?? []), p]) } return [...m].sort((a, b) => a[0].localeCompare(b[0])) }, [lista])
+    const porUf = useMemo(() => { const m = new Map<string, Polo[]>(); for (const p of lista) { const k = p.uf || "Sem estado"; m.set(k, [...(m.get(k) ?? []), p]) } return [...m].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])) }, [lista])
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[220px] flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" /><Inp className="!pl-9" placeholder="Buscar por nome, cidade ou código" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
+                <select aria-label="Filtrar por estado" className={`${CAMPO} !w-auto`} value={ufAberta ?? ""} onChange={(e) => setUfAberta(e.target.value || null)}>
+                    <option value="">Todos os estados</option>
+                    {porUf.map(([uf, itens]) => <option key={uf} value={uf}>{NOME_UF[uf] ? `${NOME_UF[uf]} (${uf})` : uf} · {itens.length}</option>)}
+                </select>
                 {(["ativos", "inativos", "todos"] as const).map((f) => (
                     <button key={f} type="button" onClick={() => setFiltro(f)} className={`rounded-full px-3 py-1.5 text-sm capitalize ${filtro === f ? "bg-primary text-white" : "bg-[var(--bg-card)] ring-1 ring-[var(--border)] text-[var(--text-main)]"}`}>{f}</button>
                 ))}
@@ -106,6 +110,26 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
         if (novo || !x.codigo || x.codigo === antes.codigo) n.codigo = codigoPadrao(n.cidade ?? "", n.uf ?? "") || x.codigo
         return n
     })
+    const [enviandoCapa, setEnviandoCapa] = useState(false)
+    const capaRef = useRef<HTMLInputElement>(null)
+    const enviarCapa = async (file: File | undefined) => {
+        if (!file) return
+        if (!file.type.startsWith("image/")) return showError("Escolha uma imagem (JPG, PNG ou WebP).")
+        setEnviandoCapa(true)
+        try {
+            const bmp = await createImageBitmap(file)
+            const k = Math.min(1, 1920 / bmp.width)
+            const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+            c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height)
+            const blob: Blob | null = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85))
+            if (!blob) throw new Error("Não foi possível ler a imagem.")
+            await supabase.auth.getSession()
+            const caminho = `capas/${(f.codigo || "polo")}-${crypto.randomUUID()}.jpg`
+            const up = await supabase.storage.from("polo-materiais").upload(caminho, blob, { contentType: "image/jpeg" })
+            if (up.error) throw up.error
+            set("site_capa_path", caminho)
+        } catch (e) { showError((e as Error).message) } finally { setEnviandoCapa(false) }
+    }
     const { data: regrasBanco } = useQuery({
         queryKey: ["polo-regras", inicial.id], enabled: !!inicial.id, staleTime: Infinity, refetchOnWindowFocus: false,
         queryFn: async () => { const { data } = await supabase.from("polo_regras").select("*").eq("polo_id", inicial.id!).order("id"); setRegras((data ?? []) as Regra[]); return data },
@@ -132,6 +156,7 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
             await supabase.from("polo_regras").delete().eq("polo_id", pid)
             const rs = regras.filter((r) => r.curso_chave || r.nivel).map((r) => ({ polo_id: pid, curso_chave: r.curso_chave || null, nivel: r.curso_chave ? null : r.nivel, tipo: r.tipo, valor: Number(r.valor) || 0, base: r.base }))
             if (rs.length) { const { error: e2 } = await supabase.from("polo_regras").insert(rs); if (e2) throw e2 }
+            if (inicial.site_capa_path && inicial.site_capa_path !== (f.site_capa_path ?? null)) await supabase.storage.from("polo-materiais").remove([inicial.site_capa_path])
             showSuccess("Polo salvo")
             onSaved(); onClose()
         } catch (e) { showError((e as Error).message) } finally { setSalvando(false) }
@@ -178,6 +203,16 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
 
                 <p className="sm:col-span-2 mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">Aparecer no site (mapa de polos)</p>
                 <label className="sm:col-span-2 mt-1 flex items-center gap-2 text-sm text-[var(--text-main)]"><input type="checkbox" checked={!!f.publicar_site} onChange={(e) => set("publicar_site", e.target.checked)} /> Mostrar este polo no mapa e ter página própria no site (só aparece se estiver ativo)</label>
+                <div className="sm:col-span-2">
+                    <Rot>Foto da cidade (fundo do cabeçalho da página do polo)</Rot>
+                    <input ref={capaRef} type="file" accept="image/*" className="hidden" onChange={(e) => { enviarCapa(e.target.files?.[0]); e.target.value = "" }} />
+                    {f.site_capa_path && <img src={urlArquivo(f.site_capa_path)} alt="" className="mb-2 h-32 w-full rounded-xl object-cover" />}
+                    <div className="flex items-center gap-2">
+                        <Btn variant="outline" size="sm" disabled={enviandoCapa} onClick={() => capaRef.current?.click()}><ImagePlus className="mr-1 inline h-3.5 w-3.5" />{enviandoCapa ? "Enviando…" : f.site_capa_path ? "Trocar foto" : "Escolher foto"}</Btn>
+                        {f.site_capa_path && <button type="button" className="text-sm text-red-500" onClick={() => set("site_capa_path", null)}>Remover</button>}
+                        <span className="text-xs text-[var(--text-muted)]">Foto larga (paisagem, 1920 px ou mais) de um ponto conhecido da cidade. Ela fica escurecida atrás do texto.</span>
+                    </div>
+                </div>
                 <div><Rot>Latitude</Rot><Inp placeholder="-8.047562" value={f.latitude ?? ""} onChange={(e) => set("latitude", e.target.value as unknown as number)} /></div>
                 <div><Rot>Longitude</Rot><Inp placeholder="-34.877000" value={f.longitude ?? ""} onChange={(e) => set("longitude", e.target.value as unknown as number)} /></div>
                 <p className="sm:col-span-2 text-[11px] text-[var(--text-muted)]">Sem coordenadas o polo não aparece no mapa (só na lista). Para achar: no Google Maps, clique com o botão direito no local e copie os dois números.</p>

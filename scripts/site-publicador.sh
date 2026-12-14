@@ -6,7 +6,7 @@ set -uo pipefail
 STACK="$HOME/ficv-stack"; GER="$STACK/site-gerador"; DEST="$STACK/site-publico"
 exec 9>/tmp/site-publicador.lock; flock -n 9 || exit 0
 q() { sudo docker exec -i supabase-db psql -U supabase_admin -d postgres -tA -v ON_ERROR_STOP=1 -c "$1"; }
-ID=$(q "UPDATE public.site_publicacoes SET status='gerando', iniciado_em=now() WHERE id=(SELECT id FROM public.site_publicacoes WHERE status='pendente' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id;" | head -1)
+ID=$(q "UPDATE public.site_publicacoes SET status='gerando', iniciado_em=now() WHERE id=(SELECT id FROM public.site_publicacoes WHERE status='pendente' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id;" | grep -E '^[0-9]+$' | head -1)
 [ -n "$ID" ] || exit 0
 set -a; . "$GER/ambiente"; set +a   # API_URL, SITE_URL, NOINDEX, MATRICULA_BASE
 ANON=$(grep '^ANON_KEY=' "$STACK/.env" | cut -d= -f2-); SERVICE=$(grep '^SERVICE_ROLE_KEY=' "$STACK/.env" | cut -d= -f2-)
