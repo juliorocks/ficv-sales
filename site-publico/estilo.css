@@ -301,3 +301,5 @@ details.ac ul{padding-left:1.1rem}details.ac li{margin:.3rem 0}
 .br-tip span{display:block;font-size:.8rem;opacity:.75}
 .br-tip em{display:block;font-style:normal;font-size:.78rem;color:var(--ouro);margin-top:.2rem;font-weight:700}
 .br-tip::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:var(--ink);transform:translateX(-50%) rotate(45deg)}
+.cc.pl-c,.cc.pl-c:nth-child(n){background:var(--peri);color:var(--ink)}
+.cc.pl-c .go,.cc.pl-c:nth-child(n) .go{background:var(--ink);color:#fff}
