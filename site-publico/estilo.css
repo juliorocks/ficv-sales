@@ -296,7 +296,8 @@ details.ac ul{padding-left:1.1rem}details.ac li{margin:.3rem 0}
 .br-uf.on{fill:rgba(233,182,74,.35);stroke:var(--ouro);stroke-width:2.6}
 .br-pt circle{fill:var(--ouro);stroke:var(--ink);stroke-width:2.5;cursor:pointer;transition:r .15s}
 .br-pt:hover circle{r:12}
-.br-tip{position:absolute;transform:translate(-50%,calc(-100% - 14px));background:var(--ink);color:#fff;padding:.55rem .85rem;border-radius:12px;box-shadow:0 8px 24px rgba(13,20,49,.3);pointer-events:none;white-space:nowrap;z-index:5;line-height:1.3}
+.br-tip{position:absolute;transform:translate(-50%,calc(-100% - 14px));background:var(--ink);color:#fff;padding:.55rem .85rem;border-radius:12px;box-shadow:0 8px 24px rgba(13,20,49,.3);white-space:nowrap;z-index:5;line-height:1.3;display:block;text-decoration:none;cursor:pointer}
+.br-tip::before{content:"";position:absolute;left:0;right:0;bottom:-18px;height:18px}
 .br-tip b{display:block;font-size:.95rem}
 .br-tip span{display:block;font-size:.8rem;opacity:.75}
 .br-tip em{display:block;font-style:normal;font-size:.78rem;color:var(--ouro);margin-top:.2rem;font-weight:700}
