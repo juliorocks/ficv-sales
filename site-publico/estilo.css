@@ -256,7 +256,7 @@ details.ac ul{padding-left:1.1rem}details.ac li{margin:.3rem 0}
 .uf-c:hover{border-color:var(--ouro)}
 .uf-c[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ouro)}
 .uf-c svg{width:64px;height:64px;flex:none}
-.uf-c path{fill:var(--ouro-l);stroke:var(--ouro);stroke-width:1.6;stroke-linejoin:round}
+.uf-c path{fill:var(--ink);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
 .uf-c[aria-pressed=true] path{fill:var(--ouro)}
 .uf-c b{display:block;font-size:1.4rem;line-height:1.1}
 .uf-c small{display:block;opacity:.7;font-size:.78rem}
@@ -284,3 +284,4 @@ details.ac ul{padding-left:1.1rem}details.ac li{margin:.3rem 0}
 .js .pl-h[data-uf],.js .grade[data-uf]{display:none}
 .js .pl-h[data-uf].on{display:block}
 .js .grade[data-uf].on{display:grid}
+.uf-c[aria-pressed=true] path{fill:var(--ouro);stroke:var(--ouro)}
