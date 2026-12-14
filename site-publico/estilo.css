@@ -235,3 +235,16 @@ details.ac ul{padding-left:1.1rem}details.ac li{margin:.3rem 0}
 .cp .ac .bt.s{border-color:var(--ouro);color:var(--ouro)}
 .cp .ac .bt.s:hover{background:rgba(233,182,74,.12)}
 .grade:has(.cp){gap:28px}
+
+.mapa{height:clamp(320px,56vw,520px);border-radius:20px;margin:1.6rem 0 .6rem;overflow:hidden;background:var(--ouro-l);position:relative;z-index:0}
+.pm span{display:block;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--ouro);border:3px solid var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.leaflet-popup-content a{color:var(--ink);font-weight:700}
+.pl-h{margin:2.2rem 0 1rem}
+.pl-c p{margin:.3rem 0 0}
+.pl-info{list-style:none;padding:0;margin:1.6rem 0 0;display:grid;gap:.8rem;max-width:640px}
+.pl-info li{display:grid;grid-template-columns:120px 1fr;gap:1rem;padding:.9rem 1.1rem;background:var(--ouro-l);border-radius:14px}
+.pl-info b{color:var(--ink)}
+.pl-cursos{display:grid;gap:.7rem;max-width:760px}
+.pl-cursos>div{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.9rem 1.1rem;border:1px solid rgba(13,20,49,.12);border-radius:14px}
+.pl-cursos small{display:block;font-size:.75rem;opacity:.7}
+@media(max-width:600px){.pl-info li{grid-template-columns:1fr;gap:.2rem}.pl-cursos>div{flex-direction:column;align-items:flex-start}}

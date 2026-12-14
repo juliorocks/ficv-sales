@@ -68,6 +68,9 @@ for (const p of popups) p._im = await media(p.imagem_url)
 const profPorId = new Map(profsTodos.map((p) => [p.id, p]))
 const formDoCurso = (c) => formsTodos.find((f) => f.course_id && f.course_id === c.course_id && /-\s*site$/i.test(f.name)) || formsTodos.find((f) => f.slug === "site-contato")
 const formGeral = formsTodos.find((f) => f.slug === "site-contato")
+// polos que aparecem no mapa (só campos públicos; nunca token, Pix ou dados do responsável)
+let polosSite = []
+try { polosSite = await tabela("polos", "select=codigo,nome,cidade,uf,latitude,longitude,site_endereco,site_telefone,site_whatsapp,site_email,site_horario,site_descricao&ativo=eq.true&publicar_site=eq.true&order=uf,cidade") } catch (e) { console.warn("polos:", e.message) }
 const logoUrl = (await media(cfg.logo_url)) || "/img/logo.png"
 const ogImg = (await media(cfg.og_imagem_url)) || null
 const NOME = cfg.nome || "Faculdade Internacional Cidade Viva"
@@ -104,6 +107,7 @@ ${NOINDEX || noindex ? '<meta name="robots" content="noindex,nofollow">' : '<met
 function menuLinks() {
     return [
         ["/graduacao/", "Graduação"], ["/pos-graduacao/", "Pós-graduação"], ["/cursos-livres/", "Cursos livres"],
+        ...(polosSite.length ? [["/polos/", "Polos"]] : []),
     ]
 }
 
@@ -356,6 +360,52 @@ if (noticiasTodas.length) {
     }
 }
 
+// Polos: mapa interativo e uma página por polo
+if (polosSite.length) {
+    const comMapa = polosSite.filter((p) => p.latitude != null && p.longitude != null)
+    const porUf = new Map()
+    for (const p of polosSite) porUf.set(p.uf, [...(porUf.get(p.uf) || []), p])
+    const ufs = [...porUf.keys()].sort()
+    const cartaoPolo = (p) => `<a class="cc pl-c" href="/polos/${esc(p.codigo)}/"><span class="lb">${esc(p.uf)}</span><h3>${esc(p.nome)}</h3><p>${esc(p.site_endereco || `${p.cidade}/${p.uf}`)}</p><span class="go">Ver polo →</span></a>`
+    const dadosMapa = comMapa.map((p) => ({ c: p.codigo, n: p.nome, l: `${p.cidade}/${p.uf}`, a: p.latitude, o: p.longitude }))
+    const scriptMapa = `<script>(function(){var el=document.getElementById("mapa");if(!el)return;var D=${JSON.stringify(dadosMapa).replace(/</g, "\\u003c")};function css(){var l=document.createElement("link");l.rel="stylesheet";l.href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";l.integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H";l.crossOrigin="";document.head.appendChild(l)}function init(){var m=L.map(el,{scrollWheelZoom:false}).setView([-14.5,-52],4);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap"}).addTo(m);var ic=L.divIcon({className:"pm",html:"<span></span>",iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-14]});var b=[];D.forEach(function(p){var mk=L.marker([p.a,p.o],{icon:ic,title:p.n}).addTo(m);var d=document.createElement("div");var s=document.createElement("strong");s.textContent=p.n;var q=document.createElement("p");q.textContent=p.l;var a=document.createElement("a");a.href="/polos/"+p.c+"/";a.textContent="Ver página do polo →";d.appendChild(s);d.appendChild(q);d.appendChild(a);mk.bindPopup(d);b.push([p.a,p.o])});if(b.length>1)m.fitBounds(b,{padding:[30,30]});else if(b.length)m.setView(b[0],9);el.addEventListener("focusin",function(){m.scrollWheelZoom.enable()});el.addEventListener("mouseleave",function(){m.scrollWheelZoom.disable()})}function carrega(){if(window.L)return init();css();var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";s.integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH";s.crossOrigin="";s.onload=init;document.head.appendChild(s)}if("IntersectionObserver"in window){var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){io.disconnect();carrega()}},{rootMargin:"200px"});io.observe(el)}else carrega()})()</script>`
+    const lead = `A FICV está presente em ${ufs.length} ${ufs.length === 1 ? "estado" : "estados"}: encontre o polo mais perto de você, conheça o endereço e matricule-se.`
+    await escreve("/polos/", pagina_html({
+        titulo: "Polos da FICV: encontre o mais perto de você", desc: lead, caminho: "/polos/",
+        corpo: `<section class="sec"><div class="c"><nav class="mig" aria-label="Você está em"><a href="/">Início</a> › Polos</nav><h1 style="margin-top:1rem">Nossos polos</h1><p class="lead">${esc(lead)}</p>
+${comMapa.length ? `<div id="mapa" class="mapa" role="region" aria-label="Mapa dos polos"></div><noscript><p>Ative o JavaScript para ver o mapa. A lista de polos está logo abaixo.</p></noscript>` : ""}
+${ufs.map((u) => `<h2 class="pl-h">${esc(u)}</h2><div class="grade">${porUf.get(u).map(cartaoPolo).join("")}</div>`).join("")}</div></section>${comMapa.length ? scriptMapa : ""}`,
+        jsonld: [orgLd, crumb([["Início", "/"], ["Polos", "/polos/"]]), { "@context": "https://schema.org", "@type": "ItemList", itemListElement: polosSite.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/polos/${p.codigo}/`, name: p.nome })) }],
+    }), { prioridade: "0.7" })
+
+    for (const p of polosSite) {
+        const rota = `/polos/${p.codigo}/`
+        const tel = String(p.site_telefone || "").replace(/\D/g, "")
+        const wa = String(p.site_whatsapp || "").replace(/\D/g, "")
+        const mapaUrl = p.latitude != null && p.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.site_endereco || ""} ${p.cidade} ${p.uf}`.trim())}`
+        const linhas = [
+            p.site_endereco ? `<li><b>Endereço</b><span>${esc(p.site_endereco)}<br>${esc(p.cidade)}/${esc(p.uf)} · <a href="${esc(mapaUrl)}" rel="noopener">Ver no mapa</a></span></li>` : `<li><b>Cidade</b><span>${esc(p.cidade)}/${esc(p.uf)} · <a href="${esc(mapaUrl)}" rel="noopener">Ver no mapa</a></span></li>`,
+            p.site_horario ? `<li><b>Atendimento</b><span>${esc(p.site_horario)}</span></li>` : "",
+            tel ? `<li><b>Telefone</b><span><a href="tel:+55${tel.replace(/^55/, "")}">${esc(p.site_telefone)}</a></span></li>` : "",
+            wa ? `<li><b>WhatsApp</b><span><a href="https://wa.me/${wa.startsWith("55") ? wa : "55" + wa}" rel="noopener">${esc(p.site_whatsapp)}</a></span></li>` : "",
+            p.site_email ? `<li><b>E-mail</b><span><a href="mailto:${esc(p.site_email)}">${esc(p.site_email)}</a></span></li>` : "",
+        ].join("")
+        const cursosMat = cursosTodos.filter((c) => chamaMatricula(c))
+        const lista = cursosMat.length
+            ? `<h2 class="pl-h">Matricule-se neste polo</h2><p class="lead">A matrícula feita por estes links fica registrada no polo ${esc(p.cidade)}.</p><div class="pl-cursos">${cursosMat.map((c) => `<div><span><small>${esc(NIVEL[c.nivel] || "")}</small>${esc(c.nome)}</span><a class="bt p" href="${esc(chamaMatricula(c))}?polo=${encodeURIComponent(p.codigo)}">Matricule-se</a></div>`).join("")}</div>`
+            : `<p style="margin-top:1.6rem"><a class="bt p" href="/cursos/">Ver cursos</a></p>`
+        await escreve(rota, pagina_html({
+            titulo: `${p.nome}: endereço, contato e cursos | FICV`, desc: p.site_descricao || `Conheça o ${p.nome} da Faculdade Internacional Cidade Viva: endereço, contato e cursos de graduação e pós-graduação.`, caminho: rota,
+            corpo: `<section class="sec"><div class="c"><nav class="mig" aria-label="Você está em"><a href="/">Início</a> › <a href="/polos/">Polos</a> › ${esc(p.nome)}</nav><h1 style="margin-top:1rem">${esc(p.nome)}</h1>${p.site_descricao ? `<p class="lead">${esc(p.site_descricao)}</p>` : `<p class="lead">Faculdade Internacional Cidade Viva em ${esc(p.cidade)}/${esc(p.uf)}.</p>`}
+<ul class="pl-info">${linhas}</ul>${lista}</div></section>`,
+            jsonld: [orgLd, crumb([["Início", "/"], ["Polos", "/polos/"], [p.nome, rota]]), { "@context": "https://schema.org", "@type": "EducationalOrganization", name: `${NOME} - ${p.nome}`, url: SITE + rota, parentOrganization: { "@id": SITE + "/#org" },
+                address: { "@type": "PostalAddress", streetAddress: p.site_endereco || undefined, addressLocality: p.cidade, addressRegion: p.uf, addressCountry: "BR" },
+                ...(p.latitude != null && p.longitude != null ? { geo: { "@type": "GeoCoordinates", latitude: Number(p.latitude), longitude: Number(p.longitude) } } : {}),
+                telephone: p.site_telefone || undefined, email: p.site_email || undefined }],
+        }), { prioridade: "0.6" })
+    }
+}
+
 // Redirecionamentos das rotas do site antigo (no domínio final, o ideal é 301 no servidor)
 const ANTIGAS = [["/cursos/graduacao", "/graduacao/"], ["/cursos/pos-graduacao", "/pos-graduacao/"], ["/cursos/cursos-livres", "/cursos-livres/"], ["/cursos/ead", "/graduacao/"], ["/novidades", noticiasTodas.length ? "/noticias/" : "/"], ["/estrutura", "/quem-somos/"], ["/manuais", "/"], ["/contato", "/contato/"], ["/quem-somos", "/quem-somos/"], ["/npj", "/npj/"], ["/politica-de-privacidade", "/politica-de-privacidade/"]]
 for (const [de, para] of ANTIGAS) {
@@ -375,6 +425,7 @@ await writeFile(path.join(OUT, "robots.txt"), NOINDEX ? "User-agent: *\nDisallow
 const llms = [`# ${NOME}`, ``, `> ${cfg.descricao || "Faculdade em João Pessoa/PB com graduação, pós-graduação e cursos livres, com cosmovisão cristã."}`, ``,
     `Mantida pela Fundação Cidade Viva. ${enderecoTxt ? "Endereço: " + enderecoTxt + "." : ""} ${cfg.telefone ? "Telefone: " + cfg.telefone + "." : ""}`, ``,
     ...["graduacao", "pos", "livre"].filter((n) => cursosTodos.some((c) => c.nivel === n)).flatMap((n) => [`## ${NIVEL[n]}`, ...cursosTodos.filter((c) => c.nivel === n).map((c) => `- [${c.nome}](${SITE}/cursos/${c.slug}.md): ${corta(c.resumo, 140)}`), ``]),
+    ...(polosSite.length ? [`## Polos`, ...polosSite.map((p) => `- [${p.nome}](${SITE}/polos/${p.codigo}/): ${p.site_endereco || p.cidade + "/" + p.uf}`), ``] : []),
     `## Institucional`, ...paginasTodas.filter((p) => p.slug).map((p) => `- [${p.titulo}](${SITE}/${p.slug}/)`), ``].join("\n")
 await writeFile(path.join(OUT, "llms.txt"), llms)
 

@@ -6,6 +6,8 @@ export interface Polo {
     ativo: boolean; comissao_tipo: "percentual" | "fixo"; comissao_valor: number; comissao_base: Base; repasse_dias: number; meta_mensal: number | null
     pix_chave: string | null; banco: string | null; agencia: string | null; conta: string | null
     fornecedor_id: number | null; observacoes: string | null
+    publicar_site: boolean; latitude: number | null; longitude: number | null
+    site_endereco: string | null; site_telefone: string | null; site_whatsapp: string | null; site_email: string | null; site_horario: string | null; site_descricao: string | null
 }
 export interface Regra { id?: number; curso_chave: string | null; nivel: "graduacao" | "pos" | "livre" | null; tipo: "percentual" | "fixo"; valor: number; base: Base }
 export interface Comissao {
@@ -41,3 +43,6 @@ export const regraTexto = (tipo: string, valor: number) => (tipo === "fixo" ? `$
 export const copiar = async (t: string) => { try { await navigator.clipboard.writeText(t); return true } catch { return false } }
 export const fmtBytes = (n: number | null) => (n == null ? "" : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 export const urlArquivo = (path: string) => `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/polo-materiais/${path.split("/").map(encodeURIComponent).join("/")}`
+/** Padrão de cadastro: nome "Polo <Cidade>/<UF>" e código do link "<uf>-<cidade>". */
+export const nomePadrao = (cidade: string, uf: string) => (cidade.trim() && uf ? `Polo ${cidade.trim()}/${uf}` : "")
+export const codigoPadrao = (cidade: string, uf: string) => (cidade.trim() && uf ? codigoDe(`${uf}-${cidade}`) : "")
