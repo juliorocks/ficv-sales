@@ -42,7 +42,7 @@ export function AlunosDoCurso({ programaIds, onAbrir, completo }: { programaIds:
     (sit === 'todos' || (sit === 'vigentes' ? a.situacao_id === 1 : (a.situacao ?? 'Sem situação') === sit)) &&
     (cad === 'todos' || (cad === 'ativo' ? a.cad_situacao === 'Ativo' : a.cad_situacao !== 'Ativo')) &&
     (per === 'todos' || periodoDe(a) === per) && (prog === 'todos' || a.programa === prog) &&
-    (!busca || norm(`${a.nome} ${a.cpf ?? ''} ${a.ra ?? ''}`).includes(norm(busca)))), [todos, sit, cad, per, prog, busca])
+    (!busca || norm(`${a.nome} ${a.cpf ?? ''} ${a.ra ?? ''}`).includes(norm(busca)))).sort((x, y) => (y.data_matricula ?? '').localeCompare(x.data_matricula ?? '') || x.nome.localeCompare(y.nome)), [todos, sit, cad, per, prog, busca])
 
   function csv() {
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
