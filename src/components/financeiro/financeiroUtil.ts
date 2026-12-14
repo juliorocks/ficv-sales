@@ -57,3 +57,10 @@ export function baixarCsv(nome: string, linhas: (string | number | null)[][]) {
     a.href = URL.createObjectURL(blob); a.download = nome; a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+
+export interface Saidas {
+    dre: { empresa: Empresa; mes: string; grupo: string; valor: number }[]
+    semanas: { empresa: Empresa; semana: string; valor: number }[]
+    kpis: { empresa: Empresa; pago: number; a_pagar_periodo: number; vencido: number; a_vencer: number; vence_7d: number }[]
+    dia_conta: { empresa: Empresa; dia: string; conta: string; valor: number }[]
+}

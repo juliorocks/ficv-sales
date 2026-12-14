@@ -6,10 +6,11 @@ import { AlertCircle, Building2, ChevronRight, GraduationCap, Layers, Loader2, R
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
+import { ContasPagar } from "./ContasPagar"
 import { Conciliacao, Drilldown, DrillTipo, Dre, FluxoCaixa, Modulos } from "./FinanceiroAbas"
-import { Dados, Detalhe, Empresa, Kpi, Linha, NOME, PERIODOS, Visao, brl, brlCurto, fmtPct, intervalo, mesLabel, pct, soma } from "./financeiroUtil"
+import { Dados, Detalhe, Saidas, Empresa, Kpi, Linha, NOME, PERIODOS, Visao, brl, brlCurto, fmtPct, intervalo, mesLabel, pct, soma } from "./financeiroUtil"
 
-const ABAS = [["geral", "Visão geral"], ["fluxo", "Fluxo de caixa"], ["dre", "DRE"], ["conciliacao", "Conciliação"], ["modulos", "Módulos"]] as const
+const ABAS = [["geral", "Visão geral"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"], ["dre", "DRE"], ["conciliacao", "Conciliação"], ["modulos", "Módulos"]] as const
 
 export function FinanceiroPainel() {
     const [visao, setVisao] = useState<Visao>("consolidado")
@@ -40,6 +41,17 @@ export function FinanceiroPainel() {
         },
         staleTime: 60_000,
         placeholderData: (p) => p,
+    })
+
+    const { data: saidas } = useQuery({
+        queryKey: ["fin-saidas", de, ate],
+        queryFn: async () => {
+            await supabase.auth.getSession()
+            const { data, error } = await withTimeout(supabase.rpc("financeiro_saidas", { p_inicio: de, p_fim: ate }), 30000, "As saídas")
+            if (error) throw error
+            return data as Saidas
+        },
+        staleTime: 30_000,
     })
 
     const empresas: Empresa[] = visao === "consolidado" ? ["faculdade", "escola"] : [visao]
@@ -131,9 +143,10 @@ export function FinanceiroPainel() {
                 ))}
             </div>
 
-            {aba === "fluxo" && <FluxoCaixa det={det} empresas={empresas} />}
-            {aba === "dre" && <Dre det={det} empresas={empresas} />}
-            {aba === "conciliacao" && <Conciliacao det={det} empresas={empresas} />}
+            {aba === "pagar" && <ContasPagar />}
+            {aba === "fluxo" && <FluxoCaixa det={det} empresas={empresas} saidas={saidas} />}
+            {aba === "dre" && <Dre det={det} empresas={empresas} saidas={saidas} />}
+            {aba === "conciliacao" && <Conciliacao det={det} empresas={empresas} saidas={saidas} />}
             {aba === "modulos" && <Modulos />}
 
             {aba === "geral" && (<>

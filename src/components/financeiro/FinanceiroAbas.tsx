@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react"
 import { createPortal } from "react-dom"
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, X } from "lucide-react"
-import { Detalhe, Empresa, NOME, baixarCsv, brl, brlCurto, dataBr, fmtPct, mesLabel, pct } from "./financeiroUtil"
+import { Detalhe, Empresa, Saidas, NOME, baixarCsv, brl, brlCurto, dataBr, fmtPct, mesLabel, pct } from "./financeiroUtil"
 
 const TIP = { background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12 }
 const eixo = { fontSize: 11, fill: "var(--text-muted)" }
@@ -187,9 +187,21 @@ function Semanas({ det, dentro }: { det: Detalhe; dentro: Dentro }) {
     )
 }
 
-export function FluxoCaixa({ det, empresas }: { det: Detalhe | undefined; empresas: Empresa[] }) {
+export function FluxoCaixa({ det, empresas, saidas }: { det: Detalhe | undefined; empresas: Empresa[]; saidas?: Saidas }) {
     if (!det) return <p className="text-sm text-[var(--text-muted)]">Carregando…</p>
-    const { linhas, taxa } = calcSemanas(det, empresas)
+    const base = calcSemanas(det, empresas)
+    const taxa = base.taxa
+    const sai = new Map<string, number>()
+    for (const x of (saidas?.semanas ?? []).filter((y) => empresas.includes(y.empresa))) sai.set(x.semana, (sai.get(x.semana) ?? 0) + Number(x.valor))
+    const semanas = [...new Set([...base.linhas.map((l) => l.semana), ...sai.keys()])].sort()
+    let accE = 0, accS = 0
+    const linhas = semanas.map((sm) => {
+        const l = base.linhas.find((x) => x.semana === sm) ?? { semana: sm, face: 0, liquido: 0, provavel: 0, qtd: 0 }
+        const saida = sai.get(sm) ?? 0
+        accE += l.provavel; accS += saida
+        return { ...l, nome: dataBr(sm).slice(0, 5), acumulado: accE, saida, saldo: accE - accS }
+    })
+    const totSai = linhas.reduce((s, x) => s + x.saida, 0)
     const totFace = linhas.reduce((s, x) => s + x.face, 0), totProv = linhas.reduce((s, x) => s + x.provavel, 0)
     return (
         <div className="space-y-4">
@@ -205,19 +217,20 @@ export function FluxoCaixa({ det, empresas }: { det: Detalhe | undefined; empres
                         <XAxis dataKey="nome" tick={eixo} axisLine={false} tickLine={false} /><YAxis tickFormatter={brlCurto} width={78} tick={eixo} axisLine={false} tickLine={false} />
                         <Tooltip formatter={(v: number, n: string) => [brl(v), n]} labelFormatter={(l) => `Semana de ${l}`} contentStyle={TIP} /><Legend wrapperStyle={{ fontSize: 12 }} />
                         <Bar dataKey="face" name="A vencer (tabela)" fill="#64748b" radius={[4, 4, 0, 0]} /><Bar dataKey="provavel" name="Entrada provável" fill="#10b981" radius={[4, 4, 0, 0]} />
-                        <Line dataKey="acumulado" name="Provável acumulado" stroke="#f59e0b" strokeWidth={2} dot={false} /></ComposedChart></ResponsiveContainer></div>
+                        <Bar dataKey="saida" name="Saídas (contas a pagar)" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                        <Line dataKey="saldo" name="Saldo projetado acumulado" stroke="#f59e0b" strokeWidth={2} dot={false} /></ComposedChart></ResponsiveContainer></div>
             </div>
-            <div className="glass-card p-5"><div className="mb-1 flex items-center gap-2"><h3 className="text-sm font-semibold">Saídas</h3><Selo tom="modelo">Falta contas a pagar</Selo></div>
-                <p className="text-sm text-[var(--text-muted)]">Com o Contas a Pagar no sistema (despesas, folha, encargos, repasse à Fundação), esta tela passa a mostrar o saldo projetado semana a semana: entradas menos saídas, por empresa e consolidado.</p></div>
+            <div className="glass-card p-5"><div className="mb-1 flex items-center gap-2"><h3 className="text-sm font-semibold">Saídas</h3><Selo tom="ok">Contas a pagar</Selo></div>
+                <p className="text-sm text-[var(--text-muted)]">{totSai > 0 ? `Saídas previstas nas próximas 12 semanas (parcelas pendentes, vencidas entram na semana atual): ${brl(totSai)}. O saldo projetado é a entrada provável acumulada menos as saídas acumuladas, sem considerar o saldo inicial das contas.` : "Nenhuma conta a pagar pendente nas próximas 12 semanas. Lance as contas na aba Contas a pagar e elas aparecem aqui."}</p></div>
         </div>
     )
 }
 
 // ---------------------------------------------------------------- DRE
-export function Dre({ det, empresas }: { det: Detalhe | undefined; empresas: Empresa[] }) {
+export function Dre({ det, empresas, saidas }: { det: Detalhe | undefined; empresas: Empresa[]; saidas?: Saidas }) {
     const t = useMemo(() => {
         if (!det) return null
-        const meses = [...new Set(det.dre.filter((x) => empresas.includes(x.empresa)).map((x) => x.mes))].sort()
+        const meses = [...new Set([...det.dre.filter((x) => empresas.includes(x.empresa)).map((x) => x.mes), ...(saidas?.dre ?? []).filter((x) => empresas.includes(x.empresa)).map((x) => x.mes)])].sort()
         const val = (mes: string, f: (x: Detalhe["dre"][number]) => number, grupo?: string) =>
             det.dre.filter((x) => empresas.includes(x.empresa) && x.mes === mes && (!grupo || x.grupo === grupo)).reduce((s, x) => s + f(x), 0)
         const GRUPOS = ["Mensalidades", "Matrículas", "Acordos", "Outras receitas"]
@@ -239,11 +252,17 @@ export function Dre({ det, empresas }: { det: Detalhe | undefined; empresas: Emp
     }, [det, empresas])
     if (!det || !t) return <p className="text-sm text-[var(--text-muted)]">Carregando…</p>
     const csv = () => baixarCsv("dre.csv", [["Linha", ...t.meses.map(mesLabel), "Total"], ...t.linhas.map((l) => [l.nome.trim(), ...l.v.map((x) => Math.round(x)), Math.round(l.v.reduce((a, b) => a + b, 0))])])
-    const DESPESAS = ["Pessoal e encargos", "Corpo docente e pedagógico", "Administrativo e utilidades", "Tarifas e taxas (Pix, boleto, cartão)", "Tributos e impostos", "Repasse à Fundação"]
+    const FIXAS = ["Pessoal e encargos", "Corpo docente e pedagógico", "Administrativo e utilidades", "Tarifas e taxas (Pix, boleto, cartão)", "Tributos e impostos", "Repasse à Fundação"]
+    const sd = (saidas?.dre ?? []).filter((x) => empresas.includes(x.empresa))
+    const DESPESAS = [...FIXAS, ...[...new Set(sd.map((x) => x.grupo))].filter((g) => !FIXAS.includes(g)).sort()]
+    const despMes = (m: string, g?: string) => sd.filter((x) => x.mes.slice(0, 7) === m.slice(0, 7) && (!g || x.grupo === g)).reduce((a, x) => a + Number(x.valor), 0)
+    const temDesp = sd.length > 0
+    const receitaLiq = (m: string) => t.linhas.find((l) => l.nome.startsWith("Receita líquida de competência"))?.v[t.meses.indexOf(m)] ?? 0
+    const totDesp = t.meses.reduce((a, m) => a + despMes(m), 0), totRes = t.meses.reduce((a, m) => a + receitaLiq(m) - despMes(m), 0)
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2"><Selo tom="ok">Receita: dado real</Selo><Selo tom="modelo">Despesas: a integrar</Selo><span className="text-sm text-[var(--text-muted)]">DRE gerencial por competência (mês do vencimento). Da tabela até o caixa, cada degrau explica a diferença.</span></div>
+                <div className="flex flex-wrap items-center gap-2"><Selo tom="ok">Receita: dado real</Selo><Selo tom="ok">Despesas: contas a pagar</Selo><span className="text-sm text-[var(--text-muted)]">DRE gerencial por competência (mês do vencimento). Da tabela até o caixa, cada degrau explica a diferença.</span></div>
                 <button type="button" onClick={csv} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1 text-xs hover:bg-[var(--bg-card-hover)]"><Download className="h-3.5 w-3.5" /> CSV</button>
             </div>
             <div className="glass-card overflow-x-auto p-4">
@@ -256,9 +275,10 @@ export function Dre({ det, empresas }: { det: Detalhe | undefined; empresas: Emp
                                 {l.v.map((x, i) => <td key={i} className={`px-2 text-right ${x < 0 ? "text-red-500" : ""}`}>{brlCurto(x)}</td>)}
                                 <td className={`px-2 text-right ${l.v.reduce((a, b) => a + b, 0) < 0 ? "text-red-500" : ""}`}>{brlCurto(l.v.reduce((a, b) => a + b, 0))}</td>
                             </tr>))}
-                        <tr><td colSpan={t.meses.length + 2} className="px-2 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Despesas (modelo, entram com o Contas a Pagar)</td></tr>
-                        {DESPESAS.map((d) => <tr key={d} className="border-b border-[var(--border)]/40 text-[var(--text-muted)]"><td className="px-2 py-1.5">(−) {d}</td>{t.meses.map((m) => <td key={m} className="px-2 text-right">—</td>)}<td className="px-2 text-right">—</td></tr>)}
-                        <tr className="bg-[var(--bg-card-hover)] font-semibold text-[var(--text-muted)]"><td className="px-2 py-2">Resultado operacional</td>{t.meses.map((m) => <td key={m} className="px-2 text-right">—</td>)}<td className="px-2 text-right">—</td></tr>
+                        <tr><td colSpan={t.meses.length + 2} className="px-2 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Despesas (contas a pagar, por competência){temDesp ? "" : ": nenhuma lançada no período"}</td></tr>
+                        {DESPESAS.map((d) => { const tot = t.meses.reduce((a, m) => a + despMes(m, d), 0); return <tr key={d} className={`border-b border-[var(--border)]/40 ${tot ? "" : "text-[var(--text-muted)]"}`}><td className="px-2 py-1.5">(−) {d}</td>{t.meses.map((m) => { const x = despMes(m, d); return <td key={m} className="px-2 text-right text-red-500">{x ? brlCurto(-x) : "—"}</td> })}<td className="px-2 text-right text-red-500">{tot ? brlCurto(-tot) : "—"}</td></tr> })}
+                        <tr className="bg-[var(--bg-card-hover)] font-semibold"><td className="px-2 py-2">Total de despesas</td>{t.meses.map((m) => <td key={m} className="px-2 text-right text-red-500">{despMes(m) ? brlCurto(-despMes(m)) : "—"}</td>)}<td className="px-2 text-right text-red-500">{totDesp ? brlCurto(-totDesp) : "—"}</td></tr>
+                        <tr className="bg-[var(--bg-card-hover)] font-semibold"><td className="px-2 py-2">Resultado operacional (receita líquida de competência − despesas)</td>{t.meses.map((m) => { const x = receitaLiq(m) - despMes(m); return <td key={m} className={`px-2 text-right ${x < 0 ? "text-red-500" : ""}`}>{brlCurto(x)}</td> })}<td className={`px-2 text-right ${totRes < 0 ? "text-red-500" : ""}`}>{brlCurto(totRes)}</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -268,7 +288,7 @@ export function Dre({ det, empresas }: { det: Detalhe | undefined; empresas: Emp
 }
 
 // ---------------------------------------------------------------- conciliação
-export function Conciliacao({ det, empresas }: { det: Detalhe | undefined; empresas: Empresa[] }) {
+export function Conciliacao({ det, empresas, saidas }: { det: Detalhe | undefined; empresas: Empresa[]; saidas?: Saidas }) {
     const t = useMemo(() => {
         if (!det) return null
         const l = det.dia_conta.filter((x) => empresas.includes(x.empresa))
@@ -303,6 +323,16 @@ export function Conciliacao({ det, empresas }: { det: Detalhe | undefined; empre
                     <button type="button" disabled className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)]"><FileSpreadsheet className="h-3.5 w-3.5" /> Outros bancos (OFX) e SpontePay · depois</button>
                 </div>
             </section>
+            <section className="glass-card overflow-x-auto p-5">
+                <div className="mb-1 flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Saídas por conta e dia: o que o extrato deveria mostrar de débito</h3><Selo tom="ok">Contas a pagar</Selo></div>
+                {(() => {
+                    const sl = (saidas?.dia_conta ?? []).filter((x) => empresas.includes(x.empresa))
+                    if (!sl.length) return <p className="text-sm text-[var(--text-muted)]">Nenhuma parcela de contas a pagar marcada como paga no período.</p>
+                    const m = new Map<string, number>(); sl.forEach((x) => m.set(`${x.dia}|${x.conta}`, (m.get(`${x.dia}|${x.conta}`) ?? 0) + Number(x.valor)))
+                    return <table className="w-full min-w-[480px] text-sm"><thead><tr className="border-b border-[var(--border)]"><Th>Dia</Th><Th>Conta debitada</Th><Th d>Valor pago</Th></tr></thead>
+                        <tbody className="tabular-nums">{[...m.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30).map(([k, v]) => { const [d, c] = k.split("|"); return <tr key={k} className="border-b border-[var(--border)]/50"><td className="px-2 py-1.5">{dataBr(d)}</td><td className="px-2">{c}</td><td className="px-2 text-right font-medium text-red-500">{brl(v)}</td></tr> })}</tbody></table>
+                })()}
+            </section>
             <section className="glass-card p-5">
                 <div className="mb-3 flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Verificações automáticas</h3><Selo tom="ok">Dado real</Selo><span className="text-xs text-[var(--text-muted)]">no período escolhido</span></div>
                 <ul className="divide-y divide-[var(--border)]">{checks.map((c) => (
@@ -325,12 +355,12 @@ export function Conciliacao({ det, empresas }: { det: Detalhe | undefined; empre
 
 // ---------------------------------------------------------------- módulos
 const MODULOS: { n: string; d: string; s: "Nesta tela" | "Parcial" | "Planejado" }[] = [
-    { n: "DRE gerencial", d: "Resultado por empresa e consolidado, por competência. Receita já real; despesas entram com o Contas a Pagar.", s: "Nesta tela" },
+    { n: "DRE gerencial", d: "Resultado por empresa e consolidado, por competência. Receita do Sponte; despesas do Contas a Pagar.", s: "Nesta tela" },
     { n: "Fluxo de caixa", d: "Entradas prováveis das próximas semanas e, depois, saldo projetado com as saídas.", s: "Nesta tela" },
     { n: "Conciliação bancária", d: "Matrículas: dados direto da Stone contra as baixas. Mensalidades: extrato do banco. Fila de divergências e fechamento do dia.", s: "Parcial" },
     { n: "Conciliação de cartão e SpontePay", d: "Vendas e repasses da Stone contra as parcelas de matrícula, com as taxas; SpontePay em seguida.", s: "Planejado" },
     { n: "Notas fiscais (NFS-e)", d: "Emissão por competência, fila com reenvio, rejeições e envio ao aluno e ao Portal.", s: "Planejado" },
-    { n: "Contas a pagar", d: "Agenda do dia, aprovação por alçada, DDA, cartões corporativos e comprovantes.", s: "Planejado" },
+    { n: "Contas a pagar", d: "Lançamento, parcelas, baixa e comprovantes já na aba Contas a pagar. Falta: aprovação por alçada, DDA, cartões corporativos, folha e repasse automáticos.", s: "Nesta tela" },
     { n: "Repasses e Fundação", d: "Transferências entre as empresas sem virar receita ou despesa, e pagamentos centralizados.", s: "Planejado" },
     { n: "Créditos, devoluções e estornos", d: "Pagamento em duplicidade vira crédito do aluno; devolução total ou parcial com multa retida.", s: "Planejado" },
     { n: "Cupons e regras de desconto", d: "Valor ou %, validade, limite de uso, curso, aprovação e um único desconto por aluno.", s: "Planejado" },
