@@ -407,9 +407,8 @@ ${ufs.map((u) => `<h2 class="pl-h" data-uf="${esc(u)}">${esc(NOME_UF[u] || u)} <
             wa ? `<a class="bt p g" href="https://wa.me/${wa.startsWith("55") ? wa : "55" + wa}?text=${encodeURIComponent("Olá! Quero saber mais sobre os cursos do " + p.nome)}" rel="noopener">Falar no WhatsApp</a>` : "",
             tel ? `<a class="bt ${wa ? "s" : "p"} g" href="tel:+55${tel.replace(/^55/, "")}">Ligar para o polo</a>` : "",
             p.site_email ? `<a class="bt s g" href="mailto:${esc(p.site_email)}">Enviar e-mail</a>` : "",
-            `<a class="bt s g" href="${esc(mapaUrl)}" rel="noopener">Ver no mapa</a>`,
         ].join("")
-        const fatosPolo = [["Cidade", `${p.cidade}/${p.uf}`], p.site_horario && ["Atendimento", p.site_horario]].filter(Boolean)
+        const fatosPolo = [["Cidade", `${p.cidade}/${p.uf}`], p.site_endereco && ["Endereço", p.site_endereco], p.site_horario && ["Atendimento", p.site_horario]].filter(Boolean)
         const capa = await media(p.site_capa_path, "polo-materiais")
         await escreve(rota, pagina_html({
             titulo: `${p.nome}: endereço, contato e cursos | FICV`, desc: p.site_descricao || `Conheça o ${p.nome} da Faculdade Internacional Cidade Viva: endereço, contato e cursos de graduação e pós-graduação.`, caminho: rota, og: capa || undefined,
