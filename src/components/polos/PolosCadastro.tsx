@@ -156,7 +156,7 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
             await supabase.from("polo_regras").delete().eq("polo_id", pid)
             const rs = regras.filter((r) => r.curso_chave || r.nivel).map((r) => ({ polo_id: pid, curso_chave: r.curso_chave || null, nivel: r.curso_chave ? null : r.nivel, tipo: r.tipo, valor: Number(r.valor) || 0, base: r.base }))
             if (rs.length) { const { error: e2 } = await supabase.from("polo_regras").insert(rs); if (e2) throw e2 }
-            if (inicial.site_capa_path && inicial.site_capa_path !== (f.site_capa_path ?? null)) await supabase.storage.from("polo-materiais").remove([inicial.site_capa_path])
+            if (inicial.site_capa_path && !/^https?:/.test(inicial.site_capa_path) && inicial.site_capa_path !== (f.site_capa_path ?? null)) await supabase.storage.from("polo-materiais").remove([inicial.site_capa_path])
             showSuccess("Polo salvo")
             onSaved(); onClose()
         } catch (e) { showError((e as Error).message) } finally { setSalvando(false) }
@@ -206,10 +206,11 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
                 <div className="sm:col-span-2">
                     <Rot>Foto da cidade (fundo do cabeçalho da página do polo)</Rot>
                     <input ref={capaRef} type="file" accept="image/*" className="hidden" onChange={(e) => { enviarCapa(e.target.files?.[0]); e.target.value = "" }} />
-                    {f.site_capa_path && <img src={urlArquivo(f.site_capa_path)} alt="" className="mb-2 h-32 w-full rounded-xl object-cover" />}
+                    {f.site_capa_path && <img src={/^https?:/.test(f.site_capa_path) ? f.site_capa_path : urlArquivo(f.site_capa_path)} alt="" className="mb-2 h-32 w-full rounded-xl object-cover" />}
                     <div className="flex items-center gap-2">
                         <Btn variant="outline" size="sm" disabled={enviandoCapa} onClick={() => capaRef.current?.click()}><ImagePlus className="mr-1 inline h-3.5 w-3.5" />{enviandoCapa ? "Enviando…" : f.site_capa_path ? "Trocar foto" : "Escolher foto"}</Btn>
                         {f.site_capa_path && <button type="button" className="text-sm text-red-500" onClick={() => set("site_capa_path", null)}>Remover</button>}
+                        <Inp className="min-w-[16rem] flex-1" placeholder="…ou cole o link da foto (https://…)" value={/^https?:/.test(f.site_capa_path ?? "") ? (f.site_capa_path ?? "") : ""} onChange={(e) => set("site_capa_path", e.target.value.trim() || null)} />
                         <span className="text-xs text-[var(--text-muted)]">Foto larga (paisagem, 1920 px ou mais) de um ponto conhecido da cidade. Ela fica escurecida atrás do texto.</span>
                     </div>
                 </div>
