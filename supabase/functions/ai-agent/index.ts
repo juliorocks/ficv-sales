@@ -340,6 +340,15 @@ Quando handoff=true, não precisa mencionar consultor/horário em nenhum item de
         let handoff = !!json.handoff;
         let reason: string | null = json.handoff_reason ?? null;
         const turns = (session?.ai_turns ?? 0) + 1;
+        // Rede de segurança: a IA promete confirmar com a equipe mas esquece handoff=true (caso
+        // Nathália 14/12); sem isso o lead fica esperando em IA Atendendo. Só em texto de resposta.
+        if (!handoff && leadId && !json.aluno_atual) {
+            const txt = (Array.isArray(json.replies) ? json.replies.join(" ") : String(json.reply ?? "")).toLowerCase();
+            if (/(vou|vamos|irei|preciso)\s+(precisar\s+)?(confirmar|verificar|checar|consultar|alinhar)[^.!?]{0,40}(consultor|time|equipe|comercial|setor)|(encaminhar|repassar)[^.!?]{0,60}(consultor|time|equipe|comercial)|n[ãa]o (est[ãa]o|est[áa]|consta)[^.!?]{0,20}na base[^.!?]{0,80}(confirmar|consultor|time|equipe)/.test(txt)) {
+                handoff = true;
+                reason = "IA prometeu confirmar com a equipe comercial";
+            }
+        }
         if (!handoff && leadId && turns >= s.max_ai_turns) {
             handoff = true;
             reason = `Limite de ${s.max_ai_turns} respostas da IA atingido`;
