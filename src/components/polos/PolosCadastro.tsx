@@ -1,15 +1,17 @@
 import { useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Copy, ExternalLink, Link2, Loader2, Plus, Search, Trash2 } from "lucide-react"
+import { ArrowLeft, Copy, ExternalLink, Link2, Loader2, Plus, Search, Trash2 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
 import { showError, showSuccess } from "@/utils/toast"
 import { Modal, Rot } from "@/components/ava-admin/ui"
 import { Btn, CAMPO, Inp } from "@/components/cpa/cpaUi"
+import { UF_PATH } from "./ufPaths"
 import { PoloAcessos } from "./PoloAcessos"
 import { BASES, NIVEIS, Polo, Regra, codigoDe, codigoPadrao, nomePadrao, copiar, linkMatricula, linkPainelPolo, regraTexto } from "./polosUtil"
 
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
+const NOME_UF: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" }
 const VAZIO: Partial<Polo> = { codigo: "", nome: "", publicar_site: true, empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 30, comissao_base: "matricula", repasse_dias: 30 }
 
 export function PolosCadastro() {
@@ -17,6 +19,7 @@ export function PolosCadastro() {
     const [busca, setBusca] = useState("")
     const [filtro, setFiltro] = useState<"ativos" | "todos" | "inativos">("ativos")
     const [edit, setEdit] = useState<Partial<Polo> | null>(null)
+    const [ufAberta, setUfAberta] = useState<string | null>(null)
     const { data: polos, isLoading } = useQuery({
         queryKey: ["polos-lista"],
         queryFn: async () => {
@@ -38,10 +41,29 @@ export function PolosCadastro() {
                 <Btn onClick={() => setEdit({ ...VAZIO })}><Plus className="mr-1 inline h-4 w-4" />Novo polo</Btn>
             </div>
             {isLoading ? <div className="glass-card flex items-center gap-2 p-6 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div> : (
+                !busca && !ufAberta ? (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {porUf.map(([uf, itens]) => (
+                            <button key={uf} type="button" onClick={() => setUfAberta(uf)} className="glass-card flex items-center gap-4 p-4 text-left transition hover:ring-2 hover:ring-primary/40">
+                                <svg viewBox="0 0 100 100" className="h-20 w-20 shrink-0" aria-hidden="true">{UF_PATH[uf] ? <path d={UF_PATH[uf]} className="fill-primary/25 stroke-primary" strokeWidth="1.5" strokeLinejoin="round" /> : <circle cx="50" cy="50" r="30" className="fill-primary/20" />}</svg>
+                                <div className="min-w-0">
+                                    <p className="text-2xl font-bold text-[var(--text-main)]">{uf}</p>
+                                    <p className="truncate text-xs text-[var(--text-muted)]">{NOME_UF[uf] ?? ""}</p>
+                                    <p className="mt-1 text-sm text-[var(--text-main)]"><b>{itens.length}</b> {itens.length === 1 ? "polo" : "polos"}</p>
+                                    <p className="truncate text-xs text-[var(--text-muted)]">{itens.map((p) => p.cidade).filter(Boolean).join(", ")}</p>
+                                </div>
+                            </button>
+                        ))}
+                        {!porUf.length && <div className="glass-card col-span-full p-8 text-center text-sm text-[var(--text-muted)]">Nenhum polo por aqui.</div>}
+                    </div>
+                ) : (
                 <div className="space-y-5">
-                    {porUf.map(([uf, itens]) => (
+                    {ufAberta && !busca && (
+                        <button type="button" onClick={() => setUfAberta(null)} className="inline-flex items-center gap-2 text-sm font-medium text-primary"><ArrowLeft className="h-4 w-4" />Todos os estados</button>
+                    )}
+                    {porUf.filter(([uf]) => busca || uf === ufAberta).map(([uf, itens]) => (
                         <div key={uf}>
-                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{uf} · {itens.length} {itens.length === 1 ? "polo" : "polos"}</p>
+                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{NOME_UF[uf] ? `${NOME_UF[uf]} (${uf})` : uf} · {itens.length} {itens.length === 1 ? "polo" : "polos"}</p>
                             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {itens.map((p) => (
                         <div key={p.id} className={`glass-card p-4 ${p.ativo ? "" : "opacity-60"}`}>
@@ -62,6 +84,7 @@ export function PolosCadastro() {
                     ))}
                     {!lista.length && <div className="glass-card p-8 text-center text-sm text-[var(--text-muted)]">Nenhum polo por aqui.</div>}
                 </div>
+                )
             )}
             {edit && <PoloForm inicial={edit} onClose={() => setEdit(null)} onSaved={() => { qc.invalidateQueries({ queryKey: ["polos-lista"] }); qc.invalidateQueries({ queryKey: ["polos-dashboard"] }) }} />}
         </div>
