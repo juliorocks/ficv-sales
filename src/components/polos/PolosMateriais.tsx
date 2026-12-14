@@ -92,9 +92,18 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
     const set = (k: keyof Material, v: unknown) => setF((x) => ({ ...x, [k]: v }))
     const salvar = async () => {
         const multi = !editando && f.tipo === "arquivo"
-        if (!multi && !f.titulo?.trim()) return showError("Dê um título ao material.")
+        const soLinks = !editando && f.tipo === "link"
+        if (!multi && !f.titulo?.trim() && !soLinks) return showError("Dê um título ao material.")
         if (multi && !arqs.length) return showError("Escolha ao menos um arquivo.")
-        if (f.tipo === "link" && !/^https?:\/\//.test(f.url ?? "")) return showError("O link precisa começar com https://")
+        if (f.tipo === "link" && editando && !/^https?:\/\//.test(f.url ?? "")) return showError("O link precisa começar com https://")
+        const links = !editando && f.tipo === "link"
+            ? (f.url ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf("|"); return i > 0 && /^https?:\/\//.test(l.slice(i + 1).trim()) ? { nome: l.slice(0, i).trim(), url: l.slice(i + 1).trim() } : { nome: "", url: l } })
+            : []
+        if (!editando && f.tipo === "link") {
+            if (!links.length) return showError("Cole ao menos um link.")
+            const ruim = links.find((l) => !/^https?:\/\/\S+$/.test(l.url))
+            if (ruim) return showError(`Link inválido (precisa começar com https://): ${ruim.url}`)
+        }
         if (f.tipo === "arquivo" && editando && !arq && !f.arquivo_path) return showError("Escolha o arquivo.")
         setOcupado(true); setFeitos(0)
         try {
@@ -124,6 +133,14 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
                 if (falhas.length) { showError(`Não enviados: ${falhas.join("; ")}`); if (falhas.length < arqs.length) onOk(); return }
                 showSuccess(arqs.length === 1 ? "Material salvo" : `${arqs.length} materiais enviados`); onOk(); return
             }
+            if (soLinks) {
+                const hostDe = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "") } catch { return u } }
+                const linhas = links.map((l) => ({ ...comum, titulo: l.nome ? (f.titulo?.trim() && links.length > 1 ? `${f.titulo.trim()} · ${l.nome}` : l.nome) : f.titulo?.trim() && links.length === 1 ? f.titulo.trim() : f.titulo?.trim() ? `${f.titulo.trim()} · ${hostDe(l.url)}` : hostDe(l.url), url: l.url }))
+                const { data, error } = await withTimeout(supabase.from("polo_materiais").insert(linhas).select("id"), 20000, "Salvar")
+                if (error) throw error
+                if (!data?.length) throw new Error("Não foi possível salvar (sessão expirada?). Entre de novo.")
+                showSuccess(linhas.length === 1 ? "Material salvo" : `${linhas.length} links salvos`); onOk(); return
+            }
             const row: Record<string, unknown> = { ...comum, titulo: f.titulo!.trim(), url: f.tipo === "link" ? f.url : null }
             if (f.tipo === "link") Object.assign(row, { arquivo_path: null, nome_arquivo: null, mime: null, tamanho: null })
             let antigo: string | null = null
@@ -138,7 +155,7 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
     }
     return (
         <Modal titulo={f.id ? "Editar material" : "Novo material"} onClose={onClose} largura="max-w-2xl">
-            <Rot>{!editando && f.tipo === "arquivo" ? "Título (opcional: sem ele, usa o nome de cada arquivo)" : "Título"}</Rot><Inp placeholder="Ex.: Arte da campanha de matrículas 2027.1" value={f.titulo ?? ""} onChange={(e) => set("titulo", e.target.value)} />
+            <Rot>{!editando ? "Título (opcional: sem ele, usa o nome do arquivo ou do link)" : "Título"}</Rot><Inp placeholder="Ex.: Arte da campanha de matrículas 2027.1" value={f.titulo ?? ""} onChange={(e) => set("titulo", e.target.value)} />
             <Rot>Descrição</Rot><textarea className={CAMPO} rows={3} placeholder="Para que serve e como usar" value={f.descricao ?? ""} onChange={(e) => set("descricao", e.target.value)} />
             <div className="grid gap-3 sm:grid-cols-2">
                 <div><Rot>Categoria</Rot><select className={CAMPO} value={f.categoria} onChange={(e) => set("categoria", e.target.value)}>{CATEGORIAS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
@@ -150,7 +167,12 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
             </div>
             <Rot>Conteúdo</Rot>
             <div className="mb-2 flex gap-2">{(["arquivo", "link"] as const).map((t) => <button key={t} type="button" onClick={() => set("tipo", t)} className={`rounded-full px-3 py-1 text-sm ${f.tipo === t ? "bg-primary text-white" : "bg-[var(--bg-card)] ring-1 ring-[var(--border)]"}`}>{t === "arquivo" ? "Arquivo" : "Link"}</button>)}</div>
-            {f.tipo === "link" ? <Inp placeholder="https://..." value={f.url ?? ""} onChange={(e) => set("url", e.target.value)} /> : (
+            {f.tipo === "link" ? (editando ? <Inp placeholder="https://..." value={f.url ?? ""} onChange={(e) => set("url", e.target.value)} /> : (
+                <div>
+                    <textarea className={CAMPO} rows={4} placeholder={"Cole um ou vários links, um por linha.\nPara dar nome: Nome do material | https://..."} value={f.url ?? ""} onChange={(e) => set("url", e.target.value)} />
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">Drive, YouTube, Canva, Instagram, site… qualquer endereço que comece com https://. Cada linha vira um material.</p>
+                </div>
+            )) : (
                 <div>
                     <input ref={ref} type="file" multiple={!editando} accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp4,.mov,.webm,.mp3,.zip,.txt,.csv" className="hidden" onChange={(e) => { addArqs(e.target.files); e.target.value = "" }} />
                     <div onDragOver={(e) => { e.preventDefault(); setArrasto(true) }} onDragLeave={() => setArrasto(false)} onDrop={(e) => { e.preventDefault(); setArrasto(false); addArqs(e.dataTransfer.files) }}
