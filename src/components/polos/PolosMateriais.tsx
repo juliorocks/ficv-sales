@@ -7,6 +7,8 @@ import { withTimeout } from "@/utils/withTimeout"
 import { showError, showSuccess } from "@/utils/toast"
 import { Modal, Rot } from "@/components/ava-admin/ui"
 import { Btn, CAMPO, Inp } from "@/components/cpa/cpaUi"
+import { Miniatura } from "./Miniatura"
+import { gerarMiniatura } from "./miniaturas"
 import { CATEGORIAS, Material, Polo, dataBr, fmtBytes, urlArquivo } from "./polosUtil"
 
 const MAX_MB = 100
@@ -31,12 +33,33 @@ export function PolosMateriais() {
     })
     const itens = (lista ?? []).filter((m) => (cat === "todas" || m.categoria === cat) && (!q || `${m.titulo} ${m.descricao ?? ""}`.toLowerCase().includes(q.toLowerCase())))
     const poloNome = (id: string | null) => (id ? (polos ?? []).find((p) => p.id === id)?.nome ?? "Polo" : "Todos os polos")
+    const [gerando, setGerando] = useState("")
+    const faltam = (lista ?? []).filter((m) => m.tipo === "arquivo" && m.arquivo_path && !m.miniatura_path && /\.(pdf|png|jpe?g|gif|webp|mp4|mov|webm)$/i.test(m.nome_arquivo ?? ""))
+    const gerarFaltantes = async () => {
+        let ok = 0
+        await supabase.auth.getSession()
+        for (const [i, m] of faltam.entries()) {
+            setGerando(`${i + 1}/${faltam.length}`)
+            try {
+                const r = await fetch(urlArquivo(m.arquivo_path!)); if (!r.ok) continue
+                const mini = await gerarMiniatura(await r.blob(), m.mime, m.nome_arquivo ?? "")
+                if (!mini) continue
+                const mp = m.arquivo_path!.replace(/[^/]+$/, `mini-${crypto.randomUUID()}.jpg`)
+                const up = await supabase.storage.from("polo-materiais").upload(mp, mini, { contentType: "image/jpeg" })
+                if (up.error) continue
+                const { data } = await supabase.from("polo_materiais").update({ miniatura_path: mp }).eq("id", m.id).select("id")
+                if (data?.length) ok++
+            } catch { /* segue para o próximo */ }
+        }
+        setGerando(""); showSuccess(`${ok} miniatura(s) gerada(s)`); qc.invalidateQueries({ queryKey: ["polo-materiais"] })
+    }
     const remover = async (m: Material) => {
         if (!window.confirm(`Excluir "${m.titulo}"?`)) return
         await supabase.auth.getSession()
         const { error } = await supabase.from("polo_materiais").delete().eq("id", m.id)
         if (error) return showError(error.message)
-        if (m.arquivo_path) await supabase.storage.from("polo-materiais").remove([m.arquivo_path])
+        const rm = [m.arquivo_path, m.miniatura_path].filter(Boolean) as string[]
+        if (rm.length) await supabase.storage.from("polo-materiais").remove(rm)
         showSuccess("Material excluído"); qc.invalidateQueries({ queryKey: ["polo-materiais"] })
     }
 
@@ -45,12 +68,14 @@ export function PolosMateriais() {
             <div className="flex flex-wrap items-center gap-2">
                 {[["todas", "Todos"], ...CATEGORIAS].map(([k, n]) => <button key={k} type="button" onClick={() => setCat(k)} className={`rounded-full px-3 py-1.5 text-sm ${cat === k ? "bg-primary text-white" : "bg-[var(--bg-card)] ring-1 ring-[var(--border)] text-[var(--text-main)]"}`}>{n}</button>)}
                 <Inp className="!w-56" placeholder="Buscar material" value={q} onChange={(e) => setQ(e.target.value)} />
-                <Btn size="sm" className="ml-auto" onClick={() => setEdit(vazio())}><Plus className="mr-1 inline h-3.5 w-3.5" />Novo material</Btn>
+                {faltam.length > 0 && <Btn size="sm" variant="outline" className="ml-auto" disabled={!!gerando} onClick={gerarFaltantes}>{gerando ? `Gerando ${gerando}…` : `Gerar miniaturas (${faltam.length})`}</Btn>}
+                <Btn size="sm" className={faltam.length ? "" : "ml-auto"} onClick={() => setEdit(vazio())}><Plus className="mr-1 inline h-3.5 w-3.5" />Novo material</Btn>
             </div>
             {isLoading && <Loader2 className="mx-auto h-5 w-5 animate-spin" />}
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {itens.map((m) => (
-                    <div key={m.id} className="glass-card flex flex-col gap-2 p-4">
+                    <div key={m.id} className="glass-card flex flex-col gap-2 overflow-hidden p-4">
+                        <a href={m.tipo === "arquivo" && m.arquivo_path ? urlArquivo(m.arquivo_path) : m.url ?? "#"} target="_blank" rel="noreferrer" aria-label={`Abrir ${m.titulo}`}><Miniatura m={m} className="-mx-4 -mt-4 mb-1 h-36" /></a>
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0"><p className="truncate font-semibold text-[var(--text-main)]">{m.destaque && <Star className="mr-1 inline h-3.5 w-3.5 fill-amber-400 text-amber-400" />}{m.titulo}</p>
                                 <p className="text-xs text-[var(--text-muted)]">{nomeCat(m.categoria)} · {poloNome(m.polo_id)}</p></div>
@@ -117,7 +142,14 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
                 const path = `${new Date().getFullYear()}/${crypto.randomUUID()}-${file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_")}`
                 const up = await supabase.storage.from("polo-materiais").upload(path, file, { contentType: file.type || undefined })
                 if (up.error) throw new Error(`${file.name}: ${up.error.message}`)
-                return { arquivo_path: path, nome_arquivo: file.name, mime: file.type || null, tamanho: file.size }
+                let miniatura_path: string | null = null
+                const mini = await gerarMiniatura(file, file.type || null, file.name)
+                if (mini) {
+                    const mp = path.replace(/[^/]+$/, `mini-${crypto.randomUUID()}.jpg`)
+                    const r = await supabase.storage.from("polo-materiais").upload(mp, mini, { contentType: "image/jpeg" })
+                    if (!r.error) miniatura_path = mp
+                }
+                return { arquivo_path: path, miniatura_path, nome_arquivo: file.name, mime: file.type || null, tamanho: file.size }
             }
             if (multi) {
                 const falhas: string[] = []
@@ -126,7 +158,7 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
                         const info = await subir(file)
                         const titulo = arqs.length === 1 && f.titulo?.trim() ? f.titulo.trim() : f.titulo?.trim() ? `${f.titulo.trim()} · ${semExt(file.name)}` : semExt(file.name)
                         const { data, error } = await withTimeout(supabase.from("polo_materiais").insert({ ...comum, ...info, titulo, url: null }).select("id"), 20000, "Salvar")
-                        if (error || !data?.length) { await supabase.storage.from("polo-materiais").remove([info.arquivo_path]); throw new Error(error?.message ?? "não salvou") }
+                        if (error || !data?.length) { await supabase.storage.from("polo-materiais").remove([info.arquivo_path, info.miniatura_path].filter(Boolean) as string[]); throw new Error(error?.message ?? "não salvou") }
                     } catch (e) { falhas.push(`${file.name} (${(e as Error).message})`) }
                     setFeitos((n) => n + 1)
                 }
@@ -142,14 +174,14 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
                 showSuccess(linhas.length === 1 ? "Material salvo" : `${linhas.length} links salvos`); onOk(); return
             }
             const row: Record<string, unknown> = { ...comum, titulo: f.titulo!.trim(), url: f.tipo === "link" ? f.url : null }
-            if (f.tipo === "link") Object.assign(row, { arquivo_path: null, nome_arquivo: null, mime: null, tamanho: null })
-            let antigo: string | null = null
-            if (f.tipo === "arquivo" && arq) { antigo = f.arquivo_path ?? null; Object.assign(row, await subir(arq)) }
+            if (f.tipo === "link") Object.assign(row, { arquivo_path: null, miniatura_path: null, nome_arquivo: null, mime: null, tamanho: null })
+            let antigo: string[] = []
+            if (f.tipo === "arquivo" && arq) { antigo = [f.arquivo_path, f.miniatura_path].filter(Boolean) as string[]; Object.assign(row, await subir(arq)) }
             const q = f.id ? supabase.from("polo_materiais").update(row).eq("id", f.id).select("id") : supabase.from("polo_materiais").insert(row).select("id")
             const { data, error } = await withTimeout(q, 20000, "Salvar")
             if (error) throw error
             if (!data?.length) throw new Error("Não foi possível salvar (sessão expirada?). Entre de novo.")
-            if (antigo) await supabase.storage.from("polo-materiais").remove([antigo])
+            if (antigo.length) await supabase.storage.from("polo-materiais").remove(antigo)
             showSuccess("Material salvo"); onOk()
         } catch (e) { showError((e as Error).message) } finally { setOcupado(false) }
     }

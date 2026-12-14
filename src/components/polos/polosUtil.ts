@@ -19,7 +19,7 @@ export interface Comissao {
 }
 export interface Material {
     id: string; titulo: string; descricao: string | null; categoria: string; tipo: "arquivo" | "link"
-    arquivo_path: string | null; nome_arquivo: string | null; mime: string | null; tamanho: number | null; url: string | null
+    arquivo_path: string | null; miniatura_path: string | null; nome_arquivo: string | null; mime: string | null; tamanho: number | null; url: string | null
     curso_chave: string | null; polo_id: string | null; inicio: string | null; fim: string | null
     ativo: boolean; destaque: boolean; ordem: number; downloads: number; criado_em: string
 }

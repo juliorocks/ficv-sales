@@ -1,12 +1,13 @@
 // Visão do painel do polo (links, materiais, matrículas e comissões), usada pela página do token e pelo portal com login.
 import { useState } from "react"
-import { Check, Copy, Download, ExternalLink } from "lucide-react"
+import { Check, Copy } from "lucide-react"
+import { Miniatura } from "./Miniatura"
 import { CATEGORIAS, STATUS_COM, brl2, dataBr, fmtBytes, urlArquivo } from "./polosUtil"
 
 export interface PoloDados {
     polo: { nome: string; codigo: string; cidade: string | null; uf: string | null; meta_mensal: number | null; pix_chave?: string | null; banco?: string | null; agencia?: string | null; conta?: string | null; comissao_tipo?: string; comissao_valor?: number; comissao_base?: string; repasse_dias?: number }
     ofertas: { slug: string; nome: string; nivel: string; modalidade: string | null; semestre: string | null; valor_parcela: number | null; parcelas: number | null }[]
-    materiais: { id: string; titulo: string; descricao: string | null; categoria: string; tipo: string; arquivo_path: string | null; nome_arquivo: string | null; tamanho: number | null; url: string | null; destaque: boolean }[]
+    materiais: { id: string; titulo: string; descricao: string | null; categoria: string; tipo: string; arquivo_path: string | null; miniatura_path?: string | null; nome_arquivo: string | null; mime?: string | null; tamanho: number | null; url: string | null; destaque: boolean }[]
     vendas: { numero: number; status: string; criado_em: string; pago_em: string | null; aluno: string; curso: string; comissao: { valor: number; status: string; pago_em: string | null } | null }[]
     resumo: { a_conferir: number; aprovada: number; paga: number }
 }
@@ -38,7 +39,7 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
                     <h2 className="mb-3 text-lg font-semibold">Materiais de divulgação</h2>
                     <div className="grid gap-3 sm:grid-cols-2">
                         {d.materiais.map((m) => <a key={m.id} href={m.tipo === "arquivo" && m.arquivo_path ? urlArquivo(m.arquivo_path) : m.url ?? "#"} target="_blank" rel="noreferrer" onClick={() => baixar(m.id)} className="flex items-start gap-3 rounded-xl bg-white p-3 shadow-sm hover:ring-2 hover:ring-[#e9b64a]">
-                            {m.tipo === "arquivo" ? <Download className="mt-0.5 h-4 w-4 shrink-0" /> : <ExternalLink className="mt-0.5 h-4 w-4 shrink-0" />}
+                            <Miniatura m={m} className="h-20 w-28 shrink-0 rounded-lg" />
                             <div className="min-w-0"><p className="font-medium">{m.titulo}</p><p className="text-xs text-slate-500">{CATEGORIAS.find(([k]) => k === m.categoria)?.[1]}{m.tamanho ? ` · ${fmtBytes(m.tamanho)}` : ""}</p>{m.descricao && <p className="mt-1 text-sm text-slate-600">{m.descricao}</p>}</div></a>)}
                         {!d.materiais.length && <p className="text-sm text-slate-500">Nenhum material disponível ainda.</p>}
                     </div>

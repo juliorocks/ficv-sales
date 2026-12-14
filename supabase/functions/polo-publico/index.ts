@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
         const hoje = new Date().toISOString().slice(0, 10);
         const [ofs, mats, vendas, coms] = await Promise.all([
             db.from("mat_ofertas").select("slug,nome,nivel,modalidade,semestre_letivo,valor_parcela,num_parcelas").eq("ativo", true).not("slug", "is", null).order("nome"),
-            db.from("polo_materiais").select("id,titulo,descricao,categoria,tipo,arquivo_path,nome_arquivo,mime,tamanho,url,inicio,fim,destaque,ordem,criado_em")
+            db.from("polo_materiais").select("id,titulo,descricao,categoria,tipo,arquivo_path,nome_arquivo,mime,tamanho,miniatura_path,url,inicio,fim,destaque,ordem,criado_em")
                 .eq("ativo", true).or(`polo_id.is.null,polo_id.eq.${po.id}`).order("destaque", { ascending: false }).order("ordem").order("criado_em", { ascending: false }),
             db.from("mat_matriculas").select("id,numero,status,criado_em,pago_em,aluno,condicoes").eq("polo_id", po.id).order("criado_em", { ascending: false }).limit(300),
             db.from("polo_comissoes").select("matricula_id,valor,status,pago_em,criado_em").eq("polo_id", po.id),
