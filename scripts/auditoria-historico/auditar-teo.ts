@@ -60,7 +60,7 @@ for (const id of new Set<number>(D.mat.map((x: any) => x.aluno_id))) {
   for (const c of M.get(id) ?? []) {
     const mt = String(c.nome ?? '').match(/^TEOLOGIA( EAD| PRES\w*)? - (\d{4}\.\d) - P(\d+) - (.+)$/i)
     if (!mt || c.nota_final == null || String(c.nota_final).trim() === '' || !(c.concluido || (c.fim && new Date(c.fim).getTime() < Date.now()))) continue
-    const mm = acharNaMatriz(mt[4], Number(mt[3]), MATRIZ_TEOLOGIA); if (!mm) continue
+    const mm = acharNaMatriz(mt[4], Number(mt[3]), MATRIZ_TEOLOGIA); if (!mm) { const kk = `moodle curso terminado: ${sa(mt[4])}`; naoCasam.set(kk, (naoCasam.get(kk) ?? 0) + 1); continue }
     const s = sitDe.get(mm.nome); if (!s || s === 'A CURSAR' || s === 'CURS') add('nota do Moodle perdida (curso terminado)', { id, d: mt[4], nota: c.nota_final, sit: s })
   }
   for (const c of M.get(id) ?? []) if (/^semin[aá]rio vocacional/i.test(c.nome) && (num(c.nota_final) ?? 0) >= 7 && (c.concluido || Number(c.progresso) >= 100)) checa('moodle seminário', c.nome, null, num(c.nota_final), true)
