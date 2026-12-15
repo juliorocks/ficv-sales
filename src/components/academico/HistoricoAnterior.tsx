@@ -53,6 +53,10 @@ export function useHistoricoLegado(alunoId: number) {
  */
 export function legadoParaModelos(linhas: Linha[]): { tipo: 'direito' | 'teologia'; itens: ItemOrigem[] }[] {
   const grupos = new Map<string, { tipo: 'direito' | 'teologia'; item: ItemOrigem }>()
+  // linha final só com o ano: o semestre vem das notas/parciais do Prime da mesma disciplina e ano ("2023/1")
+  const nz = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+  const semDoPrime = new Map<string, number>()
+  for (const l of linhas) if ((l.fonte === 'prime_notas' || l.fonte === 'prime_parciais') && l.disciplina && l.ano && l.semestre) semDoPrime.set(`${nz(l.disciplina)}|${l.ano}`, Math.min(l.semestre, semDoPrime.get(`${nz(l.disciplina)}|${l.ano}`) ?? 9))
   linhas.forEach((l, i) => {
     if (l.fonte !== 'prime_historico' && l.fonte !== 'sponte_historico') return
     const txt = `${l.curso ?? ''} ${l.turma ?? ''}`
@@ -62,7 +66,8 @@ export function legadoParaModelos(linhas: Linha[]): { tipo: 'direito' | 'teologi
       : l.situacao === 'DSP' ? 'Aproveitamento de estudos'
       : /^rep|^reprov|^rpv/i.test(l.situacao ?? '') ? 'Reprovado' : null
     const m = (l.turma ?? '').match(/(20\d\d)\.(\d)/)
-    const periodo = m ? `${m[1]}.${m[2]}` : l.ano ? String(l.ano) : null
+    const sp = l.ano ? semDoPrime.get(`${nz(l.disciplina)}|${l.ano}`) : undefined
+    const periodo = m ? `${m[1]}.${m[2]}` : l.ano ? (sp ? `${l.ano}.${sp}` : String(l.ano)) : null
     const aba = l.ciclo && /^\d+$/.test(l.ciclo) ? `P${l.ciclo}` : 'Geral'
     const k = `${tipo}|${aba}|${periodo ?? ''}`
     const g = grupos.get(k) ?? { tipo, item: { semestre: periodo, aba, linhas: [] } }
