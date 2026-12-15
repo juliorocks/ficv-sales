@@ -89,7 +89,7 @@ function Redacao({ token, prova, offset, cfg, onFim }: { token: string; prova: P
   const restanteAgora = () => Math.max(0, Math.round((limite - (Date.now() + offset)) / 1000))
   const [restante, setRestante] = useState(restanteAgora)
   const [texto, setTexto] = useState('')
-  const [aviso, setAviso] = useState('')
+  const [aviso, setAviso] = useState('Boa prova! Concentre-se, escreva com calma e confie em você. 🍀')
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
   const textoRef = useRef(''); textoRef.current = texto
@@ -117,6 +117,7 @@ function Redacao({ token, prova, offset, cfg, onFim }: { token: string; prova: P
   }, [token, prova.id, onFim])
 
   // cronômetro (prazo vem do servidor) e avisos
+  useEffect(() => { const t = setTimeout(() => setAviso(a => (a.startsWith('Boa prova') ? '' : a)), 8000); return () => clearTimeout(t) }, [])
   useEffect(() => {
     const marcos: [number, string][] = [[Math.round(cfg.minutos * 30), `Metade do tempo: faltam ${Math.round(cfg.minutos / 2)} minutos.`], [600, 'Faltam 10 minutos.'], [300, 'Faltam 5 minutos.'], [60, 'Falta 1 minuto! Finalize seu texto.']]
     const id = setInterval(() => {
@@ -252,7 +253,7 @@ function Area({ token }: { token: string }) {
   const mostrarEscolha = !st.pode_matricular && !emAnalise && !enemEmAnalise
 
   return (
-    <Moldura titulo={`Olá, ${c.nome.split(' ')[0]}!`}>
+    <Moldura titulo={mostrarEscolha && !escolha ? 'Área do candidato' : `Olá, ${c.nome.split(' ')[0]}!`}>
       {st.pode_matricular && (
         <Cartao className="border-emerald-300 bg-emerald-50">
           <div className="flex items-start gap-3"><CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" /><div className="space-y-3">
@@ -283,10 +284,33 @@ function Area({ token }: { token: string }) {
       {anulada && <Cartao className="border-red-200 bg-red-50"><div className="flex gap-3"><AlertTriangle className="h-5 w-5 text-red-600 shrink-0" /><p className="text-sm text-red-900">{anulada}{/prova|tela|janela|conex|página|tempo|Sem sinal/i.test(anulada) ? ' A tentativa foi anulada: ao começar de novo, o tempo e o tema reiniciam.' : ''}</p></div></Cartao>}
 
       {mostrarEscolha && !escolha && (
-        <div className="grid sm:grid-cols-2 gap-3">
-          <button onClick={() => setEscolha('enem')} className="text-left rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-amber-400"><FileText className="h-6 w-6 mb-2" style={{ color: '#b8872a' }} /><p className="font-semibold">Nota do ENEM</p><p className="text-sm text-slate-600 mt-1">Envie o comprovante das suas notas (PDF ou foto). A nossa equipe confere.</p></button>
-          <button onClick={() => setEscolha('vestibular')} className="text-left rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-amber-400"><PenLine className="h-6 w-6 mb-2" style={{ color: '#b8872a' }} /><p className="font-semibold">Vestibular (redação)</p><p className="text-sm text-slate-600 mt-1">Uma redação online de {cfg.minutos} minutos, com correção automática e resultado em minutos.</p></button>
-        </div>
+        <>
+          <div className="rounded-2xl p-6 sm:p-8 text-white" style={{ background: 'linear-gradient(135deg,#0d1431 0%,#1b2a63 100%)' }}>
+            <p className="text-xs uppercase tracking-widest font-semibold" style={{ color: '#e9b64a' }}>Bem-vindo(a) à FICV</p>
+            <h2 className="text-2xl font-bold mt-1">Que bom ter você aqui, {c.nome.split(' ')[0]}! 🎓</h2>
+            <p className="text-sm mt-3 leading-relaxed" style={{ color: '#d6dbf0' }}>Sua inscrição foi recebida e você já está a poucos passos de começar a sua jornada. Escolha abaixo como prefere ingressar: é simples, rápido e 100% online.</p>
+          </div>
+          <ol className="grid grid-cols-4 gap-2 text-center text-[11px] sm:text-xs">
+            {[['Inscrição', true], ['Ingresso', false], ['Resultado', false], ['Matrícula', false]].map(([n, ok], i) => (
+              <li key={n as string} className="space-y-1"><div className={`mx-auto h-7 w-7 rounded-full grid place-items-center font-semibold ${ok ? 'bg-emerald-600 text-white' : i === 1 ? 'text-[#0d1431]' : 'bg-slate-200 text-slate-500'}`} style={i === 1 ? { background: '#e9b64a' } : undefined}>{ok ? '✓' : i + 1}</div><span className={i === 1 ? 'font-semibold text-slate-900' : 'text-slate-500'}>{n as string}</span></li>
+            ))}
+          </ol>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <button onClick={() => setEscolha('enem')} className="group text-left rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-amber-400 transition">
+              <span className="grid h-11 w-11 place-items-center rounded-xl mb-3" style={{ background: '#fbf1d6' }}><FileText className="h-6 w-6" style={{ color: '#b8872a' }} /></span>
+              <p className="font-semibold text-lg">Nota do ENEM</p>
+              <p className="text-sm text-slate-600 mt-1">Já fez o ENEM? Envie o comprovante das suas notas (PDF ou foto) e nossa equipe confere.</p>
+              <p className="text-xs font-semibold mt-3 group-hover:underline" style={{ color: '#b8872a' }}>Enviar minha nota →</p>
+            </button>
+            <button onClick={() => setEscolha('vestibular')} className="group text-left rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-amber-400 transition">
+              <span className="grid h-11 w-11 place-items-center rounded-xl mb-3" style={{ background: '#fbf1d6' }}><PenLine className="h-6 w-6" style={{ color: '#b8872a' }} /></span>
+              <p className="font-semibold text-lg">Vestibular online</p>
+              <p className="text-sm text-slate-600 mt-1">Uma redação de {cfg.minutos} minutos sobre um tema sorteado, com correção automática e resultado em poucos minutos.</p>
+              <p className="text-xs font-semibold mt-3 group-hover:underline" style={{ color: '#b8872a' }}>Fazer a redação →</p>
+            </button>
+          </div>
+          <p className="text-center text-xs text-slate-500">Dúvidas? Responda ao e-mail que enviamos a você ou fale com a nossa equipe.</p>
+        </>
       )}
 
       {mostrarEscolha && escolha === 'enem' && (
@@ -305,7 +329,11 @@ function Area({ token }: { token: string }) {
 
       {mostrarEscolha && escolha === 'vestibular' && (
         <Cartao className="space-y-3">
-          <p className="font-semibold">Regras da redação</p>
+          <div className="rounded-xl p-4 text-sm" style={{ background: '#fbf1d6', color: '#5b4310' }}>
+            <p className="font-semibold">Respire fundo: você está preparado(a)! ✍️</p>
+            <p className="mt-1">Escolha um lugar tranquilo, deixe o celular no silencioso e escreva com calma. Não existe resposta certa: queremos conhecer as suas ideias e a sua forma de argumentar. <b>Boa prova!</b></p>
+          </div>
+          <p className="font-semibold">Antes de começar, leia as regras</p>
           <ul className="text-sm text-slate-700 list-disc pl-5 space-y-1">
             <li>Você terá <b>{cfg.minutos} minutos</b>, com cronômetro. <b>Não é possível pausar.</b></li>
             <li>O tema é sorteado quando você começa. Escreva um texto dissertativo-argumentativo (mínimo de {cfg.min_caracteres} caracteres).</li>
@@ -315,7 +343,7 @@ function Area({ token }: { token: string }) {
             <li>Nota mínima para aprovação: {cfg.nota_minima}. Se não passar, você pode refazer com outro tema.</li>
           </ul>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} className="mt-1" />Li e entendi as regras. Estou pronto(a) para começar agora.</label>
-          <div className="flex gap-2"><button onClick={iniciar} disabled={!aceito || iniciando} className={BTN_OURO} style={{ background: '#e9b64a' }}>{iniciando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Maximize2 className="h-4 w-4" />}Iniciar redação</button><button onClick={() => setEscolha(null)} className={`${BTN} border border-slate-300 bg-white`}>Voltar</button></div>
+          <div className="flex gap-2"><button onClick={iniciar} disabled={!aceito || iniciando} className={BTN_OURO} style={{ background: '#e9b64a' }}>{iniciando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Maximize2 className="h-4 w-4" />}Iniciar redação — boa prova!</button><button onClick={() => setEscolha(null)} className={`${BTN} border border-slate-300 bg-white`}>Voltar</button></div>
         </Cartao>
       )}
     </Moldura>
