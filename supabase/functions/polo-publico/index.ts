@@ -38,10 +38,15 @@ Deno.serve(async (req) => {
             db.from("mat_ofertas").select("slug,nome,nivel,modalidade,semestre_letivo,valor_parcela,num_parcelas").eq("ativo", true).not("slug", "is", null).order("nome"),
             db.from("polo_materiais").select("id,titulo,descricao,categoria,pasta,tipo,arquivo_path,nome_arquivo,mime,tamanho,miniatura_path,url,inicio,fim,destaque,ordem,criado_em")
                 .eq("ativo", true).or(`polo_id.is.null,polo_id.eq.${po.id}`).order("destaque", { ascending: false }).order("ordem").order("criado_em", { ascending: false }),
-            db.from("mat_matriculas").select("id,numero,status,criado_em,pago_em,aluno,condicoes").eq("polo_id", po.id).order("criado_em", { ascending: false }).limit(300),
+            db.from("mat_matriculas").select("id,numero,status,criado_em,pago_em,aluno,condicoes,polo_id,polo_estudo_id").or(`polo_id.eq.${po.id},polo_estudo_id.eq.${po.id}`).order("criado_em", { ascending: false }).limit(300),
             db.from("polo_comissoes").select("matricula_id,valor,status,pago_em,criado_em").eq("polo_id", po.id),
         ]);
-        const porMat = new Map((coms.data ?? []).map((c: any) => [c.matricula_id, c]));
+        const porMat = new Map<string, { valor: number; status: string; pago_em: string | null }>();
+        for (const c of (coms.data ?? []).filter((x: any) => x.status !== "cancelada") as any[]) {
+            const a = porMat.get(c.matricula_id);
+            const pior = (s1: string, s2: string) => ["a_conferir", "aprovada", "rejeitada", "paga"].find((k) => k === s1 || k === s2) ?? s1;
+            porMat.set(c.matricula_id, a ? { valor: a.valor + Number(c.valor), status: pior(a.status, c.status), pago_em: a.pago_em ?? c.pago_em } : { valor: Number(c.valor), status: c.status, pago_em: c.pago_em });
+        }
         const soma = (st: string) => (coms.data ?? []).filter((c: any) => c.status === st).reduce((a: number, c: any) => a + Number(c.valor), 0);
         return j({
             polo: { nome: po.nome, codigo: po.codigo, cidade: po.cidade, uf: po.uf, meta_mensal: po.meta_mensal, banner: po.site_capa_path, supervisor_nome: sup?.nome ?? null, supervisor_email: sup?.email ?? null, supervisor_whatsapp: sup?.whatsapp ?? null, supervisor_foto: sup?.foto ?? null },
@@ -50,7 +55,8 @@ Deno.serve(async (req) => {
             vendas: (vendas.data ?? []).map((m: any) => ({
                 numero: m.numero, status: m.status, criado_em: m.criado_em, pago_em: m.pago_em,
                 aluno: primeiro(m.aluno?.nome), curso: m.condicoes?.oferta?.curso ?? "",
-                comissao: porMat.get(m.id) ? { valor: Number((porMat.get(m.id) as any).valor), status: (porMat.get(m.id) as any).status, pago_em: (porMat.get(m.id) as any).pago_em } : null,
+                papel: m.polo_id === po.id ? (!m.polo_estudo_id || m.polo_estudo_id === po.id ? "indicacao_e_estudo" : "indicacao") : "estudo",
+                comissao: porMat.get(m.id) ?? null,
             })),
             resumo: { a_conferir: soma("a_conferir"), aprovada: soma("aprovada"), paga: soma("paga") },
         });

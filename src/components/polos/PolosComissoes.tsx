@@ -10,7 +10,8 @@ import { Btn, CAMPO, Inp } from "@/components/cpa/cpaUi"
 import { Comissao, Polo, STATUS_COM, brl2, dataBr, regraTexto } from "./polosUtil"
 
 const FILTROS: [string, string][] = [["a_conferir", "A conferir"], ["aprovada", "Aprovadas (a pagar)"], ["paga", "Pagas"], ["rejeitada", "Rejeitadas"], ["todas", "Todas"]]
-const nomeBase: Record<string, string> = { contrato: "contrato", mensalidades: "mensalidades", matricula: "matrícula" }
+const nomeBase: Record<string, string> = { contrato: "contrato", mensalidades: "mensalidades", matricula: "matrícula", mensalidade: "mensalidade paga" }
+const rotuloTipo = (c: { tipo?: string; parcela_numero?: number; divisao?: string | null }) => c.tipo === "mensalidade" ? `Mensalidade ${c.parcela_numero}` : c.divisao === "indicacao" ? "Matrícula · 50% (indicou)" : c.divisao === "estudo" ? "Matrícula · 50% (aluno estuda aqui)" : "Matrícula"
 
 export function PolosComissoes() {
     const qc = useQueryClient()
@@ -87,7 +88,7 @@ export function PolosComissoes() {
                         {(lista ?? []).map((c) => (
                             <tr key={c.id} className="border-t border-[var(--border)] align-top">
                                 <td className="p-3">{c.status === "a_conferir" && <input type="checkbox" checked={sel.has(c.id)} onChange={(e) => setSel((s) => { const n = new Set(s); e.target.checked ? n.add(c.id) : n.delete(c.id); return n })} />}</td>
-                                <td className="pr-2 whitespace-nowrap"><b>#{c.mat?.numero}</b><div className="text-xs text-[var(--text-muted)]">{dataBr(c.mat?.pago_em ?? c.criado_em)}</div></td>
+                                <td className="pr-2 whitespace-nowrap"><b>#{c.mat?.numero}</b><div className="text-xs text-[var(--text-muted)]">{dataBr(c.mat?.pago_em ?? c.criado_em)} · {rotuloTipo(c)}</div></td>
                                 <td className="pr-2">{c.polo?.nome}</td>
                                 <td className="pr-2"><div className="text-[var(--text-main)]">{c.aluno_nome}</div><div className="max-w-[260px] truncate text-xs text-[var(--text-muted)]">{c.curso}</div></td>
                                 <td className="pr-2 text-right whitespace-nowrap">{brl2(c.base_valor)}<div className="text-xs text-[var(--text-muted)]">{c.regra_tipo === "fixo" ? "valor fixo" : nomeBase[c.base_tipo]}</div></td>

@@ -12,7 +12,7 @@ import { urlArquivo, BASES, NIVEIS, Polo, Regra, Supervisor, codigoDe, codigoPad
 
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
 const NOME_UF: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" }
-const VAZIO: Partial<Polo> = { codigo: "", nome: "", publicar_site: true, empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 30, comissao_base: "matricula", repasse_dias: 30 }
+const VAZIO: Partial<Polo> = { codigo: "", nome: "", publicar_site: true, empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 30, comissao_base: "matricula", comissao_mensalidade_pct: 0, repasse_dias: 30 }
 
 export function PolosCadastro() {
     const qc = useQueryClient()
@@ -152,7 +152,7 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
             await supabase.auth.getSession()
             const { id, token, ...resto } = f as Polo
             void token
-            const corpo = { ...resto, codigo, comissao_valor: Number(f.comissao_valor) || 0, repasse_dias: Number(f.repasse_dias) || 0, meta_mensal: f.meta_mensal ? Number(f.meta_mensal) : null, latitude: f.latitude === null || f.latitude === undefined || String(f.latitude) === "" ? null : Number(String(f.latitude).replace(",", ".")), longitude: f.longitude === null || f.longitude === undefined || String(f.longitude) === "" ? null : Number(String(f.longitude).replace(",", ".")), atualizado_em: new Date().toISOString() }
+            const corpo = { ...resto, codigo, comissao_valor: Number(f.comissao_valor) || 0, comissao_mensalidade_pct: Number(f.comissao_mensalidade_pct) || 0, repasse_dias: Number(f.repasse_dias) || 0, meta_mensal: f.meta_mensal ? Number(f.meta_mensal) : null, latitude: f.latitude === null || f.latitude === undefined || String(f.latitude) === "" ? null : Number(String(f.latitude).replace(",", ".")), longitude: f.longitude === null || f.longitude === undefined || String(f.longitude) === "" ? null : Number(String(f.longitude).replace(",", ".")), atualizado_em: new Date().toISOString() }
             const q = id ? supabase.from("polos").update(corpo).eq("id", id) : supabase.from("polos").insert(corpo)
             const { data, error } = await withTimeout(q.select("id"), 15000, "Salvar polo")
             if (error) throw new Error(error.code === "23505" ? "Já existe um polo com esse código de link" : error.message)
@@ -209,6 +209,7 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
                 <div><Rot>Tipo</Rot><select className={CAMPO} value={f.comissao_tipo} onChange={(e) => set("comissao_tipo", e.target.value as Polo["comissao_tipo"])}><option value="percentual">Percentual (%)</option><option value="fixo">Valor fixo por matrícula (R$)</option></select></div>
                 <div><Rot>{f.comissao_tipo === "fixo" ? "Valor por matrícula (R$)" : "Percentual (%)"}</Rot><Inp type="number" step="0.01" min="0" placeholder="Ex.: 10" value={f.comissao_valor ?? ""} onChange={(e) => set("comissao_valor", e.target.value as unknown as number)} /></div>
                 {f.comissao_tipo !== "fixo" && <div><Rot>Calculada sobre</Rot><select className={CAMPO} value={f.comissao_base} onChange={(e) => set("comissao_base", e.target.value as Polo["comissao_base"])}>{BASES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>}
+                <div><Rot>Comissão sobre cada mensalidade paga, só graduação (%)</Rot><Inp type="number" step="0.01" min="0" max="100" placeholder="0 = não paga" value={f.comissao_mensalidade_pct ?? 0} onChange={(e) => set("comissao_mensalidade_pct", e.target.value as unknown as number)} /></div>
                 <div><Rot>Repasse após o aceite (dias)</Rot><Inp type="number" min="0" placeholder="30" value={f.repasse_dias ?? ""} onChange={(e) => set("repasse_dias", e.target.value as unknown as number)} /></div>
                 <div><Rot>Meta mensal de matrículas</Rot><Inp type="number" min="0" placeholder="Opcional" value={f.meta_mensal ?? ""} onChange={(e) => set("meta_mensal", (e.target.value || null) as unknown as number)} /></div>
 

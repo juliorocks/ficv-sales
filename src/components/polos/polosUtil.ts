@@ -8,12 +8,13 @@ export interface Polo {
     fornecedor_id: number | null; observacoes: string | null
     publicar_site: boolean; site_capa_path: string | null; site_cursos: string[] | null; latitude: number | null; longitude: number | null
     site_endereco: string | null; site_telefone: string | null; site_whatsapp: string | null; site_email: string | null; site_horario: string | null; site_descricao: string | null
-    supervisor_id: string | null
+    supervisor_id: string | null; comissao_mensalidade_pct: number
 }
 export interface Regra { id?: number; curso_chave: string | null; nivel: "graduacao" | "pos" | "livre" | null; tipo: "percentual" | "fixo"; valor: number; base: Base }
 export interface Comissao {
     id: string; polo_id: string; matricula_id: string; curso: string | null; aluno_nome: string | null; nivel: string | null
     base_tipo: Base; base_valor: number; regra_tipo: "percentual" | "fixo"; regra_valor: number; valor_calculado: number; valor: number
+    tipo?: "matricula" | "mensalidade"; parcela_numero?: number; divisao?: "indicacao" | "estudo" | null
     status: "a_conferir" | "aprovada" | "rejeitada" | "paga" | "cancelada"; motivo: string | null; conferido_em: string | null
     pagar_id: number | null; pago_em: string | null; criado_em: string
     polo?: { nome: string } | null; mat?: { numero: number; pago_em: string | null; forma_pagamento: string | null } | null

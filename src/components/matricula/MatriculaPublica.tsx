@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Download, FileText, Loader2, ShieldCheck } from 'lucide-react'
 import { ContratoView } from './ContratoView'
+import { EscolhaPolo, type PoloOpcao } from './EscolhaPolo'
 import { MatriculaConfirmada, PagamentoSimulado, type Concluido } from './PagamentoSimulado'
 import { supabase } from '../../lib/supabase'
 
@@ -86,6 +87,8 @@ export function MatriculaPublica() {
     try { if (v) localStorage.setItem(k, JSON.stringify({ v, t: Date.now() })); const g = JSON.parse(localStorage.getItem(k) ?? 'null'); return g && Date.now() - g.t < 30 * 864e5 ? String(g.v) : '' } catch { return v }
   })()
   const [oferta, setOferta] = useState<any>(null)
+  const [polos, setPolos] = useState<PoloOpcao[]>([])
+  const [poloEstudo, setPoloEstudo] = useState('')
   const [erroOferta, setErroOferta] = useState('')
   const [etapa, setEtapa] = useState<'dados' | 'contrato' | 'pronto' | 'pagamento' | 'confirmada'>('dados')
   const [aluno, setAluno] = useState<Pessoa>(VAZIA)
@@ -103,6 +106,7 @@ export function MatriculaPublica() {
 
   useEffect(() => {
     document.title = 'Matrícula · FICV'
+    chamar({ action: 'polos' }).then(d => setPolos(d.polos ?? [])).catch(() => {})
     chamar({ action: 'oferta', slug }).then(d => setOferta(d.oferta)).catch(e => setErroOferta(e.message))
     // link de "finalize sua matrícula": volta de onde parou
     if (retomarId) chamar({ action: 'retomar', matricula_id: retomarId }).then(d => {
@@ -120,11 +124,12 @@ export function MatriculaPublica() {
   const seguir = async () => {
     setErro('')
     const idResp = idadeDe(resp.nascimento)
+    if (polos.length && !poloEstudo) { setErro('Escolha o polo onde você vai estudar.'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     if (idadeAluno == null) { setErro('Informe a data de nascimento do aluno.'); return }
     if (!eResp && idResp != null && idResp < 18) { setErro('O responsável financeiro precisa ter 18 anos ou mais.'); return }
     setOcupado(true)
     try {
-      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin, polo })
+      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin, polo, polo_estudo: poloEstudo })
       if (d.ja_assinada) { setContrato({ matricula_id: d.matricula_id, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pagamento'); return }
       setContrato(d); setEtapa('contrato'); setAba(0); setLido(false); setConcordo(false); window.scrollTo({ top: 0 })
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
@@ -167,6 +172,8 @@ export function MatriculaPublica() {
 
       {etapa === 'dados' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-6">
+          {polos.length > 0 && <EscolhaPolo polos={polos} valor={poloEstudo} onChange={setPoloEstudo} cepInicial={aluno.cep} />}
+          {polos.length > 0 && erro.startsWith('Escolha o polo') && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>}
           <FormPessoa titulo="Dados do aluno" p={aluno} set={setAluno} />
           <label className="flex items-start gap-2.5 text-sm text-slate-800"><input type="checkbox" className="mt-1" checked={eResp} disabled={menor} onChange={e => setEResp(e.target.checked)} /> Eu mesmo sou o responsável financeiro</label>
           {menor && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Aluno menor de 18 anos: o responsável financeiro precisa ser um adulto. Preencha os dados dele abaixo.</p>}

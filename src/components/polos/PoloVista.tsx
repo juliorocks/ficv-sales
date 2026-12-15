@@ -8,7 +8,7 @@ export interface PoloDados {
     polo: { nome: string; codigo: string; cidade: string | null; uf: string | null; meta_mensal: number | null; pix_chave?: string | null; banco?: string | null; agencia?: string | null; conta?: string | null; comissao_tipo?: string; comissao_valor?: number; comissao_base?: string; repasse_dias?: number; banner?: string | null; supervisor_nome?: string | null; supervisor_email?: string | null; supervisor_whatsapp?: string | null; supervisor_foto?: string | null }
     ofertas: { slug: string; nome: string; nivel: string; modalidade: string | null; semestre: string | null; valor_parcela: number | null; parcelas: number | null }[]
     materiais: MaterialPolo[]
-    vendas: { numero: number; status: string; criado_em: string; pago_em: string | null; aluno: string; curso: string; comissao: { valor: number; status: string; pago_em: string | null } | null }[]
+    vendas: { numero: number; status: string; criado_em: string; pago_em: string | null; aluno: string; curso: string; papel?: string; comissao: { valor: number; status: string; pago_em: string | null } | null }[]
     resumo: { a_conferir: number; aprovada: number; paga: number }
 }
 
@@ -66,7 +66,7 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
                 <section>
                     <h2 className="mb-3 text-lg font-semibold">Matrículas do polo</h2>
                     <div className="overflow-x-auto rounded-2xl bg-white shadow-sm"><table className="w-full text-sm"><thead><tr className="text-left text-xs uppercase text-slate-500"><th className="p-3">Data</th><th>Aluno</th><th>Curso</th><th>Situação</th><th className="pr-3 text-right">Comissão</th></tr></thead>
-                        <tbody>{d.vendas.map((v) => <tr key={v.numero} className="border-t border-slate-100"><td className="p-3 whitespace-nowrap">{dataBr(v.pago_em ?? v.criado_em)}</td><td>{v.aluno}</td><td className="max-w-[240px] truncate">{v.curso}</td>
+                        <tbody>{d.vendas.map((v) => <tr key={v.numero} className="border-t border-slate-100"><td className="p-3 whitespace-nowrap">{dataBr(v.pago_em ?? v.criado_em)}</td><td>{v.aluno}{v.papel === "indicacao" ? <span className="ml-1 text-xs text-slate-500">(indicado por você, estuda em outro polo)</span> : v.papel === "estudo" ? <span className="ml-1 text-xs text-slate-500">(estuda no seu polo)</span> : null}</td><td className="max-w-[240px] truncate">{v.curso}</td>
                             <td>{v.status === "ativa" ? "Paga" : v.status === "aguardando_pagamento" ? "Aguardando pagamento" : v.status === "aguardando_aceite" ? "Em andamento" : v.status}</td>
                             <td className="pr-3 text-right whitespace-nowrap">{v.comissao ? <>{brl2(v.comissao.valor)} <span className="text-xs text-slate-500">· {STATUS_COM[v.comissao.status]?.nome}</span></> : "—"}</td></tr>)}
                             {!d.vendas.length && <tr><td colSpan={5} className="p-6 text-center text-slate-500">Ainda sem matrículas pelo seu link.</td></tr>}</tbody></table></div>

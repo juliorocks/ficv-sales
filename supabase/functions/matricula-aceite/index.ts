@@ -107,6 +107,12 @@ Deno.serve(async (req) => {
                 data_inicio: o.data_inicio, valor_total: o.valor_total, num_parcelas: o.num_parcelas, valor_parcela: o.valor_parcela, dia_vencimento: o.dia_vencimento } });
         }
 
+        if (acao === "polos") {
+            // polos onde o aluno pode estudar (com coordenadas da cidade para achar os mais próximos pelo CEP)
+            const { data } = await db.from("polos").select("codigo,nome,cidade,uf,latitude,longitude,site_endereco").eq("ativo", true).order("nome");
+            return j({ polos: (data ?? []).map((p: any) => ({ codigo: p.codigo, nome: p.nome, cidade: p.cidade, uf: p.uf, lat: p.latitude == null ? null : Number(p.latitude), lng: p.longitude == null ? null : Number(p.longitude), endereco: p.site_endereco ?? null })) });
+        }
+
         if (acao === "iniciar") {
             if (!UUID.test(str(body.oferta_id))) return j({ error: "Oferta inválida." }, 400);
             const { data: o } = await db.from("mat_ofertas").select(COLS).eq("id", body.oferta_id).eq("ativo", true).maybeSingle();
@@ -124,6 +130,17 @@ Deno.serve(async (req) => {
                 if (resp && idade((resp as any).nascimento) < 18) return j({ error: "O responsável financeiro precisa ter 18 anos ou mais." }, 400);
                 if (resp && resp.cpf === aluno.cpf) return j({ error: "O CPF do responsável é o mesmo do aluno. Marque \"Eu mesmo sou o responsável financeiro\"." }, 400);
             } catch (e) { return j({ error: (e as Error).message }, 400); }
+            // polo onde o aluno vai estudar e fazer provas presenciais (obrigatório quando há polos cadastrados)
+            let poloEstudo: { id: string; nome: string; cidade: string | null; uf: string | null } | null = null;
+            const codEstudo = str(body.polo_estudo, 40).toLowerCase();
+            if (/^[a-z0-9][a-z0-9-]{1,38}$/.test(codEstudo)) {
+                const { data: pe } = await db.from("polos").select("id,nome,cidade,uf").eq("codigo", codEstudo).eq("ativo", true).maybeSingle();
+                poloEstudo = pe ?? null;
+            }
+            if (!poloEstudo) {
+                const { count } = await db.from("polos").select("id", { count: "exact", head: true }).eq("ativo", true);
+                if ((count ?? 0) > 0) return j({ error: "Escolha o polo onde você vai estudar." }, 400);
+            }
             const cupomPct = body.cupom_pct == null || body.cupom_pct === "" ? null : Number(body.cupom_pct);
             if (cupomPct != null && !(cupomPct > 0 && cupomPct <= 100)) return j({ error: "Cupom inválido." }, 400);
 
@@ -133,7 +150,7 @@ Deno.serve(async (req) => {
             const oferta = { ...ofertaDeLinha(o), valor_matricula: o.valor_matricula == null ? null : Number(o.valor_matricula) };
             const dataRef = new Date().toISOString();
             const base = /^https:\/\/[a-z0-9.-]+\.(cidadeviva\.org|ficv\.edu\.br|vercel\.app)$/i.test(str(body.base, 100)) ? str(body.base, 100) : null;
-            const condicoes = { oferta, cupom_pct: cupomPct, data_ref: dataRef, modelo_id: modelo.id, modelo_rascunho: !modelo.publicado_em, slug: o.slug ?? null, base_url: base };
+            const condicoes = { oferta, cupom_pct: cupomPct, data_ref: dataRef, modelo_id: modelo.id, modelo_rascunho: !modelo.publicado_em, slug: o.slug ?? null, base_url: base, polo_estudo: poloEstudo };
 
             // já existe matrícula desta pessoa nesta oferta? retoma em vez de duplicar
             const { data: ja } = await db.from("mat_matriculas").select("id,numero,status,criado_em").eq("oferta_id", o.id).eq("aluno->>cpf", aluno.cpf).in("status", ["aguardando_aceite", "aguardando_pagamento", "ativa"]).maybeSingle();
@@ -141,7 +158,7 @@ Deno.serve(async (req) => {
             if (ja?.status === "aguardando_pagamento") return j({ matricula_id: ja.id, numero: ja.numero, ja_assinada: true });
             let m: { id: string; numero: number };
             if (ja) {
-                const { error } = await db.from("mat_matriculas").update({ aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), atualizado_em: dataRef }).eq("id", ja.id).eq("status", "aguardando_aceite");
+                const { error } = await db.from("mat_matriculas").update({ aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), polo_estudo_id: poloEstudo?.id ?? null, atualizado_em: dataRef }).eq("id", ja.id).eq("status", "aguardando_aceite");
                 if (error) return j({ error: "Não foi possível retomar a matrícula." }, 500);
                 m = ja;
             } else {
@@ -152,7 +169,7 @@ Deno.serve(async (req) => {
                     const { data: po } = await db.from("polos").select("id").eq("codigo", cod).eq("ativo", true).maybeSingle();
                     poloId = po?.id ?? null;
                 }
-                const { data, error } = await db.from("mat_matriculas").insert({ oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), polo_id: poloId }).select("id,numero").single();
+                const { data, error } = await db.from("mat_matriculas").insert({ oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), polo_id: poloId, polo_estudo_id: poloEstudo?.id ?? null }).select("id,numero").single();
                 if (error) return j({ error: "Não foi possível iniciar a matrícula." }, 500);
                 m = data;
             }
