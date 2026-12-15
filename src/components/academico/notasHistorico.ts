@@ -1,5 +1,6 @@
 // Montagem das notas e dos modelos do Histórico Escolar a partir do Sponte, Moodle e histórico anterior (funções puras: a tela e a auditoria usam as mesmas).
 import { parteNome } from '@/utils/cursoNome'
+import { acharNaMatriz, MATRIZ_TEOLOGIA } from '@/utils/historicoDireito'
 import type { ItemAgr } from './CursosEmAbas'
 import type { HistoricoManual, ItemOrigem, LinhaOrigem, ModeloHistorico } from './HistoricoEscolar'
 
@@ -115,6 +116,53 @@ export function modelosDeHistorico(itens: ItemAgr<TurmaNota>[], legadoModelos: {
       porPeriodo.set(per, [...(porPeriodo.get(per) ?? []), { chave: `sem${c.curso_id}`, disciplina: c.nome, notas: '', media, situacao: 'Aprovado', moodle: true, calculada: true }])
     }
     porPeriodo.forEach((linhas, per) => dirModelo.itens.push({ semestre: per || null, aba: 'Geral', linhas }))
+  }
+  // Teologia: os seminários vocacionais concluídos ocupam os espaços Seminário Vocacional I a VI da matriz (o aluno cursa vários, a matriz só tem 6 espaços)
+  const teoModelo = modelos.get('teologia')
+  if (teoModelo) {
+    const cand: { titulo: string; media: string; per: string; sit: string; calc: boolean; origem: 'sponte' | 'moodle'; chave: string }[] = []
+    const vistos = new Set<string>()
+    const tit = (t: string) => semAcento(t).replace(/^seminario vocacional\s*[:-]?\s*/, '').replace(/[^a-z0-9]+/g, ' ').trim()
+    teoModelo.itens = teoModelo.itens.map((it) => ({ ...it, linhas: it.linhas.filter((l) => {
+      if (!/^semin[aá]rio vocacional\s*[:-]/i.test(l.disciplina ?? '') || !/^aprovad/i.test(l.situacao ?? '')) return true
+      const k = tit(l.disciplina); if (vistos.has(k)) return false
+      vistos.add(k); cand.push({ titulo: l.disciplina, media: (l.media ?? '').trim(), per: it.semestre ?? '', sit: 'Aprovado', calc: !!l.calculada, origem: 'sponte', chave: l.chave }); return false
+    }) }))
+    for (const c of moodle) {
+      if (!/^semin[aá]rio vocacional/i.test(c.nome ?? '')) continue
+      const media = escala10(tNota(c)); const n = Number(String(media ?? '').replace(',', '.'))
+      if (!media || !Number.isFinite(n) || n < MEDIA_APROVACAO || !(c.concluido || Number(c.progresso) >= 100)) continue
+      const k = tit(c.nome); if (vistos.has(k)) continue; vistos.add(k)
+      const d = (c.inicio ?? '').match(/^(\d{4})-(\d\d)/)
+      cand.push({ titulo: c.nome, media, per: d ? `${d[1]}.${Number(d[2]) <= 6 ? 1 : 2}` : '', sit: 'Aprovado', calc: true, origem: 'moodle', chave: `sem${c.curso_id}` })
+    }
+    cand.sort((a, b) => (a.per || '9999').localeCompare(b.per || '9999') || a.titulo.localeCompare(b.titulo))
+    const ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI']
+    const novos: ItemOrigem[] = []
+    // espaço já preenchido por registro do Sponte/histórico com o nome do espaço ("Seminário Vocacional IV") não é usado de novo
+    const ocupados = new Set<number>()
+    for (const it of teoModelo.itens) for (const l of it.linhas) { const m = semAcento(l.disciplina ?? '').match(/^seminario vocacional (i|ii|iii|iv|v|vi)$/); if (m && /^aprovad|^ae$|aproveit/i.test(l.situacao ?? '')) ocupados.add(['i', 'ii', 'iii', 'iv', 'v', 'vi'].indexOf(m[1])) }
+    const livres = [0, 1, 2, 3, 4, 5].filter((i) => !ocupados.has(i))
+    const usados = cand.slice(0, livres.length)
+    usados.forEach((c, j) => {
+      const i = livres[j]
+      // período = o mais comum entre as outras disciplinas do mesmo semestre da matriz; sem elas, o do próprio seminário
+      const cont = new Map<string, number>()
+      for (const it of teoModelo.itens) if (it.semestre && /^\d{4}\.\d$/.test(it.semestre)) for (const l of it.linhas) { const mm = acharNaMatriz(l.disciplina ?? '', null, MATRIZ_TEOLOGIA); if (mm && mm.semestre === i + 1 && !/semin/i.test(mm.nome)) cont.set(it.semestre, (cont.get(it.semestre) ?? 0) + 1) }
+      const doSem = { semestre: [...cont.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null }
+      novos.push({ semestre: doSem?.semestre ?? (c.per || null), aba: `P${i + 1}`, linhas: [{ chave: `semslot${i + 1}`, disciplina: `Seminário Vocacional ${ROMANO[i]}`, notas: '', media: c.media, situacao: c.sit, moodle: false, calculada: c.calc }] })
+    })
+    // inscrição sem nota do mesmo seminário (ou o genérico "Seminário de Vocação") não fica duplicada ao lado do espaço preenchido
+    if (usados.length) {
+      const titulosUsados = new Set(usados.map((c) => tit(c.titulo)))
+      teoModelo.itens = teoModelo.itens.map((it) => ({ ...it, linhas: it.linhas.filter((l) => {
+        const d = l.disciplina ?? ''; if (!/^semin[aá]rio/i.test(d) || /^aprovad/i.test(l.situacao ?? '') || (l.media ?? '').trim()) return true
+        return !(titulosUsados.has(tit(d)) || /^semin[aá]rio de voca/i.test(d))
+      }) }))
+    }
+    // o que passar de 6 volta como linha avulsa, como antes
+    cand.slice(livres.length).filter((c) => c.origem === 'sponte').forEach((c) => novos.push({ semestre: c.per || null, aba: 'Geral', linhas: [{ chave: c.chave, disciplina: c.titulo, notas: '', media: c.media, situacao: c.sit, moodle: false, calculada: c.calc }] }))
+    teoModelo.itens.push(...novos)
   }
   return modelos
 }
