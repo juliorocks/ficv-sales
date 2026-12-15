@@ -308,7 +308,7 @@ for (const c of cursosTodos) {
     const faq = (c.faq || []).filter((q) => q.pergunta && q.resposta)
     const ini = (n) => esc(String(n).split(" ").filter((p) => /^[A-ZÁ-Ú]/.test(p)).slice(0, 2).map((p) => p[0]).join(""))
     const corpo = `
-<div class="pl-hero${im ? " com-capa" : ""}">${im ? `<img class="pl-bg" src="${esc(im)}" alt="" width="1920" height="720" fetchpriority="high">` : ""}<div class="c"><nav class="mig" aria-label="Você está em"><a href="/">Início</a> › <a href="${NIVEL_ROTA[c.nivel]}">${esc(NIVEL[c.nivel])}</a> › ${esc(c.nome)}</nav>
+<div class="pl-hero hc${im ? " com-capa" : ""}">${im ? `<img class="pl-bg" src="${esc(im)}" alt="" width="1920" height="720" fetchpriority="high">` : ""}<div class="c"><nav class="mig" aria-label="Você está em"><a href="/">Início</a> › <a href="${NIVEL_ROTA[c.nivel]}">${esc(NIVEL[c.nivel])}</a> › ${esc(c.nome)}</nav>
 <div class="ch"><div><p class="sobre">${esc(NIVEL[c.nivel])} · ${esc(MODAL[c.modalidade])}</p><h1>${esc(c.nome)}</h1><p class="lead">${esc(c.resumo || "")}</p>
 <div class="fatos">${fatos.map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div></div>
 <aside class="preco" aria-label="Investimento">${preco}${botoes}</aside></div></div></div>
