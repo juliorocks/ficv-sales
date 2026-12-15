@@ -102,6 +102,14 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
   cont.forEach((m, n) => dom.set(n, [...m].sort((a, b) => b[1] - a[1])[0][0]))
   const sems = [...new Set(lista.map((l) => l.semestre).filter((x): x is number => x != null))].sort((a, b) => a - b)
   for (const n of sems) if (!dom.has(n) && dom.has(n - 1)) dom.set(n, proximo(dom.get(n - 1)!))
+  // período só com o ano: se o Moodle tem a disciplina naquele ano, usa o semestre do nome do curso dele ("... - 2025.2 - P1 - ...")
+  const moodlePer = new Map<string, Set<string>>()
+  for (const it of itens) if (it.semestre && /^\d{4}\.\d$/.test(it.semestre)) for (const x of it.linhas) if (x.moodle) { const k = sa(x.disciplina); moodlePer.set(k, (moodlePer.get(k) ?? new Set()).add(it.semestre)) }
+  for (const l of lista) {
+    if (!/^\d{4}$/.test(l.periodo)) continue
+    const cand = [...(moodlePer.get(sa(l.disciplina)) ?? [])].filter((x) => x.startsWith(l.periodo)).sort()
+    if (cand.length) l.periodo = cand[cand.length - 1]
+  }
   for (const l of lista) {
     if (/^\d{4}$/.test(l.periodo) && l.semestre != null) { const d = dom.get(l.semestre); if (d && d.startsWith(l.periodo)) l.periodo = d }
     const n = Number(l.media.replace(',', '.'))
