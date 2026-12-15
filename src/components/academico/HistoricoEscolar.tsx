@@ -69,7 +69,7 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
       // reprovação de disciplina que não é da matriz (optativa sem o nome, duplicata com outro nome): não entra
       if (matriz.length && !mat && sit === 'RM') continue
       const chave = mat ? mat.nome : sa(l.disciplina)
-      const semNum = pn ? Number(pn[1]) : mat?.semestre ?? null
+      const semNum = mat?.semestre ?? (pn ? Number(pn[1]) : null)
       const ch = ead && mat?.ead?.ch != null ? mat.ead.ch : mat?.ch
       const nova: Linha = {
         id: `${it.aba}|${l.chave}`, incluir: true, moodle: l.moodle, legado: !!l.legado, periodo: it.semestre ?? '', semestre: semNum, semTxt: semNum ? `${semNum}° Semestre` : /^geral$/i.test(it.aba) ? '' : it.aba,
@@ -139,7 +139,7 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
     const existente = out.find((l) => chaveDe(l) === c.chave)
     if (existente) { if (!existente.sit && !existente.media.trim()) { existente.sit = 'CURS'; existente.freq = ''; existente.periodo = existente.periodo || c.periodo } continue }
     const ch = ead && c.mat?.ead?.ch != null ? c.mat.ead.ch : c.mat?.ch
-    const semNum = c.pn ?? c.mat?.semestre ?? null
+    const semNum = c.mat?.semestre ?? c.pn ?? null
     out.push({
       id: `cursando|${c.chave}`, incluir: true, moodle: false, legado: false, calculada: false, periodo: c.periodo, semestre: semNum, semTxt: semNum ? `${semNum}° Semestre` : /^geral$/i.test(c.aba) ? '' : c.aba,
       disciplina: tipo === 'teologia' ? (c.mat?.nome ?? c.disciplina) : (c.mat?.nome ?? c.disciplina).toUpperCase(),
