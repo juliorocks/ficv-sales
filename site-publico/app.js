@@ -82,3 +82,16 @@ function medir(){
 }
 if(M.gtm||M.ga4||M.pixel){['pointerdown','scroll','keydown'].forEach(function(ev){addEventListener(ev,medir,{once:true,passive:true})});addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(medir,4000)})}
 })();
+// polo de origem: guarda o código do link (?polo=) por 30 dias e repassa aos links de matrícula
+(function(){
+var k='ficv_polo',polo='';
+try{
+var m=(location.search.match(/[?&]polo=([a-z0-9-]+)/i)||[])[1];
+if(m){polo=m.toLowerCase();localStorage.setItem(k,JSON.stringify({c:polo,t:Date.now()}))}
+else{var v=JSON.parse(localStorage.getItem(k)||'null');if(v&&v.c&&Date.now()-v.t<2592000000)polo=v.c}
+}catch(e){}
+if(!polo)return;
+[].slice.call(document.querySelectorAll('a[href*="/matricula/"]')).forEach(function(a){
+var h=a.getAttribute('href');if(/[?&]polo=/.test(h))return;
+a.setAttribute('href',h+(h.indexOf('?')<0?'?':'&')+'polo='+encodeURIComponent(polo))})
+})();
