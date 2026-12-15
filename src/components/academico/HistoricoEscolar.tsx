@@ -232,6 +232,8 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
   const [usaManual, setUsaManual] = useState(!!manual)
   const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
+  const [origem, setOrigem] = useState<Map<string, { media: string; sit: string }>>(() => new Map(linhas.map((l) => [l.id, { media: l.media, sit: l.sit }])))
+  const refazer = (v: boolean, e: boolean) => { const n = gerar(v, e); setLinhas(n); setOrigem(new Map(n.map((l) => [l.id, { media: l.media, sit: l.sit }]))) }
   // Ano/Semestre do processo seletivo = primeiro período cursado (o mais antigo das disciplinas); sem período, cai na data da matrícula
   const primeiro = linhas.map((l) => l.periodo).filter((p) => /^\d{4}\.\d$/.test(p)).sort()[0]
   const [f, setF] = useState({
@@ -281,9 +283,15 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
     try {
       const ls = ordenarLinhas(incl)
       const dados = { ...f, total, cra, emCurso }
+      const alteracoes = incl.flatMap((l) => { const o = origem.get(l.id); if (!o || l.manual) return []; const r: { disciplina: string; campo: string; de: string; para: string }[] = []; if (o.media !== l.media) r.push({ disciplina: l.disciplina, campo: 'média', de: o.media, para: l.media }); if (o.sit !== l.sit) r.push({ disciplina: l.disciplina, campo: 'situação', de: o.sit, para: l.sit }); return r })
+      if (alteracoes.length) {
+        await supabase.auth.getSession()
+        const { error } = await withTimeout(supabase.rpc('historico_notas_registrar', { p_aluno_id: c?.aluno_id ?? null, p_curso: f.curso, p_alteracoes: alteracoes }) as any, 15000, 'Registrar alterações')
+        if (error) throw new Error(error.message)
+      }
       const doc = await emitirDocumento({
         tipo: 'historico_escolar', alunoId: c?.aluno_id ?? null, alunoNome: f.nome, curso: f.curso,
-        conteudo: { modelo: tipo, dados, linhas: ls.map((l) => ({ periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
+        conteudo: { modelo: tipo, dados, ...(alteracoes.length ? { alteracoes } : {}), linhas: ls.map((l) => ({ periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
       })
       const rodape = await rodapeAutenticidade(doc)
       w.document.open(); w.document.write(html(tipo, dados, ls, rodape)); w.document.close()
@@ -300,12 +308,12 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
         <button type="button" onClick={onFechar} aria-label="Fechar" className="absolute right-3 top-3 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/10"><X className="h-5 w-5" /></button>
         <div>
           <h3 className="text-lg font-semibold text-[var(--text-main)]">Histórico escolar · {f.curso}</h3>
-          <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram as disciplinas cursadas e com nota, mais as do período em curso (sigla CURS, sem nota e fora do total de horas). Confira e ajuste o que precisar antes de imprimir; nada aqui altera o cadastro do aluno.</p>
+          <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram as disciplinas cursadas e com nota, mais as do período em curso (sigla CURS, sem nota e fora do total de horas). Confira e ajuste o que precisar antes de imprimir (inclusive média e situação): toda nota ou situação alterada aqui fica registrada com o nome de quem mudou e consta no documento emitido; o cadastro de notas do aluno não é alterado.</p>
         </div>
         {manual && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-[var(--text-main)]">
             <span>{usaManual ? <>Aberto com o histórico <b>conferido pela secretaria</b> ({manual.arquivo}), com todas as disciplinas do modelo. Docente e C.H. vêm da matriz quando faltam.</> : 'Mostrando o que o sistema gera pelos dados (não é o histórico conferido).'}</span>
-            <button type="button" className="rounded-lg border border-[var(--border)] px-3 py-1 hover:bg-white/10" onClick={() => { const v = !usaManual; setUsaManual(v); setLinhas(gerar(v, ead)) }}>{usaManual ? 'Ver o que o sistema gera' : 'Voltar ao conferido'}</button>
+            <button type="button" className="rounded-lg border border-[var(--border)] px-3 py-1 hover:bg-white/10" onClick={() => { const v = !usaManual; setUsaManual(v); refazer(v, ead) }}>{usaManual ? 'Ver o que o sistema gera' : 'Voltar ao conferido'}</button>
           </div>
         )}
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
@@ -319,7 +327,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
             <p className="text-sm font-medium text-[var(--text-main)]">Disciplinas ({incl.length} de {linhas.length})</p>
             {tipo === 'teologia' && (
               <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]">Versão
-                <select className={`${CAMPO} !w-auto`} value={ead ? 'ead' : 'pres'} onChange={(e) => { const v = e.target.value === 'ead'; setEad(v); setLinhas(gerar(usaManual, v)) }}><option value="pres">Presencial</option><option value="ead">EAD</option></select>
+                <select className={`${CAMPO} !w-auto`} value={ead ? 'ead' : 'pres'} onChange={(e) => { const v = e.target.value === 'ead'; setEad(v); refazer(usaManual, v) }}><option value="pres">Presencial</option><option value="ead">EAD</option></select>
               </label>
             )}
             <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><input type="checkbox" checked={f.mostrarMedia} onChange={(e) => set('mostrarMedia', e.target.checked)} />Mostrar a média (aparece no PDF)</label>
@@ -329,7 +337,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="w-8"></th><th className="pr-2">Período</th><th className="pr-2">Sem.</th><th className="pr-2">Disciplina / docente</th><th className="pr-2">C.H.</th><th className="pr-2">Média</th><th>Sit.</th></tr></thead>
             <tbody>
-              {linhas.map((l) => (
+              {[...linhas].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99)).map((l) => (
                 <tr key={l.id} className={`border-t border-[var(--border)] align-top ${l.incluir ? '' : 'opacity-40'}`}>
                   <td className="py-1.5"><input type="checkbox" checked={l.incluir} onChange={(e) => edit(l.id, 'incluir', e.target.checked)} /></td>
                   <td className="pr-2"><input className={`${CAMPO} !w-20`} value={l.periodo} onChange={(e) => edit(l.id, 'periodo', e.target.value)} /></td>
@@ -337,8 +345,8 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
                   <td className="pr-2">{l.manual ? <input className={CAMPO} placeholder="Disciplina" value={l.disciplina} onChange={(e) => edit(l.id, 'disciplina', e.target.value.toUpperCase())} /> : <p className="text-[var(--text-main)]">{l.disciplina}{l.revisar && <span title={l.revisar} className="ml-1 cursor-help rounded bg-amber-500/20 px-1 text-[11px] text-amber-600">⚠ revisar</span>}{l.calculada && <span className="ml-1 text-[11px] text-[var(--text-muted)]">· situação calculada</span>}</p>}
                     <input className={`${CAMPO} mt-1`} placeholder="Docente" value={l.docente} onChange={(e) => edit(l.id, 'docente', e.target.value)} /></td>
                   <td className="pr-2"><input className={`${CAMPO} !w-16`} value={l.ch} onChange={(e) => edit(l.id, 'ch', e.target.value)} /></td>
-                  <td className="pr-2 pt-2 text-[var(--text-main)]">{l.manual ? <input className={`${CAMPO} !w-16`} value={l.media} onChange={(e) => edit(l.id, 'media', e.target.value)} /> : l.media || '—'}</td>
-                  <td className="pt-2 font-medium text-[var(--text-main)]">{l.manual ? <select className={`${CAMPO} !w-auto`} value={l.sit} onChange={(e) => edit(l.id, 'sit', e.target.value)}><option value="AP">AP</option><option value="RM">RM</option><option value="AE">AE</option><option value="CURS">CURS</option><option value="A CURSAR">A CURSAR</option></select> : l.sit}</td>
+                  <td className="pr-2 pt-2 text-[var(--text-main)]"><input className={`${CAMPO} !w-16`} value={l.media} placeholder="—" onChange={(e) => edit(l.id, 'media', e.target.value)} /></td>
+                  <td className="pt-2 font-medium text-[var(--text-main)]"><select className={`${CAMPO} !w-auto`} value={l.sit} onChange={(e) => edit(l.id, 'sit', e.target.value)}>{!['AP', 'RM', 'AE', 'CURS', 'A CURSAR'].includes(l.sit) && <option value={l.sit}>{l.sit || '—'}</option>}<option value="AP">AP</option><option value="RM">RM</option><option value="AE">AE</option><option value="CURS">CURS</option><option value="A CURSAR">A CURSAR</option></select></td>
                 </tr>
               ))}
             </tbody>
