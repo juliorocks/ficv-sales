@@ -1,6 +1,6 @@
 // Visão do painel do polo (links, materiais, matrículas e comissões), usada pela página do token e pelo portal com login.
 import { useState } from "react"
-import { Check, Copy, Mail, MessageCircle } from "lucide-react"
+import { Check, Copy, Mail, MessageCircle, Share2 } from "lucide-react"
 import { PoloMateriaisVista, MaterialPolo } from "./PoloMateriaisVista"
 import { STATUS_COM, brl2, dataBr, urlArquivo } from "./polosUtil"
 
@@ -17,6 +17,11 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
     const [copiado, setCopiado] = useState("")
     const copia = async (t: string, k: string) => { try { await navigator.clipboard.writeText(t) } catch { /* ignora */ } setCopiado(k); setTimeout(() => setCopiado(""), 1500) }
     const baixar = onBaixar
+    const compartilhar = async (o: { nome: string; slug: string }) => {
+        const url = link(o.slug), texto = `${o.nome} - Faculdade Internacional Cidade Viva. Matricule-se pelo link:`
+        if (navigator.share) { try { await navigator.share({ title: o.nome, text: texto, url }); return } catch { return } }
+        window.open(`https://wa.me/?text=${encodeURIComponent(`${texto} ${url}`)}`, "_blank", "noopener")
+    }
     const link = (slug: string) => `${window.location.origin}/matricula/${slug}?polo=${d.polo.codigo}`
     const pagas = d.vendas.filter((v) => v.status === "ativa").length
     return (
@@ -41,7 +46,8 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
                     <p className="mb-3 text-sm text-slate-500">Quem se matricular por estes links é contabilizado para o seu polo.</p>
                     <div className="space-y-2">
                         {d.ofertas.map((o) => <div key={o.slug} className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm"><div className="min-w-0 flex-1"><p className="truncate font-medium">{o.nome}</p><p className="truncate text-xs text-slate-500">{link(o.slug)}</p></div>
-                            <button type="button" onClick={() => copia(link(o.slug), o.slug)} className="inline-flex items-center gap-1 rounded-lg bg-[#0d1431] px-3 py-1.5 text-sm text-white">{copiado === o.slug ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copiado === o.slug ? "Copiado" : "Copiar link"}</button></div>)}
+                            <button type="button" onClick={() => copia(link(o.slug), o.slug)} className="inline-flex items-center gap-1 rounded-lg bg-[#0d1431] px-3 py-1.5 text-sm text-white">{copiado === o.slug ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copiado === o.slug ? "Copiado" : "Copiar link"}</button>
+                            <button type="button" onClick={() => compartilhar(o)} className="inline-flex items-center gap-1 rounded-lg border border-[#0d1431] px-3 py-1.5 text-sm text-[#0d1431]"><Share2 className="h-3.5 w-3.5" />Compartilhar</button></div>)}
                         {!d.ofertas.length && <p className="text-sm text-slate-500">Nenhum curso com matrícula aberta no momento.</p>}
                     </div>
                 </section>
