@@ -18,6 +18,7 @@ import { ATALHOS, SituacaoBadge } from './BuscaAlunoGlobal'
 import { LeadDialogById } from '../kanban/LeadDialogById'
 import { TicketDetail } from '../tickets/TicketDetail'
 import type { Ticket } from '@/types/database'
+import { DocsLista } from '../documentos/DocsAluno'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { LegadoRevisao } from './LegadoRevisao'
 import { itensDeNotas, modelosDeHistorico, type LinhaNota, type TurmaNota } from './notasHistorico'
@@ -27,8 +28,8 @@ import { HistoricoAnterior, legadoParaModelos, useHistoricoLegado } from './Hist
 import { HistoricoEscolar, useHistoricoManual, type ItemOrigem, type LinhaOrigem, type ModeloHistorico } from './HistoricoEscolar'
 
 type Achado = { aluno_id: number; nome: string; cpf: string | null; ra: string | null; situacao: string | null; curso: string | null }
-export type AbaProntuario = 'resumo' | 'notas' | 'moodle' | 'ava' | 'financeiro' | 'atendimento'
-const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['ava', 'AVA'], ['financeiro', 'Financeiro'], ['atendimento', 'Atendimento']] as const
+export type AbaProntuario = 'resumo' | 'notas' | 'moodle' | 'ava' | 'financeiro' | 'documentos' | 'atendimento'
+const ABAS = [['resumo', 'Resumo'], ['notas', 'Notas e histórico'], ['moodle', 'Moodle (EAD)'], ['ava', 'AVA'], ['financeiro', 'Financeiro'], ['documentos', 'Documentos'], ['atendimento', 'Atendimento']] as const
 
 const brData = (s?: string | null) => (s ? new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('pt-BR') : '—')
 const brMoeda = (v?: number | null) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
@@ -313,6 +314,7 @@ export function ProntuarioAluno({ alvo, soFicha, onFechar }: { alvo?: AlvoProntu
           {aba === 'moodle' && <Moodle m={d.moodle} />}
           {aba === 'ava' && <Ava a={d.ava} />}
           {aba === 'financeiro' && <Financeiro p={d.parcelas} alunoId={alunoId!} />}
+          {aba === 'documentos' && (c?.cpf ? <DocsLista modo="equipe" cpf={c.cpf.replace(/\D/g, '')} alunoId={alunoId!} /> : <p className="rounded-xl bg-[var(--bg-card-hover)] p-6 text-sm text-[var(--text-muted)]">Este aluno não tem CPF cadastrado. Informe o CPF em Editar cadastro para receber documentos.</p>)}
           {aba === 'atendimento' && <Atendimento d={d} onChamado={setChamadoAberto} />}
         </>
       )}

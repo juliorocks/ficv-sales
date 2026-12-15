@@ -16,6 +16,7 @@ import { TicketDetail } from './TicketDetail'
 import { InstallAppBanner } from './InstallAppBanner'
 import { AlunoCadastro } from '../portal/AlunoCadastro'
 import { PortalShell, type PortalTab } from '../portal/PortalShell'
+import { DocsLista, useDocs } from '../documentos/DocsAluno'
 import { avaCall } from '../ava/avaApi'
 import { useNavigate } from 'react-router-dom'
 import { AlunoInicio, AlunoFinanceiro, AlunoNotas, AlunoDeclaracao, useOverview, type NotasFoco } from './AlunoPainel'
@@ -438,14 +439,15 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   }, [])
   // 'declaracao' não entra na barra de baixo (tabs) — só acessível pelo botão em Início,
   // tela própria em branco (document), sem o header/nav escuro do portal por cima.
-  const [tab, setTab] = useState<'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'declaracao'>(() => {
+  const [tab, setTab] = useState<'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'documentos' | 'declaracao'>(() => {
     const a = new URLSearchParams(window.location.search).get('aba')
-    return a === 'financeiro' || a === 'notas' || a === 'chamados' || a === 'cadastro' ? a : 'inicio'
+    return a === 'financeiro' || a === 'notas' || a === 'chamados' || a === 'cadastro' || a === 'documentos' ? a : 'inicio'
   })
   // período tocado no Início → Notas abre já nele (some ao trocar de aba pelo menu)
   const [notasFoco, setNotasFoco] = useState<NotasFoco | null>(null)
   const navigate = useNavigate()
   const ava = useQuery({ queryKey: ['ava-acesso-portal', alunoId], queryFn: () => avaCall<{ liberado: boolean }>('acesso'), staleTime: 300_000, retry: 0 })
+  const docsPend = useDocs('aluno')
   const irPara = (t: PortalTab) => { if (t === 'estudos') { navigate('/ava'); return } setNotasFoco(null); setTab(t); window.scrollTo({ top: 0 }) }
   const [showNew, setShowNew] = useState(false)
   const [subChamados, setSubChamados] = useState<'chamados' | 'documentos'>('chamados')
@@ -500,7 +502,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   if (tab === 'declaracao') return <AlunoDeclaracao onVoltar={() => { setSubChamados('documentos'); setTab('chamados') }} />
 
   return (
-    <PortalShell tab={tab as PortalTab} onTab={irPara} aguardando={aguardando} mostrarEstudos={!!ava.data?.liberado} onRefresh={refreshAll} refreshing={refreshing} onLogout={onLogout}>
+    <PortalShell tab={tab as PortalTab} onTab={irPara} aguardando={aguardando} docsPendentes={docsPend.data?.pendentes.length ?? 0} mostrarEstudos={!!ava.data?.liberado} onRefresh={refreshAll} refreshing={refreshing} onLogout={onLogout}>
       {tab === 'inicio' && !appInstalado && <InstallAppBanner />}
 
       {tab !== 'chamados' && (
@@ -509,6 +511,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
           {tab === 'financeiro' && <AlunoFinanceiro />}
           {tab === 'notas' && <AlunoNotas foco={notasFoco} />}
           {tab === 'cadastro' && <AlunoCadastro />}
+          {tab === 'documentos' && <DocsPortal />}
         </div>
       )}
 
@@ -660,3 +663,5 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
     </PortalShell>
   )
 }
+
+function DocsPortal() { return <DocsLista modo="aluno" /> }

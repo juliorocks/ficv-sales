@@ -8,6 +8,7 @@
  * (aluno_overview/aluno_boletim) com o aluno_id do ticket. A UI (JSX) é 100%
  * a mesma nos dois casos — só muda de onde o dado vem.
  */
+import { AvisoDocumentos } from '../documentos/DocsAluno'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -227,7 +228,7 @@ function AvisoMensalidade({ parcelas, onGo }: { parcelas: Parcela[]; onGo: () =>
 
 // ── Início ───────────────────────────────────────────────────
 
-export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'chamados', foco?: NotasFoco) => void; onDeclaracao?: () => void }) {
+export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'chamados' | 'documentos', foco?: NotasFoco) => void; onDeclaracao?: () => void }) {
   const { readOnly } = useContext(Ctx)
   const q = useOverview()
   const foto = useFoto()
@@ -268,6 +269,7 @@ export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'ch
       {/* Destaques no topo: Avaliação da CPA (só com o Portal ligado) e os banners do admin. Fora na visão de staff. */}
       {!readOnly && <PortalDestaques />}
 
+      {!readOnly && <AvisoDocumentos onGo={() => onGo('documentos')} />}
       {!readOnly && <AvisoMensalidade parcelas={parcelas} onGo={() => onGo('financeiro')} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -29,7 +29,7 @@ export function AlunoVisualizacao({ token }: { token: string }) {
             <span><b>Visualização do Portal do Aluno — somente leitura.</b> O link expira em 15 minutos.</span>
           </div>
           <main className="max-w-xl mx-auto px-4 py-6">
-            {tab === 'inicio' && <AlunoInicio onGo={(t, f) => { setFoco(t === 'notas' ? f ?? null : null); setTab(t) }} onDeclaracao={() => {}} />}
+            {tab === 'inicio' && <AlunoInicio onGo={(t, f) => { setFoco(t === 'notas' ? f ?? null : null); if (t !== 'documentos') setTab(t) }} onDeclaracao={() => {}} />}
             {tab === 'financeiro' && <AlunoFinanceiro />}
             {tab === 'notas' && <AlunoNotas foco={foco} />}
             {tab === 'chamados' && <ChamadosSomenteLeitura token={token} />}

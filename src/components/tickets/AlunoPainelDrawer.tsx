@@ -78,7 +78,7 @@ export function AlunoPainelDrawer({ alunoId, alunoNome, canSeeFinanceiro, onClos
                     if (t === 'chamados') return // já está num chamado — nada a fazer aqui
                     if (t === 'financeiro' && !canSeeFinanceiro) return
                     setNotasFoco(t === 'notas' ? foco ?? null : null)
-                    setTab(t)
+                    if (t !== 'documentos') setTab(t)
                   }}
                   onDeclaracao={() => setTab('declaracao')}
                 />

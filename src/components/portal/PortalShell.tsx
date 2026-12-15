@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Bell, BookOpen, GraduationCap, Home, LogOut, Moon, RefreshCw, Sun, UserRound, Ticket as TicketIcon, Wallet } from 'lucide-react'
+import { Bell, BookOpen, GraduationCap, Home, LogOut, Moon, RefreshCw, Sun, UserRound, Ticket as TicketIcon, Wallet, FolderOpen } from 'lucide-react'
 import { InstallAppButton } from '../tickets/InstallAppBanner'
 import { PortalPerfil } from './PortalPerfil'
 
-export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'estudos'
+export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'documentos' | 'estudos'
 
 const CHAVE = 'ficv_portal_tema'
 const TITULOS: Partial<Record<PortalTab, [string, string]>> = {
@@ -11,6 +11,7 @@ const TITULOS: Partial<Record<PortalTab, [string, string]>> = {
   notas: ['Notas', 'Suas notas, médias e faltas por período.'],
   chamados: ['Chamados', 'Abra solicitações e acompanhe o atendimento.'],
   cadastro: ['Cadastro', 'Seus dados e contratos de matrícula.'],
+  documentos: ['Documentos', 'Envie seus documentos e acompanhe o que a secretaria já conferiu.'],
 }
 
 /** Tema claro/escuro do Portal (inclui o Ambiente de Estudos). Padrão: claro, como o Portal sempre foi. */
@@ -27,6 +28,7 @@ type Props = {
   tab: PortalTab
   onTab: (t: PortalTab) => void
   aguardando?: number
+  docsPendentes?: number
   mostrarEstudos?: boolean
   onRefresh: () => void
   refreshing?: boolean
@@ -35,13 +37,14 @@ type Props = {
 }
 
 /** Cabeçalho, abas (topo no computador, barra de baixo no celular) e tema do Portal do Aluno. */
-export function PortalShell({ tab, onTab, aguardando = 0, mostrarEstudos, onRefresh, refreshing, onLogout, children }: Props) {
+export function PortalShell({ tab, onTab, aguardando = 0, docsPendentes = 0, mostrarEstudos, onRefresh, refreshing, onLogout, children }: Props) {
   const { escuro, alternar } = usePortalTema()
   const tabs = [
     { id: 'inicio', label: 'Início', icon: Home },
     { id: 'financeiro', label: 'Financeiro', icon: Wallet },
     { id: 'notas', label: 'Notas', icon: BookOpen },
     { id: 'chamados', label: 'Chamados', icon: TicketIcon, badge: aguardando },
+    { id: 'documentos', label: 'Documentos', icon: FolderOpen, badge: docsPendentes },
         ...(mostrarEstudos ? [{ id: 'estudos', label: 'AVA', icon: GraduationCap, badge: 0 }] : []),
   ] as { id: PortalTab; label: string; icon: typeof Home; badge?: number }[]
 
