@@ -5,6 +5,7 @@
 // Arquivos no bucket privado `aluno-docs`; o download volta em base64 (o link assinado aponta para o host interno).
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import { identify, isAdmin } from "../_shared/ai.ts";
+import { emailLayout, escHtml, portalUrl, sendEmail } from "../_shared/email.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const j = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -22,6 +23,34 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "");
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+
+    // aviso por e-mail perto do prazo (cron diário ou admin): 7, 3 e 1 dia antes e 3 dias depois de vencido, mais urgentes primeiro, até o teto diário
+    if (action === "avisar") {
+        const c = await identify(req, db);
+        if (!c || !(c.kind === "service" || (c.kind === "user" && c.role === "admin"))) return j({ error: "Sem permissão." }, 403);
+        const { data: cfg } = await db.from("doc_config").select("limite_email_dia,aviso_ativo").eq("id", 1).single();
+        if (!cfg?.aviso_ativo && !body.forcar) return j({ ok: true, enviados: 0, motivo: "avisos desligados" });
+        const inicioDia = new Date(Date.now() - 24 * 3600_000).toISOString();
+        const { count: hoje } = await db.from("doc_avisos").select("cpf", { count: "exact", head: true }).gte("enviado_em", inicioDia);
+        const folga = Math.max(0, (cfg?.limite_email_dia ?? 40) - (hoje ?? 0));
+        if (!folga) return j({ ok: true, enviados: 0, motivo: "teto diário atingido" });
+        const { data: cands, error } = await db.rpc("doc_avisos_candidatos", { p_limite: folga });
+        if (error) return j({ error: "Falha ao listar quem avisar." }, 500);
+        const base = await portalUrl();
+        const link = `${base.includes("/aluno") ? base : base + "/aluno"}?aba=documentos`;
+        const dt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR");
+        let enviados = 0, falhas = 0;
+        for (const x of (cands ?? []) as any[]) {
+            const primeiro = String(x.nome ?? "").trim().split(/\s+/)[0] || "aluno(a)";
+            const lista = `<ul style="margin:8px 0 8px 18px;padding:0">${(x.pendentes as string[]).map((n) => `<li>${escHtml(n)}</li>`).join("")}</ul>`;
+            const assunto = x.marco === -3 ? "Seu cadastro na FICV está com documentos pendentes" : x.marco === 1 ? "Último dia para enviar seus documentos" : `Faltam ${x.dias} dias para completar seu cadastro na FICV`;
+            const frase = x.marco === -3 ? `O prazo para enviar seus documentos venceu em <b>${dt(x.prazo)}</b> e ainda faltam:` : x.dias <= 0 ? `O prazo para enviar seus documentos termina <b>hoje</b>. Ainda faltam:` : `Seu prazo para enviar os documentos do cadastro vai até <b>${dt(x.prazo)}</b> (${x.dias} dia${x.dias === 1 ? "" : "s"}). Ainda faltam:`;
+            const html = emailLayout(assunto, `<p>Olá, ${escHtml(primeiro)}!</p><p>${frase}</p>${lista}<p>Você envia tudo pelo Portal do Aluno, na aba <b>Documentos</b> (PDF ou foto legível).</p>`, { label: "Enviar meus documentos", url: link });
+            const r = await sendEmail(x.email, assunto, html);
+            if (r.ok) { enviados++; await db.from("doc_avisos").upsert({ cpf: x.cpf, marco: x.marco, enviado_em: new Date().toISOString() }); } else { falhas++; if (/Resend não configurada|HTTP 429/.test(r.error ?? "")) break; }
+        }
+        return j({ ok: true, enviados, falhas, candidatos: (cands ?? []).length });
+    }
 
     let quem: { tipo: "aluno" | "equipe"; cpf?: string; id: string; nome: string; podeEscrever: boolean; admin: boolean; alunoId?: number };
     const { data: { user } } = await db.auth.getUser(jwt);
@@ -42,7 +71,8 @@ Deno.serve(async (req) => {
         if (quem.tipo !== "equipe" || !quem.admin) return j({ error: "Só admin." }, 403);
         if (action === "config_salvar") {
             const prazo = Math.max(1, Math.min(365, Number(body.prazo_dias) || 30));
-            const { error } = await db.from("doc_config").update({ prazo_dias: prazo, atualizado_em: new Date().toISOString() }).eq("id", 1);
+            const lim = Math.max(1, Math.min(2000, Number(body.limite_email_dia) || 40));
+            const { error } = await db.from("doc_config").update({ prazo_dias: prazo, limite_email_dia: lim, aviso_ativo: body.aviso_ativo !== false, atualizado_em: new Date().toISOString() }).eq("id", 1);
             return error ? j({ error: "Não foi possível salvar." }, 500) : j({ ok: true });
         }
         if (action === "tipo_excluir") {
@@ -63,8 +93,9 @@ Deno.serve(async (req) => {
     const resumo = async () => {
         const { data: cfg } = await db.from("doc_config").select("prazo_dias,vigencia_desde").eq("id", 1).single();
         const { data: al } = await db.from("alunos").select("nivel,sponte_aluno_id,created_at").or(`cpf.eq.${cpf},cpf.eq.${fmtCpf(cpf)}`).limit(1).maybeSingle();
-        const nivel = al?.nivel ?? null;
-        const sid = al?.sponte_aluno_id ?? quem.alunoId ?? (Number(body.aluno_id) || null);
+                const sid = al?.sponte_aluno_id ?? quem.alunoId ?? (Number(body.aluno_id) || null);
+        const { data: niv } = await db.rpc("doc_niveis", { p_cpf: cpf, p_aluno_id: sid });
+        const niveis: string[] = Array.isArray(niv) ? niv : [];
         const datas: string[] = [];
         if (sid) { const { data: ms } = await db.from("sponte_matriculas").select("data_matricula").eq("aluno_id", sid).in("situacao_id", [1, 6]).not("data_matricula", "is", null); (ms ?? []).forEach((m: any) => datas.push(String(m.data_matricula).slice(0, 10))); }
         const { data: mm } = await db.from("mat_matriculas").select("criado_em").eq("aluno->>cpf", cpf).eq("status", "ativa");
@@ -77,7 +108,7 @@ Deno.serve(async (req) => {
         const dias = Math.round((new Date(`${prazo}T12:00:00Z`).getTime() - new Date(`${hoje}T12:00:00Z`).getTime()) / 86400000);
 
         const { data: tiposAll } = await db.from("doc_tipos").select("*").eq("ativo", true).order("ordem").order("id");
-        const tipos = (tiposAll ?? []).filter((t: any) => t.nivel === "todos" || (nivel && t.nivel === nivel));
+        const tipos = (tiposAll ?? []).filter((t: any) => t.nivel === "todos" || niveis.includes(t.nivel));
         const { data: docs } = await db.from("aluno_documentos").select("*").eq("cpf", cpf).order("enviado_em", { ascending: false });
         const visiveis = (docs ?? []).filter((d: any) => quem.tipo === "equipe" || d.origem === "aluno" || d.visivel_aluno);
         const lista = tipos.map((t: any) => {
@@ -88,14 +119,14 @@ Deno.serve(async (req) => {
         const ids = new Set(tipos.map((t: any) => t.id));
         const extras = visiveis.filter((d: any) => !d.tipo_id || !ids.has(d.tipo_id));
         const pendentes = lista.filter((t: any) => t.obrigatorio && (t.status === "pendente" || t.status === "recusado"));
-        return { tipos: lista, extras, pendentes: pendentes.map((t: any) => ({ id: t.id, nome: t.nome, status: t.status })), prazo, dias_restantes: dias, prazo_dias: cfg!.prazo_dias, nivel_conhecido: !!nivel };
+        return { tipos: lista, extras, pendentes: pendentes.map((t: any) => ({ id: t.id, nome: t.nome, status: t.status })), prazo, dias_restantes: dias, prazo_dias: cfg!.prazo_dias, nivel_conhecido: niveis.length > 0 };
     };
 
     if (action === "meus" || action === "listar") return j(await resumo());
 
     if (action === "tipos") {
         const { data } = await db.from("doc_tipos").select("*").order("ordem").order("id");
-        const { data: cfg } = await db.from("doc_config").select("prazo_dias,vigencia_desde").eq("id", 1).single();
+        const { data: cfg } = await db.from("doc_config").select("prazo_dias,vigencia_desde,limite_email_dia,aviso_ativo").eq("id", 1).single();
         return j({ tipos: data ?? [], config: cfg });
     }
 

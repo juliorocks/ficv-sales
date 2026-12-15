@@ -195,8 +195,10 @@ function Recusa({ d, onFechar, onOk }: { d: DocArq; onFechar: () => void; onOk: 
 
 type Tipo = { id?: number; nome: string; descricao: string | null; nivel: string; obrigatorio: boolean; ativo: boolean; ordem: number }
 function ConfigDocs({ onFechar }: { onFechar: () => void }) {
-  const q = useQuery<{ tipos: Tipo[]; config: { prazo_dias: number; vigencia_desde: string } }>({ queryKey: ['doc-tipos'], queryFn: () => docsCall('tipos'), staleTime: 0 })
+  const q = useQuery<{ tipos: Tipo[]; config: { prazo_dias: number; vigencia_desde: string; limite_email_dia: number; aviso_ativo: boolean } }>({ queryKey: ['doc-tipos'], queryFn: () => docsCall('tipos'), staleTime: 0 })
   const [prazo, setPrazo] = useState<string>('')
+  const [limite, setLimite] = useState<string>('')
+  const [aviso, setAviso] = useState<boolean | null>(null)
   const [msg, setMsg] = useState('')
   const ref = useRef(0)
   const tipos = q.data?.tipos ?? []
@@ -208,7 +210,9 @@ function ConfigDocs({ onFechar }: { onFechar: () => void }) {
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-[var(--bg-card)] p-3 text-sm">
         <span>Prazo para o aluno enviar:</span>
         <input type="number" min={1} max={365} value={prazo || q.data?.config.prazo_dias || 30} onChange={e => setPrazo(e.target.value)} className="w-20 rounded-lg px-2 py-1" /> <span>dias após a matrícula</span>
-        <button onClick={async () => { try { await docsCall('config_salvar', { prazo_dias: Number(prazo || q.data?.config.prazo_dias) }); setMsg('Prazo salvo.') } catch (e) { falha(e) } }} className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white">Salvar prazo</button>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={aviso ?? q.data?.config.aviso_ativo ?? true} onChange={e => setAviso(e.target.checked)} /> Avisar por e-mail (7, 3 e 1 dia antes e 3 dias depois do prazo)</label>
+        <span>até</span><input type="number" min={1} max={2000} value={limite || q.data?.config.limite_email_dia || 40} onChange={e => setLimite(e.target.value)} className="w-20 rounded-lg px-2 py-1" /><span>e-mails por dia</span>
+        <button onClick={async () => { try { await docsCall('config_salvar', { prazo_dias: Number(prazo || q.data?.config.prazo_dias), limite_email_dia: Number(limite || q.data?.config.limite_email_dia), aviso_ativo: aviso ?? q.data?.config.aviso_ativo ?? true }); setMsg('Configuração salva.') } catch (e) { falha(e) } }} className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white">Salvar</button>
         <span className="w-full text-xs text-[var(--text-muted)]">Quem já era aluno antes de {q.data ? dt(q.data.config.vigencia_desde) : '…'} conta o prazo a partir dessa data.</span>
       </div>
       {msg && <p className="mb-2 text-xs text-[var(--text-muted)]">{msg}</p>}
