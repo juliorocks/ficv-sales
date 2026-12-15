@@ -286,7 +286,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
       const alteracoes = incl.flatMap((l) => { const o = origem.get(l.id); if (!o || l.manual) return []; const r: { disciplina: string; campo: string; de: string; para: string }[] = []; if (o.media !== l.media) r.push({ disciplina: l.disciplina, campo: 'média', de: o.media, para: l.media }); if (o.sit !== l.sit) r.push({ disciplina: l.disciplina, campo: 'situação', de: o.sit, para: l.sit }); return r })
       if (alteracoes.length) {
         await supabase.auth.getSession()
-        const { error } = await withTimeout(supabase.rpc('historico_notas_registrar', { p_aluno_id: c?.aluno_id ?? null, p_curso: f.curso, p_alteracoes: alteracoes }) as any, 15000, 'Registrar alterações')
+        const { error } = await withTimeout(supabase.rpc('historico_notas_registrar', { p_aluno_id: c?.aluno_id ?? null, p_curso: f.curso, p_alteracoes: alteracoes }), 15000, 'Registrar alterações')
         if (error) throw new Error(error.message)
       }
       const doc = await emitirDocumento({
