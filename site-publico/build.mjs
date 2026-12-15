@@ -246,11 +246,13 @@ for (const a of ["simbolo.png", "logo.png"]) await copyFile(path.join(AQUI, "img
     }
     const tt = (a, bb) => `<h2 class="d">${esc(a)} <b>${esc(bb)}</b></h2>`
     const nivelAcordeao = (nivel, titulo) => { const l = cursosTodos.filter((c) => c.nivel === nivel); return l.length ? `<details class="nv"${nivel === "graduacao" ? " open" : ""}><summary>${titulo}</summary><div class="lst">${l.map((c) => `<a href="/cursos/${esc(c.slug)}/">${esc(c.nome)}</a>`).join("")}<a href="${NIVEL_ROTA[nivel]}"><b>Ver todos →</b></a></div></details>` : "" }
+    const heroPoster = await media(cfg.hero_video_poster_url)
+    const heroTitulo = String(cfg.hero_titulo || "Formamos *líderes* que transformam o mundo").split("*").map((t, i) => (i % 2 ? `<em>${esc(t)}</em>` : esc(t))).join("")
     const corpo = `
 ${sl.length ? `<section class="ban" aria-label="Destaques"><div class="sl">${sl.join("")}</div></section>` : ""}
-<section class="hero"><div class="c"><p class="sobre">Faculdade em João Pessoa · Graduação, pós e cursos livres</p>
-<h1>Formamos <em>líderes</em> que transformam o mundo</h1>
-<p class="lead">Cosmovisão cristã e excelência acadêmica em cursos presenciais e a distância. Escolha seu curso e fale com a gente.</p>
+<section class="hero${cfg.hero_video_url ? " cv" : ""}">${cfg.hero_video_url ? `<video class="hv" muted loop playsinline preload="none" aria-hidden="true" data-src="${esc(cfg.hero_video_url)}"${heroPoster ? ` poster="${esc(heroPoster)}"` : ""}></video>` : ""}<div class="c"><p class="sobre">${esc(cfg.hero_sobre || "Faculdade em João Pessoa · Graduação, pós e cursos livres")}</p>
+<h1>${heroTitulo}</h1>
+<p class="lead">${esc(cfg.hero_texto || "Cosmovisão cristã e excelência acadêmica em cursos presenciais e a distância. Escolha seu curso e fale com a gente.")}</p>
 <div class="btns"><a class="bt p" href="/cursos/">Ver cursos</a><a class="bt s" href="#contato">Fale com um consultor</a></div>
 <div class="faixa"><span>Reconhecida pelo MEC</span><span>Professores mestres e doutores</span><span>Cosmovisão cristã</span></div></div></section>
 ${cursosTodos.length ? `<section class="sec"><div class="c">${tt("Nossos cursos", "principais")}${await carrossel([...destaques, ...cursosTodos.filter((c) => !c.destaque)])}</div></section>` : ""}

@@ -3,6 +3,8 @@ var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){retur
 var cfg=window.__FICV||{};
 // revelar ao rolar
 var rv=$$('.rv');if(rv.length){if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px'});rv.forEach(function(x,i){x.style.transitionDelay=(i%4)*70+'ms';io.observe(x)})}else rv.forEach(function(x){x.classList.add('in')})}
+// vídeo de fundo do topo: só carrega com conexão normal e sem "reduzir movimento"
+$$('video.hv').forEach(function(v){var cn=navigator.connection||{};if(cn.saveData||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return;v.src=v.dataset.src;v.muted=true;var pl=v.play();if(pl&&pl.catch)pl.catch(function(){})});
 // carrossel de cursos: passa sozinho, pausa com mouse/toque e tem setas
 $$('[data-cr]').forEach(function(c){var t=$('.cr-t',c),p=$('.cr-p',c),n=$('.cr-n',c),pausa=false,reduz=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function passo(){var k=t.firstElementChild;return k?k.getBoundingClientRect().width+28:300}

@@ -166,6 +166,11 @@ const CONFIG: Tabela = {
         { k: "whatsapp", tipo: "texto", rotulo: "WhatsApp (com DDD)" },
         { k: "email", tipo: "texto", rotulo: "E-mail" },
         { k: "emec_url", tipo: "texto", rotulo: "Link do e-MEC" },
+        { k: "hero_video_url", tipo: "texto", rotulo: "Home: vídeo de fundo do topo (link)", ajuda: "link direto de um arquivo .mp4 ou .webm (sem som, em loop). Vazio = fundo azul", largo: true },
+        { k: "hero_video_poster_url", tipo: "imagem", rotulo: "Home: imagem enquanto o vídeo carrega" },
+        { k: "hero_sobre", tipo: "texto", rotulo: "Home: linha acima do título", largo: true },
+        { k: "hero_titulo", tipo: "texto", rotulo: "Home: título do topo", ajuda: "use *asteriscos* na palavra que fica em dourado", largo: true },
+        { k: "hero_texto", tipo: "area", rotulo: "Home: texto abaixo do título" },
     ],
 }
 
