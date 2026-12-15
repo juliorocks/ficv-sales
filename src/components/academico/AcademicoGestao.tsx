@@ -315,11 +315,12 @@ function Programas({ d, onAbrirAluno }: { d: D; onAbrirAluno?: (alunoId: number)
       </Barra>
       <p className="text-xs text-[var(--text-muted)]">{lista.length} cadastros do Sponte, agrupados por curso (o Sponte cria um cadastro por oferta). Abra o curso, ajuste o nível e desative os cadastros que não usa.</p>
       {lista.length === 0 ? <Vazio n={0} /> : (
-        <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca}
-          acaoCurso={l => <div><Btn variant="ghost" onClick={() => setVerAlunos({ curso: l[0].curso, ids: l.map(i => i.dado.id) })}><Users size={14} /> Ver todos os alunos do curso</Btn></div>}
+        <CursosEmAbas key={busca ? 'busca' : 'tudo'} itens={itens} aberto={!!busca} cartoes
+          detalheAba={l => `${l.length} ${l.length === 1 ? 'cadastro' : 'cadastros'} · ${l.reduce((n, i) => n + (qtd.get(i.dado.id) ?? 0), 0)} vigentes`}
+          acaoCurso={l => <div className="border-b border-[var(--border)] pb-3"><Btn variant="ghost" onClick={() => setVerAlunos({ curso: l[0].curso, ids: l.map(i => i.dado.id) })}><Users size={14} /> Ver todos os alunos do curso</Btn></div>}
           resumo={l => `${l.length} ${l.length === 1 ? 'cadastro' : 'cadastros'} · ${l.reduce((n, i) => n + (qtd.get(i.dado.id) ?? 0), 0)} alunos vigentes`}
           renderAba={(dados, _s, aba) => (<>
-            {aba !== 'Sem período' && <div className="mb-2 flex justify-end"><Btn variant="ghost" onClick={() => setDup({ rotulo: aba, ps: dados })}><Copy size={14} /> Duplicar período</Btn></div>}
+            <div className="mb-2 flex items-center justify-between gap-3 pt-1"><h4 className="text-sm font-semibold text-[var(--text-main)]">Período {aba}</h4>{aba !== 'Sem período' && <Btn variant="ghost" onClick={() => setDup({ rotulo: aba, ps: dados })}><Copy size={14} /> Duplicar período</Btn>}</div>
             <Tabela cab={['Cadastro', 'Nível', 'Alunos vigentes', 'Situação']}>
               {dados.map(p => (
                 <tr key={p.id} onClick={() => setEdit(p)} className="cursor-pointer hover:bg-[var(--bg-card-hover)]">

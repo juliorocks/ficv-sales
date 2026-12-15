@@ -255,15 +255,19 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
             <Btn variant="ghost" onClick={() => { setPlanos([...planos, { ...PLANO0, padrao: planos.length === 0 }]); setPlanoAberto(planos.length) }}><Plus size={14} /> Incluir plano</Btn></div>
           {planos.length === 0 && <p className="rounded-xl bg-[var(--bg-card-hover)] p-6 text-center text-sm text-[var(--text-muted)]">Nenhum plano cadastrado.</p>}
           {planos.map((p, i) => {
+            const duplicar = (k: number) => { const { id: _id, ...resto } = planos[k]; setPlanos([...planos, { ...resto, descricao: `${planos[k].descricao} (cópia)`, padrao: false, ativo: false }]); setPlanoAberto(planos.length) }
             const mut = (patch: Partial<Plano>) => setPlanos(planos.map((x, j) => j === i ? { ...x, ...patch } : x))
             const parte = parteAberta[i] ?? 'mensalidade'
             const aberto = planoAberto === i
             return (
               <div key={i} className="mb-3 rounded-xl bg-[var(--bg-card-hover)]">
-                <button onClick={() => setPlanoAberto(aberto ? null : i)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${aberto ? 'rounded-t-xl bg-[var(--bg-destaque)] text-white' : ''}`}>
+                <div className={`flex items-center ${aberto ? 'rounded-t-xl bg-[var(--bg-destaque)] text-white' : ''}`}>
+                <button onClick={() => setPlanoAberto(aberto ? null : i)} className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-left">
                   <span className="text-sm font-medium">{p.descricao || 'Novo plano'} <span className={aberto ? 'text-white/60' : 'text-[var(--text-muted)]'}>· módulo {p.modulo}</span></span>
                   <span className="flex gap-1.5 text-[11px]">{p.padrao && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">Padrão</span>}<span className={`rounded-full px-2 py-0.5 ${p.ativo ? 'bg-emerald-500/15 text-emerald-600' : 'bg-[var(--border)] text-[var(--text-muted)]'}`}>{p.ativo ? 'Ativo' : 'Inativo'}</span></span>
                 </button>
+                <button onClick={() => duplicar(i)} title="Duplicar plano" className={`mr-3 flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium ${aberto ? 'bg-white/15 hover:bg-white/25' : 'bg-[var(--bg-card)] hover:text-primary'}`}><Copy size={13} /> Duplicar</button>
+                </div>
                 {aberto && (
                   <div className="border-t border-[var(--border)] px-4 pb-4">
                     <div className="mb-3 max-w-xs"><Campo rot="Desconto de pontualidade (%)" v={p.pontualidade} set={v => mut({ pontualidade: v })} tipo="number" ph="Ex.: 10 (vai para a oferta de matrícula)" /></div>
@@ -299,7 +303,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
                         )}
                       </div>)
                     })()}
-                    <div className="mt-3 flex items-center justify-end gap-4"><Btn disabled={salvarPlano.isPending} onClick={() => salvarPlano.mutate(i)}>{salvarPlano.isPending ? 'Salvando…' : 'Salvar plano'}</Btn><button onClick={() => { const { id: _id, ...resto } = p; setPlanos([...planos, { ...resto, descricao: `${p.descricao} (cópia)`, padrao: false, ativo: false }]); setPlanoAberto(planos.length) }} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"><Copy size={13} /> Duplicar plano</button><button onClick={() => confirm('Excluir este plano?') && setPlanos(planos.filter((_, j) => j !== i))} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-red-500"><Trash2 size={13} /> Excluir plano</button></div>
+                    <div className="mt-3 flex items-center justify-end gap-4"><Btn disabled={salvarPlano.isPending} onClick={() => salvarPlano.mutate(i)}>{salvarPlano.isPending ? 'Salvando…' : 'Salvar plano'}</Btn><button onClick={() => confirm('Excluir este plano?') && setPlanos(planos.filter((_, j) => j !== i))} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-red-500"><Trash2 size={13} /> Excluir plano</button></div>
                   </div>
                 )}
               </div>
