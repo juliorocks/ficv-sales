@@ -92,7 +92,7 @@ export function CrudSite({ def }: { def: Tabela }) {
             if (resp.error) throw resp.error
             if (!resp.data?.length) throw new Error("Nada foi salvo (sessão expirada?). Recarregue a página e tente de novo.")
         },
-        onSuccess: () => { setEdicao(null); atualizar(); showSuccess(`${def.singular} salvo`) },
+        onSuccess: () => { setEdicao(null); atualizar(); showSuccess(`${def.singular} salvo. Para aparecer no site, clique em Publicar site.`) },
         onError: (e: Error) => showError(e.message),
     })
     const excluir = useMutation({
@@ -102,7 +102,7 @@ export function CrudSite({ def }: { def: Tabela }) {
             if (error) throw error
             if (!data?.length) throw new Error("Nada foi excluído (sessão expirada?). Recarregue a página.")
         },
-        onSuccess: () => { atualizar(); showSuccess(`${def.singular} excluído`) },
+        onSuccess: () => { atualizar(); showSuccess(`${def.singular} excluído. Clique em Publicar site para tirar do site.`) },
         onError: (e: Error) => showError(e.message),
     })
     const mover = useMutation({
