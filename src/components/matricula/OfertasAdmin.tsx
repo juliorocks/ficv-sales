@@ -78,7 +78,7 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
       <div className="grid gap-3 sm:grid-cols-3">
         <Campo r="Nome (curso/turma)" className="sm:col-span-2"><input {...txt('nome')} /></Campo>
         <Campo r="Link (slug)"><input {...txt('slug')} placeholder="ex.: teologia-ead-2027-1" /></Campo>
-        <Campo r="Nível"><select className={CAMPO} value={f.nivel} onChange={e => setF({ ...f, nivel: e.target.value as Oferta['nivel'] })}><option value="graduacao">Graduação</option><option value="pos">Pós-graduação</option></select></Campo>
+        <Campo r="Nível"><select className={CAMPO} value={f.nivel} onChange={e => { const n = e.target.value as Oferta['nivel']; setF({ ...f, nivel: n, exige_ingresso: n === 'graduacao' ? f.exige_ingresso : false }) }}><option value="graduacao">Graduação</option><option value="pos">Pós-graduação</option></select></Campo>
         <Campo r="Modalidade"><select className={CAMPO} value={f.modalidade ?? ''} onChange={e => setF({ ...f, modalidade: e.target.value || null })}><option value="">—</option><option value="presencial">Presencial</option><option value="semipresencial">Semipresencial</option><option value="ead">EaD</option></select></Campo>
         <Campo r="Turno"><input {...txt('turno')} /></Campo>
         <Campo r="Carga horária (h)"><input {...num('carga_horaria')} /></Campo>
@@ -115,7 +115,7 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
       </div>
       <div className="flex flex-wrap items-center gap-5 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.conferido} onChange={e => setF({ ...f, conferido: e.target.checked })} /> Valores conferidos</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.exige_ingresso} onChange={e => setF({ ...f, exige_ingresso: e.target.checked })} /> Exige aprovação no processo seletivo (ENEM ou redação) antes da matrícula</label>
+        {f.nivel === 'graduacao' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.exige_ingresso} onChange={e => setF({ ...f, exige_ingresso: e.target.checked })} /> Exige aprovação no processo seletivo (ENEM ou redação) antes da matrícula (só graduação)</label>}
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={f.ativo} onChange={e => setF({ ...f, ativo: e.target.checked })} /> Matrícula aberta (link público ativo)</label>
       </div>
       {f.ativo && falta.length > 0 && <p className="rounded-lg bg-amber-500/15 px-3 py-2 text-xs text-amber-600">Falta para abrir: {falta.join(', ')}.</p>}

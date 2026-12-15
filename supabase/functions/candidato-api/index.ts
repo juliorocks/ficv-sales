@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
                 return base;
             });
             let oferta: any = null;
-            if (c.oferta_slug) { const { data: o } = await db.from("mat_ofertas").select("nome,slug,ativo,exige_ingresso").eq("slug", c.oferta_slug).maybeSingle(); oferta = o; }
+            if (c.oferta_slug) { const { data: o } = await db.from("mat_ofertas").select("nome,slug,ativo,exige_ingresso,nivel").eq("slug", c.oferta_slug).maybeSingle(); oferta = o ? { ...o, exige_ingresso: !!o.exige_ingresso && o.nivel === "graduacao" } : null; }
             const emAnalise = lista.some((r: any) => r.status === "em_analise");
             return j({
                 candidato: { nome: c.nome, email: c.email, cpf: c.cpf, telefone: c.telefone, nascimento: c.nascimento, forma_ingresso: c.forma_ingresso, status: c.status, polo_codigo: c.polo_codigo },

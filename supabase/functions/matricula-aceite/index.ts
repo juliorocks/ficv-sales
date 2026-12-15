@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
                 const { data: c } = await db.from("cand_candidatos").select("nome,cpf,email,telefone,nascimento,status,enem_status").eq("token", body.cand).maybeSingle();
                 if (c) candidato = { nome: c.nome, cpf: c.cpf, email: c.email, telefone: c.telefone, nascimento: c.nascimento, aprovado: c.status === "aprovado" || c.enem_status === "aprovado" };
             }
-            return j({ exige_ingresso: !!o.exige_ingresso, candidato, oferta: { id: o.id, nome: o.nome, nivel: o.nivel, modalidade: o.modalidade, turno: o.turno, semestre_letivo: o.semestre_letivo,
+            return j({ exige_ingresso: !!o.exige_ingresso && o.nivel === "graduacao", candidato, oferta: { id: o.id, nome: o.nome, nivel: o.nivel, modalidade: o.modalidade, turno: o.turno, semestre_letivo: o.semestre_letivo,
                 data_inicio: o.data_inicio, valor_total: o.valor_total, num_parcelas: o.num_parcelas, valor_parcela: o.valor_parcela, dia_vencimento: o.dia_vencimento } });
         }
 
@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
 
             // oferta com processo seletivo: só inicia quem foi aprovado (redação ou ENEM) e com o mesmo CPF
             let candidatoId: string | null = null;
-            if (o.exige_ingresso) {
+            if (o.exige_ingresso && o.nivel === "graduacao") {
                 if (!TOKEN_CAND.test(str(body.cand, 80))) return j({ error: "Este curso exige aprovação no processo seletivo antes da matrícula.", exige_ingresso: true }, 403);
                 const { data: c } = await db.from("cand_candidatos").select("id,cpf,status,enem_status").eq("token", body.cand).maybeSingle();
                 if (!c || !(c.status === "aprovado" || c.enem_status === "aprovado")) return j({ error: "Você ainda não foi aprovado(a) no processo seletivo.", exige_ingresso: true }, 403);
