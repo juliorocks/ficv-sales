@@ -25,6 +25,9 @@ export const situacaoCalculada = (media: string | null, fechado: boolean) => {
 }
 
 
+/** Curso do Moodle terminado: marcado como concluído ou com a data de término já passada (o Moodle quase nunca marca conclusão). */
+const cursoTerminado = (c: any) => !!c?.concluido || (!!c?.fim && new Date(c.fim).getTime() < Date.now())
+
 // turma antiga do Sponte sem hífens ("Teologia Pres 2020.1"): o período está no próprio nome
 const periodoDoNome = (turma: string): string | null => { const m = turma.match(/\b(20\d\d)[./]([12])\b/); return m ? `${m[1]}.${m[2]}` : null }
 
@@ -49,7 +52,7 @@ export function itensDeNotas(h: any[], moodle: any[], matriculas: any[]): ItemAg
       const c = mo.get(k); usados.add(k)
       const usaMoodle = !sponteNotas && !x.media && tNota(c)
       const media = escala10(usaMoodle ? tNota(c) : x.media)
-      const fechado = encerradaPorTurma.has(x.turma_id) || (usaMoodle && !!c?.concluido)
+      const fechado = encerradaPorTurma.has(x.turma_id) || (usaMoodle && cursoTerminado(c))
       const calc = !x.situacao ? situacaoCalculada(media, fechado) : null
       return { chave: String(x.disciplina_id), disciplina: x.disciplina, notas: sponteNotas, media, exame: escala10(naoZero(x.exame_final)), faltas: x.faltas, situacao: x.situacao ?? calc ?? (usaMoodle ? 'Nota do Moodle' : !sponteNotas && !x.media && vigentePorTurma.has(x.turma_id) ? 'Cursando' : null), calculada: !!calc, moodle: !!usaMoodle && !calc }
     })
@@ -63,7 +66,7 @@ export function itensDeNotas(h: any[], moodle: any[], matriculas: any[]): ItemAg
     const g = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}`
     const e = extras.get(g) ?? { t, linhas: [] }
     const media = escala10(tNota(c))
-    const fechado = !!c.concluido || encerradaPorPeriodo.has(g)
+    const fechado = cursoTerminado(c) || encerradaPorPeriodo.has(g)
     const calc = situacaoCalculada(media, fechado)
     e.linhas.push({ chave: `m${c.curso_id}`, disciplina: t.resto, notas: '', media, exame: null, faltas: null, situacao: calc ?? (c.concluido ? 'Concluído (Moodle)' : c.progresso != null ? `Moodle · ${Math.round(c.progresso)}%` : 'Moodle'), calculada: !!calc, moodle: !calc })
     extras.set(g, e)
