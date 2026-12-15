@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { Copy, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { withTimeout } from '@/utils/withTimeout'
 import { showError, showSuccess } from '@/utils/toast'
@@ -299,7 +299,7 @@ export function CursoForm({ inicial, onClose, onAbrirAluno }: { onAbrirAluno?: (
                         )}
                       </div>)
                     })()}
-                    <div className="mt-3 flex items-center justify-end gap-4"><Btn disabled={salvarPlano.isPending} onClick={() => salvarPlano.mutate(i)}>{salvarPlano.isPending ? 'Salvando…' : 'Salvar plano'}</Btn><button onClick={() => confirm('Excluir este plano?') && setPlanos(planos.filter((_, j) => j !== i))} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-red-500"><Trash2 size={13} /> Excluir plano</button></div>
+                    <div className="mt-3 flex items-center justify-end gap-4"><Btn disabled={salvarPlano.isPending} onClick={() => salvarPlano.mutate(i)}>{salvarPlano.isPending ? 'Salvando…' : 'Salvar plano'}</Btn><button onClick={() => { const { id: _id, ...resto } = p; setPlanos([...planos, { ...resto, descricao: `${p.descricao} (cópia)`, padrao: false, ativo: false }]); setPlanoAberto(planos.length) }} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"><Copy size={13} /> Duplicar plano</button><button onClick={() => confirm('Excluir este plano?') && setPlanos(planos.filter((_, j) => j !== i))} className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-red-500"><Trash2 size={13} /> Excluir plano</button></div>
                   </div>
                 )}
               </div>
