@@ -70,7 +70,7 @@ export function CrudSite({ def }: { def: Tabela }) {
             if (def.ordenar) q = q.order("ordem")
             const o = def.orderBy
             if (o) q = q.order(o.coluna, { ascending: o.asc ?? false })
-            else if (!def.ordenar) q = q.order("criado_em", { ascending: false })
+            else if (!def.ordenar && !def.unico) q = q.order("criado_em", { ascending: false })
             const { data, error } = await withTimeout(q, 15000, `A lista de ${def.titulo.toLowerCase()}`)
             if (error) throw error
             return (data ?? []) as Linha[]
