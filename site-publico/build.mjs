@@ -453,6 +453,7 @@ ${ufs.map((u) => `<h2 class="pl-h" data-uf="${esc(u)}">${esc(NOME_UF[u] || u)} <
 <div class="fatos">${fatosPolo.map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div>
 ${p.site_endereco ? `<ul class="pl-info"><li><b>Endereço</b><span>${esc(p.site_endereco)}</span></li></ul>` : ""}</div>
 <aside class="preco" aria-label="Contato do polo"><div class="v" style="font-size:1.4rem">Fale com o polo</div><small>${esc(p.site_horario || "Tire suas dúvidas e faça sua matrícula.")}</small>${botoesPolo}</aside></div></div></div>
+<div class="selo-ponte"><div class="c">${seloMec()}</div></div>
 <section class="sec"><div class="c"><p class="sobre">Matrícula neste polo</p><h2>Cursos disponíveis no ${esc(p.nome)}</h2><p class="lead">A matrícula feita por esta página fica registrada no polo ${esc(p.cidade)}.</p>${chips}${cursosPolo.length ? await grade(cursosPolo, p.codigo) : `<p class="lead">Em breve novos cursos.</p>`}</div></section>
 <script>(function(){var b=document.querySelectorAll(".pl-nv button");b.forEach(function(x){x.addEventListener("click",function(){var n=x.getAttribute("data-n");b.forEach(function(y){y.setAttribute("aria-pressed",String(y===x))});document.querySelectorAll(".grade .cp").forEach(function(c){c.hidden=!!n&&c.getAttribute("data-nivel")!==n})})})})()</script>`,
             jsonld: [orgLd, crumb([["Início", "/"], ["Polos", "/polos/"], [p.nome, rota]]), { "@context": "https://schema.org", "@type": "EducationalOrganization", name: `${NOME} - ${p.nome}`, url: SITE + rota, parentOrganization: { "@id": SITE + "/#org" },

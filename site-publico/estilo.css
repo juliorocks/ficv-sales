@@ -343,3 +343,9 @@ body.gav-on{overflow:hidden}
 @keyframes selo-gira{to{transform:rotate(360deg)}}
 @media(max-width:760px){.hero .selo{top:22px;right:16px;transform:none;width:104px}}
 .hero,.pl-hero{border-radius:0 0 36px 36px}
+.selo-ponte{position:relative;height:0;z-index:5}
+.selo-ponte .c{position:relative;height:0}
+.selo-ponte .selo{position:absolute;right:0;top:0;transform:translateY(-50%);width:clamp(120px,15vw,190px);filter:drop-shadow(0 10px 28px rgba(0,0,0,.35))}
+.selo-ponte .selo svg{display:block;width:100%;height:auto;font-family:inherit}
+.selo-ponte .selo-g{transform-origin:120px 120px;animation:selo-gira 22s linear infinite}
+@media(max-width:760px){.selo-ponte .selo{width:104px}}
