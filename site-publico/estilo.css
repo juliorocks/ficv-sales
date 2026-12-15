@@ -342,3 +342,4 @@ body.gav-on{overflow:hidden}
 .hero .selo-g{transform-origin:120px 120px;animation:selo-gira 22s linear infinite}
 @keyframes selo-gira{to{transform:rotate(360deg)}}
 @media(max-width:760px){.hero .selo{top:22px;right:16px;transform:none;width:104px}}
+.hero{border-radius:0 0 clamp(28px,4vw,56px) clamp(28px,4vw,56px)}
