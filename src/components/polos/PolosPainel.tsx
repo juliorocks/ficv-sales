@@ -2,15 +2,16 @@
 // repasse pelo Contas a Pagar, indicadores e materiais de divulgação. Só admin.
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { BarChart3, Building2, Megaphone, Percent } from "lucide-react"
+import { BarChart3, Building2, Megaphone, Percent, UserCheck } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
 import { PolosDashboard } from "./PolosDashboard"
 import { PolosCadastro } from "./PolosCadastro"
 import { PolosComissoes } from "./PolosComissoes"
 import { PolosMateriais } from "./PolosMateriais"
+import { PolosSupervisores } from "./PolosSupervisores"
 
-type Aba = "painel" | "polos" | "comissoes" | "materiais"
+type Aba = "painel" | "polos" | "comissoes" | "supervisores" | "materiais"
 
 export function PolosPainel() {
     const [aba, setAba] = useState<Aba>("painel")
@@ -25,6 +26,7 @@ export function PolosPainel() {
         ["painel", "Painel", <BarChart3 key="p" className="h-4 w-4" />],
         ["polos", "Polos", <Building2 key="o" className="h-4 w-4" />],
         ["comissoes", "Comissões", <Percent key="c" className="h-4 w-4" />],
+        ["supervisores", "Supervisores", <UserCheck key="s" className="h-4 w-4" />],
         ["materiais", "Materiais", <Megaphone key="m" className="h-4 w-4" />],
     ]
     return (
@@ -45,6 +47,7 @@ export function PolosPainel() {
             {aba === "painel" && <PolosDashboard irParaComissoes={() => setAba("comissoes")} irParaPolos={() => setAba("polos")} />}
             {aba === "polos" && <PolosCadastro />}
             {aba === "comissoes" && <PolosComissoes />}
+            {aba === "supervisores" && <PolosSupervisores />}
             {aba === "materiais" && <PolosMateriais />}
         </div>
     )

@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
         const body = await req.json().catch(() => ({}));
         const token = String(body.token ?? "");
         if (!TOKEN.test(token)) return j({ error: "Link inválido." }, 404);
-        const { data: po } = await db.from("polos").select("id,codigo,nome,cidade,uf,ativo,comissao_tipo,comissao_valor,comissao_base,meta_mensal,site_capa_path,supervisor_nome,supervisor_email,supervisor_whatsapp,supervisor_foto").eq("token", token).maybeSingle();
+        const { data: po } = await db.from("polos").select("id,codigo,nome,cidade,uf,ativo,comissao_tipo,comissao_valor,comissao_base,meta_mensal,site_capa_path,supervisor:polo_supervisores(nome,email,whatsapp,foto,ativo)").eq("token", token).maybeSingle();
         if (!po || !po.ativo) return j({ error: "Link inválido ou polo desativado." }, 404);
 
         if (body.action === "baixar") {
@@ -32,6 +32,7 @@ Deno.serve(async (req) => {
         }
         if (body.action !== "painel") return j({ error: "Ação inválida." }, 400);
 
+        const sup = (po as any).supervisor?.ativo ? (po as any).supervisor : null;
         const hoje = new Date().toISOString().slice(0, 10);
         const [ofs, mats, vendas, coms] = await Promise.all([
             db.from("mat_ofertas").select("slug,nome,nivel,modalidade,semestre_letivo,valor_parcela,num_parcelas").eq("ativo", true).not("slug", "is", null).order("nome"),
@@ -43,7 +44,7 @@ Deno.serve(async (req) => {
         const porMat = new Map((coms.data ?? []).map((c: any) => [c.matricula_id, c]));
         const soma = (st: string) => (coms.data ?? []).filter((c: any) => c.status === st).reduce((a: number, c: any) => a + Number(c.valor), 0);
         return j({
-            polo: { nome: po.nome, codigo: po.codigo, cidade: po.cidade, uf: po.uf, meta_mensal: po.meta_mensal, banner: po.site_capa_path, supervisor_nome: po.supervisor_nome, supervisor_email: po.supervisor_email, supervisor_whatsapp: po.supervisor_whatsapp, supervisor_foto: po.supervisor_foto },
+            polo: { nome: po.nome, codigo: po.codigo, cidade: po.cidade, uf: po.uf, meta_mensal: po.meta_mensal, banner: po.site_capa_path, supervisor_nome: sup?.nome ?? null, supervisor_email: sup?.email ?? null, supervisor_whatsapp: sup?.whatsapp ?? null, supervisor_foto: sup?.foto ?? null },
             ofertas: (ofs.data ?? []).map((o: any) => ({ slug: o.slug, nome: o.nome, nivel: o.nivel, modalidade: o.modalidade, semestre: o.semestre_letivo, valor_parcela: o.valor_parcela, parcelas: o.num_parcelas })),
             materiais: (mats.data ?? []).filter((m: any) => (!m.inicio || m.inicio <= hoje) && (!m.fim || m.fim >= hoje)),
             vendas: (vendas.data ?? []).map((m: any) => ({

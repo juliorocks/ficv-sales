@@ -13,12 +13,16 @@ export interface PoloDados {
 }
 
 
+// endereço do site público (a página de cada polo fica em /polos/<código>/)
+const SITE_PUBLICO = "https://ficv.edu.br"
+
 export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar: (id: string) => void; topo?: React.ReactNode; extra?: React.ReactNode }) {
     const [copiado, setCopiado] = useState("")
     const copia = async (t: string, k: string) => { try { await navigator.clipboard.writeText(t) } catch { /* ignora */ } setCopiado(k); setTimeout(() => setCopiado(""), 1500) }
     const baixar = onBaixar
-    const compartilhar = async (o: { nome: string; slug: string }) => {
-        const url = link(o.slug), texto = `${o.nome} - Faculdade Internacional Cidade Viva. Matricule-se pelo link:`
+    const paginaPolo = `${SITE_PUBLICO}/polos/${d.polo.codigo}/`
+    const compartilhar = async (o: { nome: string; slug: string; url?: string; texto?: string }) => {
+        const url = o.url ?? link(o.slug), texto = o.texto ?? `${o.nome} - Faculdade Internacional Cidade Viva. Matricule-se pelo link:`
         if (navigator.share) { try { await navigator.share({ title: o.nome, text: texto, url }); return } catch { return } }
         window.open(`https://wa.me/?text=${encodeURIComponent(`${texto} ${url}`)}`, "_blank", "noopener")
     }
@@ -45,10 +49,13 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
                     <h2 className="mb-1 text-lg font-semibold">Seus links de matrícula</h2>
                     <p className="mb-3 text-sm text-slate-500">Quem se matricular por estes links é contabilizado para o seu polo.</p>
                     <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-[#e9b64a]"><div className="min-w-0 flex-1"><p className="truncate font-medium">Página do {d.polo.nome} <span className="ml-1 rounded-full bg-[#e9b64a]/25 px-2 py-0.5 text-[11px] font-semibold text-[#8a6a12]">todos os cursos</span></p><p className="truncate text-xs text-slate-500">{paginaPolo}</p></div>
+                            <button type="button" onClick={() => copia(paginaPolo, "pagina")} className="inline-flex items-center gap-1 rounded-lg bg-[#0d1431] px-3 py-1.5 text-sm text-white">{copiado === "pagina" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copiado === "pagina" ? "Copiado" : "Copiar link"}</button>
+                            <button type="button" onClick={() => compartilhar({ nome: d.polo.nome, slug: "", url: paginaPolo, texto: `${d.polo.nome} - Faculdade Internacional Cidade Viva. Conheça os cursos e matricule-se:` })} className="inline-flex items-center gap-1 rounded-lg border border-[#0d1431] px-3 py-1.5 text-sm text-[#0d1431]"><Share2 className="h-3.5 w-3.5" />Compartilhar</button></div>
                         {d.ofertas.map((o) => <div key={o.slug} className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm"><div className="min-w-0 flex-1"><p className="truncate font-medium">{o.nome}</p><p className="truncate text-xs text-slate-500">{link(o.slug)}</p></div>
                             <button type="button" onClick={() => copia(link(o.slug), o.slug)} className="inline-flex items-center gap-1 rounded-lg bg-[#0d1431] px-3 py-1.5 text-sm text-white">{copiado === o.slug ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copiado === o.slug ? "Copiado" : "Copiar link"}</button>
                             <button type="button" onClick={() => compartilhar(o)} className="inline-flex items-center gap-1 rounded-lg border border-[#0d1431] px-3 py-1.5 text-sm text-[#0d1431]"><Share2 className="h-3.5 w-3.5" />Compartilhar</button></div>)}
-                        {!d.ofertas.length && <p className="text-sm text-slate-500">Nenhum curso com matrícula aberta no momento.</p>}
+                        {!d.ofertas.length && <p className="text-sm text-slate-500">Nenhum curso com matrícula direta aberta no momento.</p>}
                     </div>
                 </section>
                 <section>

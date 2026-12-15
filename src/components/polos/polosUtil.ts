@@ -8,7 +8,7 @@ export interface Polo {
     fornecedor_id: number | null; observacoes: string | null
     publicar_site: boolean; site_capa_path: string | null; site_cursos: string[] | null; latitude: number | null; longitude: number | null
     site_endereco: string | null; site_telefone: string | null; site_whatsapp: string | null; site_email: string | null; site_horario: string | null; site_descricao: string | null
-    supervisor_nome: string | null; supervisor_email: string | null; supervisor_whatsapp: string | null; supervisor_foto: string | null
+    supervisor_id: string | null
 }
 export interface Regra { id?: number; curso_chave: string | null; nivel: "graduacao" | "pos" | "livre" | null; tipo: "percentual" | "fixo"; valor: number; base: Base }
 export interface Comissao {
@@ -24,6 +24,8 @@ export interface Material {
     curso_chave: string | null; polo_id: string | null; inicio: string | null; fim: string | null
     ativo: boolean; destaque: boolean; ordem: number; downloads: number; criado_em: string
 }
+
+export interface Supervisor { id: string; nome: string; email: string | null; whatsapp: string | null; foto: string | null; ativo: boolean }
 
 export const BASES: [Base, string][] = [["contrato", "Contrato todo (mensalidades + matrícula)"], ["mensalidades", "Só as mensalidades"], ["matricula", "Só a matrícula"]]
 export const CATEGORIAS: [string, string][] = [["geral", "Material geral"], ["campanha", "Campanha ativa"], ["institucional", "Institucional"], ["curso", "Material de curso"], ["redes", "Redes sociais"], ["documento", "Documento / modelo"], ["treinamento", "Treinamento"]]
