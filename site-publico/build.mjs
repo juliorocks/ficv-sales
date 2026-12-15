@@ -167,7 +167,11 @@ function popupsJson(caminho) {
     return lista
 }
 
+// fundos das seções: a primeira depois do banner é branca e as demais alternam amarelinho e azul claro
+const CICLO_FUNDO = ["sec", "sec alt", "sec az"]
+const alternaFundos = (html) => { let i = 0; return html.replace(/<section class="sec(?: alt)? ?"/g, () => `<section class="${CICLO_FUNDO[i++ % 3]}"`) }
 function pagina_html({ titulo, desc, caminho, corpo, jsonld = [], og, fixa = "", noindex = false }) {
+    corpo = alternaFundos(corpo)
     const cfgJs = { api: SUPABASE_URL_PUBLICA, anon: ANON_KEY, popups: popupsJson(caminho), m: { gtm: mk.gtm || "", ga4: mk.ga4 || "", pixel: mk.meta_pixel || "" } }
     return `${cabeca({ titulo, desc, caminho, og, jsonld, noindex })}<body>${topo()}<main id="principal">${corpo}</main>${rodape()}${fixa}<a class="bt p flut" href="/cursos/">Quero ser aluno</a>
 <script>window.__FICV=${JSON.stringify(cfgJs).replace(/</g, "\\u003c")}</script><script src="/app.js?v=${VER}" defer></script></body></html>`

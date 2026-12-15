@@ -327,8 +327,7 @@ body.gav-on{overflow:hidden}
 @media(max-width:700px){.cr-b{display:none!important}}
 @media(prefers-reduced-motion:reduce){.cr-t{scroll-behavior:auto}}
 
-/* página de curso: a seção logo depois do banner é azul clarinho */
-.pl-hero.hc+.sec,.pl-hero.hc+.sec.alt{background:var(--gelo)}
+.sec.az{background:var(--gelo)}
 
 /* vídeo de fundo no topo da home */
 .hero.cv{background:var(--ink)}
