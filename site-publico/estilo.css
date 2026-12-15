@@ -337,8 +337,8 @@ body.gav-on{overflow:hidden}
 .hero .hv-e{container-type:size;overflow:hidden;background:center/cover no-repeat var(--ink);pointer-events:none}
 .hero .hv-e iframe{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100cqw,177.78cqh);height:max(100cqh,56.25cqw);border:0}
 
-.hero .selo{position:absolute;z-index:2;right:max(24px,calc((100vw - 1120px)/2));top:50%;transform:translateY(-50%);width:clamp(130px,17vw,210px);filter:drop-shadow(0 10px 28px rgba(0,0,0,.45))}
+.hero .selo{position:absolute;z-index:2;right:max(24px,calc((100vw - 1120px)/2));top:50%;transform:translateY(-50%);width:clamp(150px,19vw,240px);filter:drop-shadow(0 10px 28px rgba(0,0,0,.45))}
 .hero .selo svg{display:block;width:100%;height:auto;font-family:inherit}
-.hero .selo-g{transform-origin:100px 100px;animation:selo-gira 22s linear infinite}
+.hero .selo-g{transform-origin:120px 120px;animation:selo-gira 22s linear infinite}
 @keyframes selo-gira{to{transform:rotate(360deg)}}
-@media(max-width:760px){.hero .selo{top:22px;right:16px;transform:none;width:92px}}
+@media(max-width:760px){.hero .selo{top:22px;right:16px;transform:none;width:104px}}

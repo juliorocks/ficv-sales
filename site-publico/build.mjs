@@ -34,6 +34,14 @@ const MODAL = { presencial: "Presencial", ead: "EAD", hibrido: "Híbrido" }
 const NIVEL_ROTA = { graduacao: "/graduacao/", pos: "/pos-graduacao/", livre: "/cursos-livres/", extensao: "/cursos/" }
 const ym = (id) => esc(id)
 
+// selo "Conceito máximo no MEC": borda ondulada, texto girando por fora, estrelas no topo
+function seloMec() {
+    const pts = []
+    for (let a = 0; a < 360; a += 2) { const t = (a * Math.PI) / 180, r = 74 + 4.5 * Math.cos(t * 16); pts.push(`${(120 + r * Math.sin(t)).toFixed(1)},${(120 - r * Math.cos(t)).toFixed(1)}`) }
+    const estrelas = [-36, -18, 0, 18, 36].map((a) => { const t = (a * Math.PI) / 180, R = 84; return `<text transform="translate(${(120 + R * Math.sin(t)).toFixed(1)} ${(120 - R * Math.cos(t)).toFixed(1)}) rotate(${a})" text-anchor="middle" font-size="${a === 0 ? 17 : 14}" fill="#fff">★</text>` }).join("")
+    return `<div class="selo" role="img" aria-label="Conceito máximo no MEC: 5 estrelas"><svg viewBox="0 0 240 240" aria-hidden="true"><defs><path id="selo-c" d="M120,120 m-106,0 a106,106 0 1,1 212,0 a106,106 0 1,1 -212,0"/></defs><circle cx="120" cy="120" r="118" fill="#0d1431" stroke="#e9b64a" stroke-opacity=".55" stroke-width="2"/><g class="selo-g"><text fill="#e9b64a" font-size="13" font-weight="800" letter-spacing="2"><textPath href="#selo-c" textLength="660">CONCEITO MÁXIMO NO MEC • CONCEITO MÁXIMO NO MEC •</textPath></text></g><polygon points="${pts.join(" ")}" fill="#0d1431" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="120" cy="120" r="60" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 3"/>${estrelas}<text x="120" y="90" text-anchor="middle" fill="#e9b64a" font-size="17" font-weight="800">CONCEITO</text><text x="120" y="106" text-anchor="middle" fill="#e9b64a" font-size="14" font-weight="800" letter-spacing="1">MÁXIMO</text><text x="120" y="160" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.4" font-size="62" font-weight="300">5</text><text x="120" y="178" text-anchor="middle" fill="#e9b64a" font-size="22" font-weight="800" letter-spacing="2">MEC</text></svg></div>`
+}
+
 // ---------- mídia: baixa para o próprio site (sem depender da API em tempo de acesso) ----------
 const midias = new Map()
 async function media(p, bucket = "site") {
@@ -266,7 +274,7 @@ ${sl.length ? `<section class="ban" aria-label="Destaques"><div class="sl">${sl.
 <h1>${heroTitulo}</h1>
 <p class="lead">${esc(cfg.hero_texto || "Cosmovisão cristã e excelência acadêmica em cursos presenciais e a distância. Escolha seu curso e fale com a gente.")}</p>
 <div class="btns"><a class="bt p" href="/cursos/">Ver cursos</a><a class="bt s" href="#contato">Fale com um consultor</a></div>
-<div class="faixa"><span>Reconhecida pelo MEC</span><span>Professores mestres e doutores</span><span>Cosmovisão cristã</span></div></div><div class="selo" role="img" aria-label="Conceito máximo no MEC: 5 estrelas"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><path id="selo-c" d="M100,100 m-76,0 a76,76 0 1,1 152,0 a76,76 0 1,1 -152,0"/></defs><circle cx="100" cy="100" r="98" fill="#0d1431" stroke="#e9b64a" stroke-width="3"/><circle cx="100" cy="100" r="54" fill="none" stroke="#e9b64a" stroke-opacity=".5" stroke-width="1.5"/><g class="selo-g"><text fill="#e9b64a" font-size="15.5" font-weight="800" letter-spacing="3.2"><textPath href="#selo-c" textLength="470">CONCEITO MÁXIMO NO MEC • CONCEITO MÁXIMO NO MEC •</textPath></text></g><text x="100" y="92" text-anchor="middle" fill="#e9b64a" font-size="19" letter-spacing="1">★★★★★</text><text x="100" y="124" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">MEC</text></svg></div></section>
+<div class="faixa"><span>Reconhecida pelo MEC</span><span>Professores mestres e doutores</span><span>Cosmovisão cristã</span></div></div>${seloMec()}</section>
 ${cursosTodos.length ? `<section class="sec"><div class="c">${tt("Nossos cursos", "principais")}${await carrossel([...destaques, ...cursosTodos.filter((c) => !c.destaque)])}</div></section>` : ""}
 <section class="sec"><div class="c nivs"><div class="rv">${tt("Graduação e", "pós-graduação")}<p class="lead">Escolha o curso pelo seu momento de carreira. Em todas as formações da FICV, base acadêmica reconhecida pelo MEC e cosmovisão cristã entram na mesma grade.</p></div>
 <div class="rv">${nivelAcordeao("graduacao", "Graduação")}${nivelAcordeao("pos", "Pós-graduação")}${nivelAcordeao("livre", "Cursos livres")}</div></div></section>
