@@ -160,16 +160,16 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
 /** Optativa ou seminário vocacional: no histórico de Teologia vão para uma seção separada. */
 export const ehOptSem = (d: string) => /^semin[aá]rio/i.test(d) || ehOptativa(d)
 const MAX_SEMINARIOS = 6
-/** Teologia: marca optativas e seminários (seção própria no PDF), tira os não cursados e deixa marcados só os MAX_SEMINARIOS seminários de melhor nota (os demais ficam desmarcados na prévia). */
-export function separarOptativas(base: Linha[], tipo: ModeloHistorico['tipo']): Linha[] {
-  if (tipo !== 'teologia') return base
+/** Teologia e Direito: marca optativas e seminários (seção própria no PDF), tira os não cursados e deixa marcados só os MAX_SEMINARIOS seminários de melhor nota (os demais ficam desmarcados na prévia). `limitar=false` (histórico de Direito conferido à mão) mantém todos os cursados. */
+export function separarOptativas(base: Linha[], tipo: ModeloHistorico['tipo'], limitar = true): Linha[] {
+  if (tipo !== 'teologia' && tipo !== 'direito') return base
   const nota = (l: Linha) => { const n = Number(l.media.replace(',', '.')); return l.media.trim() && Number.isFinite(n) ? n : -1 }
   const cursada = (l: Linha) => !!l.sit && l.sit !== 'A CURSAR'
   const opt = base.filter((l) => ehOptSem(l.disciplina) && cursada(l)).map((l) => ({ ...l, opt: true, semestre: null, semTxt: '', ch: l.ch || (/^semin/i.test(l.disciplina) ? '20' : '') }))
   const demais = base.filter((l) => !ehOptSem(l.disciplina))
   const sems = opt.filter((l) => /^semin/i.test(l.disciplina)).sort((a, b) => (l2(b) - l2(a)) || nota(b) - nota(a) || a.disciplina.localeCompare(b.disciplina))
   function l2(l: Linha) { return l.sit === 'CURS' ? 0 : 1 } // seminário em andamento não concorre com os concluídos
-  const mantidos = new Set(sems.slice(0, MAX_SEMINARIOS).map((l) => l.id))
+  const mantidos = new Set((limitar ? sems.slice(0, MAX_SEMINARIOS) : sems).map((l) => l.id))
   return [...demais, ...opt.map((l) => (/^semin/i.test(l.disciplina) && !mantidos.has(l.id) ? { ...l, incluir: false } : l))]
 }
 
@@ -188,7 +188,7 @@ export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: 
   const prever = (sem: number) => (ancora ? soma([...ancora[1]].sort((a, b) => b[1] - a[1])[0][0], sem - ancora[0]) : '')
   const out = base.map((l) => (!l.sit && !l.periodo && l.semestre != null && !l.manual && ancora ? { ...l, periodo: prever(l.semestre) } : l))
   for (const m of matriz) {
-    if (tipo === 'teologia' && ehOptSem(m.nome)) continue // optativas e seminários só aparecem se o aluno cursou (seção própria)
+    if (ehOptSem(m.nome)) continue // optativas e seminários só aparecem se o aluno cursou (seção própria)
     const n = tem.get(m.nome) ?? 0
     if (n > 0) { tem.set(m.nome, n - 1); continue }
     const ch = ead && m.ead?.ch != null ? m.ead.ch : m.ch
@@ -203,7 +203,11 @@ export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre
 function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
   const hoje = new Date()
   if (tipo !== 'direito') return htmlTeologia(d, linhas, hoje, rodape)
-  const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${l.semestre ? `${l.semestre}° Semestre` : esc(l.semTxt)}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
+  const opts = linhas.filter((l) => l.opt).sort((a, b) => (Number(b.media.replace(',', '.')) || 0) - (Number(a.media.replace(',', '.')) || 0) || a.disciplina.localeCompare(b.disciplina))
+  linhas = linhas.filter((l) => !l.opt)
+  const linhaDir = (l: Linha, sem: string) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${sem}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`
+  const rowsOpt = opts.length ? `<tr><td class="sec" colspan="7">OPTATIVAS E SEMINÁRIOS</td></tr>${opts.map((l) => linhaDir(l, '')).join('')}` : ''
+  const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${l.semestre ? `${l.semestre}° Semestre` : esc(l.semTxt)}</td><td><b>${esc(l.disciplina)}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td class="c">${esc(l.ch)}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('') + rowsOpt
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico acadêmico - ${esc(d.nome)}</title><style>
 @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#000;margin:0}
 .t{text-align:center}.t h1{font-size:15px;margin:6px 0 2px}.t p{margin:1px 0;font-size:10px}.h2{text-align:center;font-weight:700;text-decoration:underline;font-size:13px;margin:12px 0 10px}
@@ -256,7 +260,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
   const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
-  const gerar = (usa: boolean, e: boolean) => separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo)
+  const gerar = (usa: boolean, e: boolean) => separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo, !(usa && manual))
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
   const [usaManual, setUsaManual] = useState(!!manual)
   const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))

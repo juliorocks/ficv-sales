@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { itensDeNotas, modelosDeHistorico } from '../../src/components/academico/notasHistorico'
-import { montarLinhas, comCursando, comPendentes } from '../../src/components/academico/HistoricoEscolar'
+import { montarLinhas, comCursando, comPendentes, separarOptativas, ehOptSem } from '../../src/components/academico/HistoricoEscolar'
 import { legadoParaModelos } from '../../src/components/academico/HistoricoAnterior'
 import { MATRIZ_DIREITO, acharNaMatriz } from '../../src/utils/historicoDireito'
 const D = JSON.parse(readFileSync(process.argv[2] + '/dir_all.json', 'utf8'))
@@ -26,7 +26,9 @@ for (const id of new Set<number>(D.mat.map((x: any) => x.aluno_id))) {
   comModelo++
   const dts = matriculas.filter((m: any) => /direito/i.test(nome(m.curso) + nome(m.nome_turma))).map((m: any) => m.data_matricula).filter(Boolean).sort(); const ing = dts[0] ? new Date(dts[0]) : null
   const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
-  const linhas = comPendentes(comCursando(montarLinhas(g.itens, 'direito', false), g.itens, 'direito', false), 'direito', false, ingPer)
+  const todas = separarOptativas(comPendentes(comCursando(montarLinhas(g.itens, 'direito', false), g.itens, 'direito', false), 'direito', false, ingPer), 'direito')
+  const linhas = todas.filter((l) => !l.opt)
+  if (todas.filter((l) => l.opt && /^semin/i.test(l.disciplina) && l.incluir).length > 6) add('mais de 6 seminários marcados', { id })
   // A: só matriz, sem duplicata
   const cont = new Map<string, number>()
   for (const l of linhas) {
@@ -38,9 +40,9 @@ for (const id of new Set<number>(D.mat.map((x: any) => x.aluno_id))) {
     if (l.sit === 'A CURSAR' && (l.media.trim())) add('A CURSAR com média', { id, d: l.disciplina, m: l.media })
     if (!l.ch) add('sem C.H.', { id, d: l.disciplina })
   }
-  for (const m of MATRIZ_DIREITO) { const c = cont.get(m.nome) ?? 0; if (c !== 1) add(c === 0 ? 'disciplina da matriz ausente' : 'disciplina duplicada', { id, d: m.nome, c }) }
+  for (const m of MATRIZ_DIREITO) { if (ehOptSem(m.nome)) continue; const c = cont.get(m.nome) ?? 0; if (c !== 1) add(c === 0 ? 'disciplina da matriz ausente' : 'disciplina duplicada', { id, d: m.nome, c }) }
   // C: nota perdida. Cada registro com resultado nas fontes tem de ter a linha da matriz com situação AP/RM/AE/CURS
-  const sitDe = new Map<string, string>(); for (const l of linhas) { const mm = acharNaMatriz(l.disciplina, l.semestre, MATRIZ_DIREITO); if (mm) sitDe.set(mm.nome, l.sit) }
+  const sitDe = new Map<string, string>(); for (const l of todas) { const mm = acharNaMatriz(l.disciplina, l.semestre, MATRIZ_DIREITO); if (mm) sitDe.set(mm.nome, l.sit) }
   const checa = (orig: string, disc: string, per: number | null, nota: number | null, ap: boolean) => {
     if (!ap) return
     const mm = acharNaMatriz(disc, per, MATRIZ_DIREITO)
