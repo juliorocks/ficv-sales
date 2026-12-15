@@ -15,7 +15,7 @@ export type ModeloHistorico = { tipo: 'direito' | 'teologia' | 'generico'; curso
 
 export type LinhaOrigem = { notas?: string; chave: string; disciplina: string; media: string | null; situacao: string | null; moodle: boolean; calculada?: boolean; legado?: boolean }
 export type ItemOrigem = { semestre: string | null; aba: string; linhas: LinhaOrigem[] }
-type Linha = { manual?: boolean; revisar?: string; legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
+type Linha = { opt?: boolean; manual?: boolean; revisar?: string; legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
 
 /** Histórico conferido à mão pela secretaria (tabela ac_historico_manual): vale mais que qualquer geração automática. */
 export type HistoricoManual = { curso: string; arquivo: string | null; cabecalho: Record<string, any>; linhas: { periodo: string; semestre: number | null; disciplina: string; ch: string; freq: string; media: string; sit: string }[] }
@@ -157,6 +157,22 @@ export function comCursando(base: Linha[], itens: ItemOrigem[], tipo: ModeloHist
   return out
 }
 
+/** Optativa ou seminário vocacional: no histórico de Teologia vão para uma seção separada. */
+export const ehOptSem = (d: string) => /^semin[aá]rio/i.test(d) || ehOptativa(d)
+const MAX_SEMINARIOS = 6
+/** Teologia: marca optativas e seminários (seção própria no PDF), tira os não cursados e deixa marcados só os MAX_SEMINARIOS seminários de melhor nota (os demais ficam desmarcados na prévia). */
+export function separarOptativas(base: Linha[], tipo: ModeloHistorico['tipo']): Linha[] {
+  if (tipo !== 'teologia') return base
+  const nota = (l: Linha) => { const n = Number(l.media.replace(',', '.')); return l.media.trim() && Number.isFinite(n) ? n : -1 }
+  const cursada = (l: Linha) => !!l.sit && l.sit !== 'A CURSAR'
+  const opt = base.filter((l) => ehOptSem(l.disciplina) && cursada(l)).map((l) => ({ ...l, opt: true, semestre: null, semTxt: '', ch: l.ch || (/^semin/i.test(l.disciplina) ? '20' : '') }))
+  const demais = base.filter((l) => !ehOptSem(l.disciplina))
+  const sems = opt.filter((l) => /^semin/i.test(l.disciplina)).sort((a, b) => (l2(b) - l2(a)) || nota(b) - nota(a) || a.disciplina.localeCompare(b.disciplina))
+  function l2(l: Linha) { return l.sit === 'CURS' ? 0 : 1 } // seminário em andamento não concorre com os concluídos
+  const mantidos = new Set(sems.slice(0, MAX_SEMINARIOS).map((l) => l.id))
+  return [...demais, ...opt.map((l) => (/^semin/i.test(l.disciplina) && !mantidos.has(l.id) ? { ...l, incluir: false } : l))]
+}
+
 /** Histórico completo: toda disciplina da matriz que o aluno ainda não cursou entra em branco (sem período, nota e situação), para ele ver o que falta. */
 export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: boolean, ingresso = ''): Linha[] {
   const matriz = tipo === 'direito' ? MATRIZ_DIREITO : tipo === 'teologia' ? MATRIZ_TEOLOGIA : []
@@ -172,6 +188,7 @@ export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: 
   const prever = (sem: number) => (ancora ? soma([...ancora[1]].sort((a, b) => b[1] - a[1])[0][0], sem - ancora[0]) : '')
   const out = base.map((l) => (!l.sit && !l.periodo && l.semestre != null && !l.manual && ancora ? { ...l, periodo: prever(l.semestre) } : l))
   for (const m of matriz) {
+    if (tipo === 'teologia' && ehOptSem(m.nome)) continue // optativas e seminários só aparecem se o aluno cursou (seção própria)
     const n = tem.get(m.nome) ?? 0
     if (n > 0) { tem.set(m.nome, n - 1); continue }
     const ch = ead && m.ead?.ch != null ? m.ead.ch : m.ch
@@ -208,6 +225,8 @@ ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></
 }
 
 function htmlTeologia(d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[], hoje: Date, rodape = '') {
+  const opts = linhas.filter((l) => l.opt).sort((a, b) => (Number(b.media.replace(',', '.')) || 0) - (Number(a.media.replace(',', '.')) || 0) || a.disciplina.localeCompare(b.disciplina))
+  linhas = linhas.filter((l) => !l.opt)
   const rows = linhas.map((l) => `<tr><td class="c"></td><td class="c sm">${esc(l.semTxt.replace('° Semestre', 'º Sem'))}</td><td>${esc(l.disciplina)}${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td>${l.ch ? esc(l.ch) + 'h/a' : ''}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico escolar - ${esc(d.nome)}</title><style>
 @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11px;color:#000;margin:0}
@@ -222,6 +241,7 @@ tr{page-break-inside:avoid}.cab img{height:62px}
 <table><tr><td colspan="2" style="background:#eee">PROCESSO SELETIVO</td></tr><tr><td>Ano/Semestre: ${esc(d.ano)}</td><td>Realizado em: ${esc(d.realizado)}</td></tr><tr><td colspan="2">Forma de Ingresso: ${esc(d.forma)}</td></tr></table>
 <table><tr><td colspan="2" style="background:#eee">CURSO</td></tr><tr><td>Curso: ${esc(d.curso)}</td><td>Período de realização do curso: ${esc(d.periodoCurso)}</td></tr>${d.emCurso?.trim() ? `<tr><td colspan="2">Período em curso: ${esc(d.emCurso)}</td></tr>` : ''}</table>
 <table><tr><td class="sec" colspan="7">DISCIPLINAS</td></tr><tr><th style="width:8%">Período</th><th style="width:9%">Semestre</th><th>Disciplina<br>Docente/Titulação</th><th style="width:8%">C. H.</th><th style="width:6%">Freq.</th><th style="width:7%">Média</th><th style="width:9%">Sit.</th></tr>${rows}
+${opts.length ? `<tr><td class="sec" colspan="7">OPTATIVAS E SEMINÁRIOS</td></tr>${opts.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm"></td><td>${esc(l.disciplina)}${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td>${l.ch ? esc(l.ch) + 'h/a' : ''}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')}` : ''}
 ${d.ativ.trim() ? `<tr><td colspan="4" class="c">Atividades Complementares:</td><td colspan="3" class="c">${esc(d.ativ)}</td></tr>` : ''}<tr><td colspan="4" class="c">Total de Horas-Aula:</td><td colspan="3" class="c">${esc(d.total)}</td></tr><tr><td colspan="4" class="c">Coeficiente de Rendimento (C.R.A):</td><td colspan="3" class="c">${esc(d.cra)}</td></tr></table>
 <table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td>RF – Reprovado(a) por falta</td><td>RM – Reprovado(a) por média</td><td>MAT – Matriculado(a)</td><td>A CURSAR – Disciplina a cursar</td><td>CURS – Cursando</td></tr><tr><td>FS – Frequência Suficiente</td><td>FI – Frequência Insuficiente</td><td>AP – Aprovado(a)</td><td>AE – Aproveitamento de Estudos</td><td>TRANC – Trancado</td></tr>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5">Situação ENADE: ${esc(d.enade)}</td></tr><tr><td colspan="5">Data de Conclusão do curso: ${esc(d.conclusao)}</td></tr><tr><td colspan="5">Data da Colação de Grau: ${esc(d.colacao)}</td></tr><tr><td colspan="5">Data da Expedição do Diploma: ${esc(d.expedicao)}</td></tr></table>
@@ -236,7 +256,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
   const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
-  const gerar = (usa: boolean, e: boolean) => comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer)
+  const gerar = (usa: boolean, e: boolean) => separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo)
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
   const [usaManual, setUsaManual] = useState(!!manual)
   const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
@@ -299,7 +319,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
       }
       const doc = await emitirDocumento({
         tipo: 'historico_escolar', alunoId: c?.aluno_id ?? null, alunoNome: f.nome, curso: f.curso,
-        conteudo: { modelo: tipo, dados, ...(alteracoes.length ? { alteracoes } : {}), linhas: ls.map((l) => ({ periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
+        conteudo: { modelo: tipo, dados, ...(alteracoes.length ? { alteracoes } : {}), linhas: ls.map((l) => ({ ...(l.opt ? { optativa: true } : {}), periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
       })
       const rodape = await rodapeAutenticidade(doc)
       w.document.open(); w.document.write(html(tipo, dados, ls, rodape)); w.document.close()
@@ -345,12 +365,12 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="w-8"></th><th className="pr-2">Período</th><th className="pr-2">Sem.</th><th className="pr-2">Disciplina / docente</th><th className="pr-2">C.H.</th><th className="pr-2">Média</th><th>Sit.</th></tr></thead>
             <tbody>
-              {[...linhas].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99)).map((l) => (
+              {[...linhas].sort((a, b) => (a.opt ? 1 : 0) - (b.opt ? 1 : 0) || (a.semestre ?? 99) - (b.semestre ?? 99)).map((l) => (
                 <tr key={l.id} className={`border-t border-[var(--border)] align-top ${l.incluir ? '' : 'opacity-40'}`}>
                   <td className="py-1.5"><input type="checkbox" checked={l.incluir} onChange={(e) => edit(l.id, 'incluir', e.target.checked)} /></td>
                   <td className="pr-2"><input className={`${CAMPO} !w-20`} value={l.periodo} onChange={(e) => edit(l.id, 'periodo', e.target.value)} /></td>
                   <td className="pr-2 pt-2 text-xs text-[var(--text-muted)]">{l.manual ? <input className={`${CAMPO} !w-12`} value={l.semestre ?? ''} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || null; setLinhas((ls) => ls.map((x) => (x.id === l.id ? { ...x, semestre: n, semTxt: n ? `${n}° Semestre` : '' } : x))) }} /> : l.semestre ? `${l.semestre}°` : '—'}</td>
-                  <td className="pr-2">{l.manual ? <input className={CAMPO} placeholder="Disciplina" value={l.disciplina} onChange={(e) => edit(l.id, 'disciplina', e.target.value.toUpperCase())} /> : <p className="text-[var(--text-main)]">{l.disciplina}{l.revisar && <span title={l.revisar} className="ml-1 cursor-help rounded bg-amber-500/20 px-1 text-[11px] text-amber-600">⚠ revisar</span>}{l.calculada && <span className="ml-1 text-[11px] text-[var(--text-muted)]">· situação calculada</span>}</p>}
+                  <td className="pr-2">{l.manual ? <input className={CAMPO} placeholder="Disciplina" value={l.disciplina} onChange={(e) => edit(l.id, 'disciplina', e.target.value.toUpperCase())} /> : <p className="text-[var(--text-main)]">{l.disciplina}{l.opt && <span className="ml-1 rounded bg-sky-500/20 px-1 text-[11px] text-sky-600">optativas e seminários</span>}{l.revisar && <span title={l.revisar} className="ml-1 cursor-help rounded bg-amber-500/20 px-1 text-[11px] text-amber-600">⚠ revisar</span>}{l.calculada && <span className="ml-1 text-[11px] text-[var(--text-muted)]">· situação calculada</span>}</p>}
                     <input className={`${CAMPO} mt-1`} placeholder="Docente" value={l.docente} onChange={(e) => edit(l.id, 'docente', e.target.value)} /></td>
                   <td className="pr-2"><input className={`${CAMPO} !w-16`} value={l.ch} onChange={(e) => edit(l.id, 'ch', e.target.value)} /></td>
                   <td className="pr-2 pt-2 text-[var(--text-main)]"><input className={`${CAMPO} !w-16`} value={l.media} placeholder="—" onChange={(e) => edit(l.id, 'media', e.target.value)} /></td>

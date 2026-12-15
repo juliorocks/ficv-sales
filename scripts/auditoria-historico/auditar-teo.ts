@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { itensDeNotas, modelosDeHistorico } from '../../src/components/academico/notasHistorico'
-import { montarLinhas, comCursando, comPendentes } from '../../src/components/academico/HistoricoEscolar'
+import { montarLinhas, comCursando, comPendentes, separarOptativas, ehOptSem } from '../../src/components/academico/HistoricoEscolar'
 import { legadoParaModelos } from '../../src/components/academico/HistoricoAnterior'
 import { MATRIZ_TEOLOGIA, acharNaMatriz } from '../../src/utils/historicoDireito'
 const D = JSON.parse(readFileSync(process.argv[2] + '/teo_all.json', 'utf8'))
@@ -27,10 +27,12 @@ for (const id of new Set<number>(D.mat.map((x: any) => x.aluno_id))) {
   const dts = matriculas.filter((m: any) => /teologia|\bteo\b/i.test(nome(m.curso) + nome(m.nome_turma))).map((m: any) => m.data_matricula).filter(Boolean).sort(); const ing = dts[0] ? new Date(dts[0]) : null
   const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
   const ead = !g.itens.some((i: any) => /pres/i.test(i.aba)) && !matriculas.some((m: any) => /teologia.*pres/i.test(nome(m.nome_turma)) && !/ead/i.test(nome(m.nome_turma)))
-  const linhas = comPendentes(comCursando(montarLinhas(g.itens, 'teologia', ead), g.itens, 'teologia', ead), 'teologia', ead, ingPer)
+  const linhas = separarOptativas(comPendentes(comCursando(montarLinhas(g.itens, 'teologia', ead), g.itens, 'teologia', ead), 'teologia', ead, ingPer), 'teologia')
+  const optIncl = linhas.filter((l) => l.opt && l.incluir && /^semin/i.test(l.disciplina)); if (optIncl.length > 6) add('mais de 6 seminários marcados', { id, n: optIncl.length })
   // A: só matriz, sem duplicata
   const cont = new Map<string, number>()
   for (const l of linhas) {
+    if (l.opt) continue
     const mm = acharNaMatriz(l.disciplina, l.semestre, MATRIZ_TEOLOGIA)
     if (!mm) { add('(info) linha fora da matriz', { id, d: l.disciplina }); continue }
     cont.set(mm.nome, (cont.get(mm.nome) ?? 0) + 1)
@@ -39,7 +41,7 @@ for (const id of new Set<number>(D.mat.map((x: any) => x.aluno_id))) {
     if (l.sit === 'A CURSAR' && (l.media.trim())) add('A CURSAR com média', { id, d: l.disciplina, m: l.media })
     if (!l.ch) add('sem C.H.', { id, d: l.disciplina })
   }
-  for (const m of MATRIZ_TEOLOGIA) { const c = cont.get(m.nome) ?? 0; if (c !== 1) add(c === 0 ? 'disciplina da matriz ausente' : 'disciplina duplicada', { id, d: m.nome, c }) }
+  for (const m of MATRIZ_TEOLOGIA) { if (ehOptSem(m.nome)) continue; const c = cont.get(m.nome) ?? 0; if (c !== 1) add(c === 0 ? 'disciplina da matriz ausente' : 'disciplina duplicada', { id, d: m.nome, c }) }
   // C: nota perdida. Cada registro com resultado nas fontes tem de ter a linha da matriz com situação AP/RM/AE/CURS
   const sitDe = new Map<string, string>(); for (const l of linhas) { const mm = acharNaMatriz(l.disciplina, l.semestre, MATRIZ_TEOLOGIA); if (mm) sitDe.set(mm.nome, l.sit) }
   const checa = (orig: string, disc: string, per: number | null, nota: number | null, ap: boolean) => {
