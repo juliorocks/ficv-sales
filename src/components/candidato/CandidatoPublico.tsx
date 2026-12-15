@@ -210,6 +210,7 @@ function Area({ token }: { token: string }) {
   const [escolha, setEscolha] = useState<'enem' | 'vestibular' | null>(null)
   const [enem, setEnem] = useState({ media: '', ano: String(new Date().getFullYear() - 1), arquivo: null as File | null })
   const [salvando, setSalvando] = useState(false)
+  const [vista, setVista] = useState<'inscricao' | null>(null)
 
   const carregar = useCallback(async () => {
     try { setSt(await chamar({ action: 'estado', token, sessao: SESSAO })) } catch (x: any) { setErro(x.message) }
@@ -252,8 +253,39 @@ function Area({ token }: { token: string }) {
   const enemReprovado = st.enem.status === 'reprovado'
   const mostrarEscolha = !st.pode_matricular && !emAnalise && !enemEmAnalise
 
+  const atual = st.pode_matricular ? 4 : (emAnalise || ultima || enemEmAnalise || enviadaAgora) ? 3 : 2
+  const podeIngresso = mostrarEscolha
+  const passos = ['Inscrição', 'Ingresso', 'Resultado', 'Matrícula']
+  const stepper = (
+    <ol className="grid grid-cols-4 gap-2 text-center text-[11px] sm:text-xs">
+      {passos.map((n, i) => {
+        const num = i + 1, feito = num < atual, ativo = vista === 'inscricao' ? num === 1 : num === atual
+        const corpo = (<><div className={`mx-auto h-7 w-7 rounded-full grid place-items-center font-semibold ${feito ? 'bg-emerald-600 text-white' : ativo ? 'text-[#0d1431]' : 'bg-slate-200 text-slate-500'}`} style={ativo && !feito ? { background: '#e9b64a' } : undefined}>{feito ? '✓' : num}</div><span className={ativo ? 'font-semibold text-slate-900' : 'text-slate-500'}>{n}</span></>)
+        const volta = num === 2 && podeIngresso && !!escolha
+        return <li key={n}>{num === 1 || volta ? <button type="button" onClick={() => { if (num === 1) setVista('inscricao'); else { setVista(null); setEscolha(null) } }} className="w-full space-y-1 hover:opacity-80" title={`Voltar para ${n}`}>{corpo}</button> : <div className="space-y-1">{corpo}</div>}</li>
+      })}
+    </ol>
+  )
+  if (vista === 'inscricao') return (
+    <Moldura titulo="Área do candidato">
+      {stepper}
+      <Cartao className="space-y-2">
+        <p className="font-semibold">Seus dados de inscrição</p>
+        <dl className="text-sm grid grid-cols-[110px_1fr] gap-y-1.5">
+          <dt className="text-slate-500">Nome</dt><dd>{c.nome}</dd>
+          <dt className="text-slate-500">CPF</dt><dd>{maskCpf(c.cpf)}</dd>
+          <dt className="text-slate-500">E-mail</dt><dd>{c.email}</dd>
+          <dt className="text-slate-500">Telefone</dt><dd>{maskTel(c.telefone)}</dd>
+        </dl>
+        <p className="text-xs text-slate-500">Algum dado errado? Fale com a nossa equipe para corrigir.</p>
+        <button onClick={() => setVista(null)} className={`${BTN} border border-slate-300 bg-white`}>← Voltar</button>
+      </Cartao>
+    </Moldura>
+  )
+
   return (
     <Moldura titulo={mostrarEscolha && !escolha ? 'Área do candidato' : `Olá, ${c.nome.split(' ')[0]}!`}>
+      {stepper}
       {st.pode_matricular && (
         <Cartao className="border-emerald-300 bg-emerald-50">
           <div className="flex items-start gap-3"><CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" /><div className="space-y-3">
@@ -290,11 +322,6 @@ function Area({ token }: { token: string }) {
             <h2 className="text-2xl font-bold mt-1">Que bom ter você aqui, {c.nome.split(' ')[0]}! 🎓</h2>
             <p className="text-sm mt-3 leading-relaxed" style={{ color: '#d6dbf0' }}>Sua inscrição foi recebida e você já está a poucos passos de começar a sua jornada. Escolha abaixo como prefere ingressar: é simples, rápido e 100% online.</p>
           </div>
-          <ol className="grid grid-cols-4 gap-2 text-center text-[11px] sm:text-xs">
-            {[['Inscrição', true], ['Ingresso', false], ['Resultado', false], ['Matrícula', false]].map(([n, ok], i) => (
-              <li key={n as string} className="space-y-1"><div className={`mx-auto h-7 w-7 rounded-full grid place-items-center font-semibold ${ok ? 'bg-emerald-600 text-white' : i === 1 ? 'text-[#0d1431]' : 'bg-slate-200 text-slate-500'}`} style={i === 1 ? { background: '#e9b64a' } : undefined}>{ok ? '✓' : i + 1}</div><span className={i === 1 ? 'font-semibold text-slate-900' : 'text-slate-500'}>{n as string}</span></li>
-            ))}
-          </ol>
           <div className="grid sm:grid-cols-2 gap-4">
             <button onClick={() => setEscolha('enem')} className="group text-left rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-amber-400 transition">
               <span className="grid h-11 w-11 place-items-center rounded-xl mb-3" style={{ background: '#fbf1d6' }}><FileText className="h-6 w-6" style={{ color: '#b8872a' }} /></span>
