@@ -130,6 +130,26 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
             set("site_capa_path", caminho)
         } catch (e) { showError((e as Error).message) } finally { setEnviandoCapa(false) }
     }
+    const [enviandoSup, setEnviandoSup] = useState(false)
+    const supRef = useRef<HTMLInputElement>(null)
+    const enviarSup = async (file: File | undefined) => {
+        if (!file) return
+        if (!file.type.startsWith("image/")) return showError("Escolha uma imagem (JPG, PNG ou WebP).")
+        setEnviandoSup(true)
+        try {
+            const bmp = await createImageBitmap(file)
+            const lado = Math.min(bmp.width, bmp.height), k = Math.min(1, 400 / lado)
+            const c = document.createElement("canvas"); c.width = c.height = Math.round(lado * k)
+            c.getContext("2d")!.drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado, 0, 0, c.width, c.height)
+            const blob: Blob | null = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85))
+            if (!blob) throw new Error("Não foi possível ler a imagem.")
+            await supabase.auth.getSession()
+            const caminho = `supervisores/${(f.codigo || "polo")}-${crypto.randomUUID()}.jpg`
+            const up = await supabase.storage.from("polo-materiais").upload(caminho, blob, { contentType: "image/jpeg" })
+            if (up.error) throw up.error
+            set("supervisor_foto", caminho)
+        } catch (e) { showError((e as Error).message) } finally { setEnviandoSup(false) }
+    }
     const { data: regrasBanco } = useQuery({
         queryKey: ["polo-regras", inicial.id], enabled: !!inicial.id, staleTime: Infinity, refetchOnWindowFocus: false,
         queryFn: async () => { const { data } = await supabase.from("polo_regras").select("*").eq("polo_id", inicial.id!).order("id"); setRegras((data ?? []) as Regra[]); return data },
@@ -161,6 +181,7 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
             const rs = regras.filter((r) => r.curso_chave || r.nivel).map((r) => ({ polo_id: pid, curso_chave: r.curso_chave || null, nivel: r.curso_chave ? null : r.nivel, tipo: r.tipo, valor: Number(r.valor) || 0, base: r.base }))
             if (rs.length) { const { error: e2 } = await supabase.from("polo_regras").insert(rs); if (e2) throw e2 }
             if (inicial.site_capa_path && !/^https?:/.test(inicial.site_capa_path) && inicial.site_capa_path !== (f.site_capa_path ?? null)) await supabase.storage.from("polo-materiais").remove([inicial.site_capa_path])
+            if (inicial.supervisor_foto && !/^https?:/.test(inicial.supervisor_foto) && inicial.supervisor_foto !== (f.supervisor_foto ?? null)) await supabase.storage.from("polo-materiais").remove([inicial.supervisor_foto])
             showSuccess("Polo salvo")
             onSaved(); onClose()
         } catch (e) { showError((e as Error).message) } finally { setSalvando(false) }
@@ -229,10 +250,21 @@ function PoloForm({ inicial, onClose, onSaved }: { inicial: Partial<Polo>; onClo
                     ))}
                 </div>
 
+                <p className="sm:col-span-2 mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">Supervisor do polo (aparece no painel do polo, para contato direto)</p>
+                <div className="sm:col-span-2 flex items-center gap-3">
+                    <input ref={supRef} type="file" accept="image/*" className="hidden" onChange={(e) => { enviarSup(e.target.files?.[0]); e.target.value = "" }} />
+                    {f.supervisor_foto ? <img src={/^https?:/.test(f.supervisor_foto) ? f.supervisor_foto : urlArquivo(f.supervisor_foto)} alt="" className="h-16 w-16 rounded-full object-cover" /> : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--bg-card)] text-xs text-[var(--text-muted)] ring-1 ring-[var(--border)]">sem foto</div>}
+                    <Btn variant="outline" size="sm" disabled={enviandoSup} onClick={() => supRef.current?.click()}><ImagePlus className="mr-1 inline h-3.5 w-3.5" />{enviandoSup ? "Enviando…" : f.supervisor_foto ? "Trocar foto" : "Escolher foto"}</Btn>
+                    {f.supervisor_foto && <button type="button" className="text-sm text-red-500" onClick={() => set("supervisor_foto", null)}>Remover</button>}
+                </div>
+                <div><Rot>Nome do supervisor</Rot><Inp placeholder="Digite o nome do supervisor" value={f.supervisor_nome ?? ""} onChange={(e) => set("supervisor_nome", e.target.value)} /></div>
+                <div><Rot>E-mail do supervisor</Rot><Inp type="email" placeholder="supervisor@exemplo.com.br" value={f.supervisor_email ?? ""} onChange={(e) => set("supervisor_email", e.target.value)} /></div>
+                <div className="sm:col-span-2"><Rot>WhatsApp do supervisor</Rot><Inp placeholder="(00) 00000-0000" value={f.supervisor_whatsapp ?? ""} onChange={(e) => set("supervisor_whatsapp", e.target.value)} /></div>
+
                 <p className="sm:col-span-2 mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">Aparecer no site (mapa de polos)</p>
                 <label className="sm:col-span-2 mt-1 flex items-center gap-2 text-sm text-[var(--text-main)]"><input type="checkbox" checked={!!f.publicar_site} onChange={(e) => set("publicar_site", e.target.checked)} /> Mostrar este polo no mapa e ter página própria no site (só aparece se estiver ativo)</label>
                 <div className="sm:col-span-2">
-                    <Rot>Foto da cidade (fundo do cabeçalho da página do polo)</Rot>
+                    <Rot>Banner do polo / foto da cidade (fundo do cabeçalho da página do polo no site e do painel do polo)</Rot>
                     <input ref={capaRef} type="file" accept="image/*" className="hidden" onChange={(e) => { enviarCapa(e.target.files?.[0]); e.target.value = "" }} />
                     {f.site_capa_path && <img src={/^https?:/.test(f.site_capa_path) ? f.site_capa_path : urlArquivo(f.site_capa_path)} alt="" className="mb-2 h-32 w-full rounded-xl object-cover" />}
                     <div className="flex items-center gap-2">

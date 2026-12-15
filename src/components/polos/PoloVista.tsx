@@ -1,13 +1,13 @@
 // Visão do painel do polo (links, materiais, matrículas e comissões), usada pela página do token e pelo portal com login.
 import { useState } from "react"
-import { Check, Copy } from "lucide-react"
-import { Miniatura } from "./Miniatura"
-import { CATEGORIAS, STATUS_COM, brl2, dataBr, fmtBytes, urlArquivo } from "./polosUtil"
+import { Check, Copy, Mail, MessageCircle } from "lucide-react"
+import { PoloMateriaisVista, MaterialPolo } from "./PoloMateriaisVista"
+import { STATUS_COM, brl2, dataBr, urlArquivo } from "./polosUtil"
 
 export interface PoloDados {
-    polo: { nome: string; codigo: string; cidade: string | null; uf: string | null; meta_mensal: number | null; pix_chave?: string | null; banco?: string | null; agencia?: string | null; conta?: string | null; comissao_tipo?: string; comissao_valor?: number; comissao_base?: string; repasse_dias?: number }
+    polo: { nome: string; codigo: string; cidade: string | null; uf: string | null; meta_mensal: number | null; pix_chave?: string | null; banco?: string | null; agencia?: string | null; conta?: string | null; comissao_tipo?: string; comissao_valor?: number; comissao_base?: string; repasse_dias?: number; banner?: string | null; supervisor_nome?: string | null; supervisor_email?: string | null; supervisor_whatsapp?: string | null; supervisor_foto?: string | null }
     ofertas: { slug: string; nome: string; nivel: string; modalidade: string | null; semestre: string | null; valor_parcela: number | null; parcelas: number | null }[]
-    materiais: { id: string; titulo: string; descricao: string | null; categoria: string; tipo: string; arquivo_path: string | null; miniatura_path?: string | null; nome_arquivo: string | null; mime?: string | null; tamanho: number | null; url: string | null; destaque: boolean }[]
+    materiais: MaterialPolo[]
     vendas: { numero: number; status: string; criado_em: string; pago_em: string | null; aluno: string; curso: string; comissao: { valor: number; status: string; pago_em: string | null } | null }[]
     resumo: { a_conferir: number; aprovada: number; paga: number }
 }
@@ -21,7 +21,17 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
     const pagas = d.vendas.filter((v) => v.status === "ativa").length
     return (
         <div className="min-h-dvh bg-slate-50 text-slate-800">
-            <header className="bg-[#0d1431] px-4 py-6 text-white"><div className="mx-auto flex max-w-5xl items-center justify-between gap-4"><img src="/email/logo-ficv.png" alt="Faculdade Internacional Cidade Viva" className="h-10 w-auto sm:h-14" /><div className="min-w-0 flex-1"><p className="text-xs uppercase tracking-widest text-[#e9b64a]">Painel do polo</p><h1 className="text-2xl font-semibold">{d.polo.nome}</h1><p className="text-sm text-white/70">{[d.polo.cidade, d.polo.uf].filter(Boolean).join(" / ")}</p></div>{topo}</div></header>
+            <header className="relative overflow-hidden bg-[#0d1431] text-white">
+                {d.polo.banner && <><img src={/^https?:/.test(d.polo.banner) ? d.polo.banner : urlArquivo(d.polo.banner)} alt="" className="absolute inset-0 h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-r from-[#0d1431]/90 via-[#0d1431]/60 to-[#0d1431]/30" /></>}
+                <div className="relative mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-8 sm:py-10"><img src="/email/logo-ficv.png" alt="Faculdade Internacional Cidade Viva" className="h-10 w-auto sm:h-14" /><div className="min-w-0 flex-1"><p className="text-xs uppercase tracking-widest text-[#e9b64a]">Painel do polo</p><h1 className="text-2xl font-semibold">{d.polo.nome}</h1><p className="text-sm text-white/80">{[d.polo.cidade, d.polo.uf].filter(Boolean).join(" / ")}</p></div>{topo}</div>
+            </header>
+            {d.polo.supervisor_nome && (() => { const zap = (d.polo.supervisor_whatsapp ?? "").replace(/\D/g, ""); return (
+                <div className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
+                    {d.polo.supervisor_foto ? <img src={/^https?:/.test(d.polo.supervisor_foto) ? d.polo.supervisor_foto : urlArquivo(d.polo.supervisor_foto)} alt="" className="h-11 w-11 rounded-full object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0d1431] font-semibold text-white">{d.polo.supervisor_nome.trim()[0]}</div>}
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Supervisor:</span><span className="text-base font-semibold">{d.polo.supervisor_nome}</span>
+                    {d.polo.supervisor_email && <a href={`mailto:${d.polo.supervisor_email}`} className="inline-flex items-center gap-1.5 text-slate-600 hover:underline"><Mail className="h-4 w-4" />{d.polo.supervisor_email}</a>}
+                    {zap.length >= 10 && <a href={`https://wa.me/${zap.startsWith("55") ? zap : `55${zap}`}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-emerald-600 hover:underline"><MessageCircle className="h-4 w-4" />WhatsApp</a>}
+                </div></div>) })()}
             <main className="mx-auto max-w-5xl space-y-8 px-4 py-6">
                 <section className="grid gap-3 sm:grid-cols-4">
                     {[["Matrículas pagas", String(pagas)], ["Comissão a conferir", brl2(d.resumo.a_conferir)], ["Aprovada, a receber", brl2(d.resumo.aprovada)], ["Comissão recebida", brl2(d.resumo.paga)]].map(([t, v]) => <div key={t} className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">{t}</p><p className="text-xl font-semibold">{v}</p></div>)}
@@ -37,12 +47,7 @@ export function PoloVista({ d, onBaixar, topo, extra }: { d: PoloDados; onBaixar
                 </section>
                 <section>
                     <h2 className="mb-3 text-lg font-semibold">Materiais de divulgação</h2>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        {d.materiais.map((m) => <a key={m.id} href={m.tipo === "arquivo" && m.arquivo_path ? urlArquivo(m.arquivo_path) : m.url ?? "#"} target="_blank" rel="noreferrer" onClick={() => baixar(m.id)} className="flex items-start gap-3 rounded-xl bg-white p-3 shadow-sm hover:ring-2 hover:ring-[#e9b64a]">
-                            <Miniatura m={m} className="h-20 w-28 shrink-0 rounded-lg" />
-                            <div className="min-w-0"><p className="font-medium">{m.titulo}</p><p className="text-xs text-slate-500">{CATEGORIAS.find(([k]) => k === m.categoria)?.[1]}{m.tamanho ? ` · ${fmtBytes(m.tamanho)}` : ""}</p>{m.descricao && <p className="mt-1 text-sm text-slate-600">{m.descricao}</p>}</div></a>)}
-                        {!d.materiais.length && <p className="text-sm text-slate-500">Nenhum material disponível ainda.</p>}
-                    </div>
+                    <PoloMateriaisVista materiais={d.materiais} onBaixar={baixar} />
                 </section>
                 {extra}
                 <section>

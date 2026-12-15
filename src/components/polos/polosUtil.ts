@@ -8,6 +8,7 @@ export interface Polo {
     fornecedor_id: number | null; observacoes: string | null
     publicar_site: boolean; site_capa_path: string | null; site_cursos: string[] | null; latitude: number | null; longitude: number | null
     site_endereco: string | null; site_telefone: string | null; site_whatsapp: string | null; site_email: string | null; site_horario: string | null; site_descricao: string | null
+    supervisor_nome: string | null; supervisor_email: string | null; supervisor_whatsapp: string | null; supervisor_foto: string | null
 }
 export interface Regra { id?: number; curso_chave: string | null; nivel: "graduacao" | "pos" | "livre" | null; tipo: "percentual" | "fixo"; valor: number; base: Base }
 export interface Comissao {
@@ -18,7 +19,7 @@ export interface Comissao {
     polo?: { nome: string } | null; mat?: { numero: number; pago_em: string | null; forma_pagamento: string | null } | null
 }
 export interface Material {
-    id: string; titulo: string; descricao: string | null; categoria: string; tipo: "arquivo" | "link"
+    id: string; titulo: string; descricao: string | null; categoria: string; pasta: string | null; tipo: "arquivo" | "link"
     arquivo_path: string | null; miniatura_path: string | null; nome_arquivo: string | null; mime: string | null; tamanho: number | null; url: string | null
     curso_chave: string | null; polo_id: string | null; inicio: string | null; fim: string | null
     ativo: boolean; destaque: boolean; ordem: number; downloads: number; criado_em: string

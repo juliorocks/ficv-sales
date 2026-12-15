@@ -13,7 +13,8 @@ import { CATEGORIAS, Material, Polo, dataBr, fmtBytes, urlArquivo } from "./polo
 
 const MAX_MB = 100
 const semExt = (n: string) => n.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim()
-const vazio = (): Partial<Material> => ({ titulo: "", descricao: "", categoria: "geral", tipo: "arquivo", url: "", curso_chave: "", polo_id: null, inicio: null, fim: null, ativo: true, destaque: false, ordem: 0 })
+const vazio = (): Partial<Material> => ({ titulo: "", descricao: "", categoria: "geral", pasta: "", tipo: "arquivo", url: "", curso_chave: "", polo_id: null, inicio: null, fim: null, ativo: true, destaque: false, ordem: 0 })
+export const limpaPasta = (p?: string | null) => { const r = (p ?? "").split("/").map((x) => x.trim()).filter(Boolean).join("/"); return r || null }
 const nomeCat = (c: string) => CATEGORIAS.find(([k]) => k === c)?.[1] ?? c
 const vigente = (m: Material) => { const h = new Date().toISOString().slice(0, 10); return m.ativo && (!m.inicio || m.inicio <= h) && (!m.fim || m.fim >= h) }
 
@@ -78,7 +79,7 @@ export function PolosMateriais() {
                         <a href={m.tipo === "arquivo" && m.arquivo_path ? urlArquivo(m.arquivo_path) : m.url ?? "#"} target="_blank" rel="noreferrer" aria-label={`Abrir ${m.titulo}`}><Miniatura m={m} className="-mx-4 -mt-4 mb-1 h-36" /></a>
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0"><p className="truncate font-semibold text-[var(--text-main)]">{m.destaque && <Star className="mr-1 inline h-3.5 w-3.5 fill-amber-400 text-amber-400" />}{m.titulo}</p>
-                                <p className="text-xs text-[var(--text-muted)]">{nomeCat(m.categoria)} · {poloNome(m.polo_id)}</p></div>
+                                <p className="text-xs text-[var(--text-muted)]">{m.pasta ?? nomeCat(m.categoria)} · {poloNome(m.polo_id)}</p></div>
                             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${vigente(m) ? "bg-emerald-500/15 text-emerald-600" : "bg-slate-500/15 text-slate-500"}`}>{!m.ativo ? "Inativo" : vigente(m) ? "No ar" : "Fora do prazo"}</span>
                         </div>
                         {m.descricao && <p className="line-clamp-3 text-sm text-[var(--text-muted)]">{m.descricao}</p>}
@@ -92,12 +93,12 @@ export function PolosMateriais() {
                 ))}
             </div>
             {!isLoading && !itens.length && <p className="p-8 text-center text-[var(--text-muted)]">Nenhum material. Cadastre logos, artes de campanha, apresentações, tabelas de preço e roteiros para os polos usarem.</p>}
-            {edit && <MaterialForm m={edit} polos={polos ?? []} onClose={() => setEdit(null)} onOk={() => { setEdit(null); qc.invalidateQueries({ queryKey: ["polo-materiais"] }) }} />}
+            {edit && <MaterialForm m={edit} polos={polos ?? []} pastas={Array.from(new Set((lista ?? []).map((x) => x.pasta).filter(Boolean) as string[])).sort()} onClose={() => setEdit(null)} onOk={() => { setEdit(null); qc.invalidateQueries({ queryKey: ["polo-materiais"] }) }} />}
         </div>
     )
 }
 
-function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos: Polo[]; onClose: () => void; onOk: () => void }) {
+function MaterialForm({ m, polos, pastas, onClose, onOk }: { m: Partial<Material>; polos: Polo[]; pastas: string[]; onClose: () => void; onOk: () => void }) {
     const [f, setF] = useState<Partial<Material>>(m)
     const [arqs, setArqs] = useState<File[]>([])
     const [feitos, setFeitos] = useState(0)
@@ -134,7 +135,7 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
         try {
             await supabase.auth.getSession()
             const comum: Record<string, unknown> = {
-                descricao: f.descricao || null, categoria: f.categoria, tipo: f.tipo,
+                descricao: f.descricao || null, categoria: f.categoria, pasta: limpaPasta(f.pasta), tipo: f.tipo,
                 curso_chave: f.curso_chave || null, polo_id: f.polo_id || null,
                 inicio: f.inicio || null, fim: f.fim || null, ativo: !!f.ativo, destaque: !!f.destaque, ordem: Number(f.ordem) || 0,
             }
@@ -191,6 +192,7 @@ function MaterialForm({ m, polos, onClose, onOk }: { m: Partial<Material>; polos
             <Rot>Descrição</Rot><textarea className={CAMPO} rows={3} placeholder="Para que serve e como usar" value={f.descricao ?? ""} onChange={(e) => set("descricao", e.target.value)} />
             <div className="grid gap-3 sm:grid-cols-2">
                 <div><Rot>Categoria</Rot><select className={CAMPO} value={f.categoria} onChange={(e) => set("categoria", e.target.value)}>{CATEGORIAS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
+                <div className="sm:col-span-2"><Rot>Pasta (use / para subpastas; vazio = pasta da categoria)</Rot><Inp list="pastas-polo" placeholder="Ex.: Campanhas/2027.1 ou Logos" value={f.pasta ?? ""} onChange={(e) => set("pasta", e.target.value)} /><datalist id="pastas-polo">{pastas.map((p) => <option key={p} value={p} />)}</datalist></div>
                 <div><Rot>Quem vê</Rot><select className={CAMPO} value={f.polo_id ?? ""} onChange={(e) => set("polo_id", e.target.value || null)}><option value="">Todos os polos</option>{polos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></div>
                 <div><Rot>Início da validade</Rot><Inp type="date" value={f.inicio ?? ""} onChange={(e) => set("inicio", e.target.value || null)} /></div>
                 <div><Rot>Fim da validade</Rot><Inp type="date" value={f.fim ?? ""} onChange={(e) => set("fim", e.target.value || null)} /></div>
