@@ -1,7 +1,7 @@
 // Menu "Site": gestão do conteúdo do site institucional (ficv.edu.br novo). Cada aba é uma tabela site_*;
 // o site público é estático e é gerado a partir delas.
 import { useCallback, useEffect, useState } from "react"
-import { BookOpen, CheckCircle2, Globe, Loader2, Rocket, XCircle, Images, Layers, Megaphone, Newspaper, Settings, Users } from "lucide-react"
+import { BookOpen, CheckCircle2, Globe, Loader2, Rocket, XCircle, Home, Images, Layers, Megaphone, Newspaper, Settings, Users } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { withTimeout } from "@/utils/withTimeout"
 import { CrudSite, SELO_PUB, SELO_RASC, type Campo, type Tabela } from "./CrudSite"
@@ -166,15 +166,26 @@ const CONFIG: Tabela = {
         { k: "whatsapp", tipo: "texto", rotulo: "WhatsApp (com DDD)" },
         { k: "email", tipo: "texto", rotulo: "E-mail" },
         { k: "emec_url", tipo: "texto", rotulo: "Link do e-MEC" },
-        { k: "hero_video_url", tipo: "texto", rotulo: "Home: vídeo de fundo do topo (link)", ajuda: "link direto de um arquivo .mp4 ou .webm (sem som, em loop). Vazio = fundo azul", largo: true },
-        { k: "hero_video_poster_url", tipo: "imagem", rotulo: "Home: imagem enquanto o vídeo carrega" },
-        { k: "hero_sobre", tipo: "texto", rotulo: "Home: linha acima do título", largo: true },
-        { k: "hero_titulo", tipo: "texto", rotulo: "Home: título do topo", ajuda: "use *asteriscos* na palavra que fica em dourado", largo: true },
-        { k: "hero_texto", tipo: "area", rotulo: "Home: texto abaixo do título" },
     ],
 }
 
+const HOME: Tabela = {
+    tabela: "site_config", titulo: "Página inicial (Home)", singular: "Home", unico: true,
+    descricao: "Topo da página inicial: vídeo de fundo e textos. Depois de salvar, clique em Publicar site.",
+    novo: () => ({}),
+    resumo: () => ({ titulo: "Home" }),
+    campos: [
+        { k: "hero_video_url", tipo: "texto", rotulo: "Vídeo de fundo do topo (link)", ajuda: "link direto de um arquivo .mp4 ou .webm (sem som, em loop). Vazio = fundo azul", largo: true },
+        { k: "hero_video_poster_url", tipo: "imagem", rotulo: "Imagem enquanto o vídeo carrega" },
+        { k: "hero_sobre", tipo: "texto", rotulo: "Linha acima do título", largo: true },
+        { k: "hero_titulo", tipo: "texto", rotulo: "Título do topo", ajuda: "use *asteriscos* na palavra que fica em dourado", largo: true },
+        { k: "hero_texto", tipo: "area", rotulo: "Texto abaixo do título" },
+    ],
+}
+
+
 const ABAS = [
+    { id: "home", rotulo: "Home", icone: Home, def: HOME },
     { id: "cursos", rotulo: "Cursos", icone: BookOpen, def: CURSOS },
     { id: "paginas", rotulo: "Páginas", icone: Layers, def: PAGINAS },
     { id: "banners", rotulo: "Banners", icone: Images, def: BANNERS },
@@ -232,7 +243,7 @@ function PublicarSite() {
 }
 
 export function SitePainel() {
-    const [aba, setAba] = useState("cursos")
+    const [aba, setAba] = useState("home")
     const atual = ABAS.find((a) => a.id === aba)!
     return (
         <div className="space-y-6 p-4 md:p-6">
