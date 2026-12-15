@@ -11,7 +11,7 @@ type Oferta = {
   id: string; slug: string | null; nome: string; nivel: 'graduacao' | 'pos'; modalidade: string | null; turno: string | null; carga_horaria: number | null
   semestre_letivo: string | null; periodo_letivo: string | null; data_inicio: string | null; data_termino: string | null
   valor_total: number | null; num_parcelas: number | null; valor_parcela: number | null; dia_vencimento: number | null; desconto_pontualidade_pct: number | null
-  min_alunos: number | null; prazo_min_alunos: string | null; prazo_restituicao_dias: number | null; vagas: number | null; ativo: boolean; conferido: boolean; origem: string
+  min_alunos: number | null; prazo_min_alunos: string | null; prazo_restituicao_dias: number | null; vagas: number | null; ativo: boolean; exige_ingresso?: boolean; conferido: boolean; origem: string
   plano_id: number | null; programa_id: number | null; valor_matricula: number | null
 }
 type PlanoOpc = { id: number; descricao: string; programa_id: number; dados: any; curso: string }
@@ -20,7 +20,7 @@ function valoresDoPlano(p: PlanoOpc) {
   const m = p.dados?.mensalidade ?? {}, q = Number(m.n_parcelas) || null, v = m.valor == null ? null : Number(m.valor)
   return { num_parcelas: q, valor_parcela: v, valor_total: q && v != null ? Math.round((q * v - (Number(m.abatimento) || 0)) * 100) / 100 : null, desconto_pontualidade_pct: p.dados?.pontualidade_pct == null || p.dados.pontualidade_pct === '' ? null : Number(p.dados.pontualidade_pct), valor_matricula: (() => { const x = p.dados?.matricula ?? {}, q = Number(x.n_parcelas) || 0, w = x.valor == null || x.valor === '' ? null : Number(x.valor); return q > 0 && w != null ? Math.round((q * w - (Number(x.abatimento) || 0)) * 100) / 100 : null })(), dia_vencimento: m.data_inicial ? Math.min(28, Number(String(m.data_inicial).slice(8, 10))) : null }
 }
-const COLS = 'id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,conferido,origem,plano_id,programa_id,valor_matricula'
+const COLS = 'id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,conferido,origem,plano_id,programa_id,valor_matricula,exige_ingresso'
 const brl = (v: number | null) => v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const slugDe = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/matricula-aceite`
@@ -115,6 +115,7 @@ function Editor({ o, onFechar, onSalvo }: { o: Oferta; onFechar: () => void; onS
       </div>
       <div className="flex flex-wrap items-center gap-5 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.conferido} onChange={e => setF({ ...f, conferido: e.target.checked })} /> Valores conferidos</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.exige_ingresso} onChange={e => setF({ ...f, exige_ingresso: e.target.checked })} /> Exige aprovação no processo seletivo (ENEM ou redação) antes da matrícula</label>
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={f.ativo} onChange={e => setF({ ...f, ativo: e.target.checked })} /> Matrícula aberta (link público ativo)</label>
       </div>
       {f.ativo && falta.length > 0 && <p className="rounded-lg bg-amber-500/15 px-3 py-2 text-xs text-amber-600">Falta para abrir: {falta.join(', ')}.</p>}

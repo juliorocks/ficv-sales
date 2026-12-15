@@ -12,7 +12,7 @@ import { urlArquivo, BASES, NIVEIS, Polo, Regra, Supervisor, codigoDe, codigoPad
 
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
 const NOME_UF: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" }
-const VAZIO: Partial<Polo> = { codigo: "", nome: "", publicar_site: true, empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 30, comissao_base: "matricula", comissao_mensalidade_pct: 0, repasse_dias: 30 }
+const VAZIO: Partial<Polo> = { codigo: "", nome: "", publicar_site: true, empresa: "faculdade", ativo: true, comissao_tipo: "percentual", comissao_valor: 30, comissao_base: "matricula", comissao_mensalidade_pct: 30, repasse_dias: 30 }
 
 export function PolosCadastro() {
     const qc = useQueryClient()

@@ -73,7 +73,8 @@ function ofertaDeLinha(x: any): OfertaContrato {
         min_alunos: x.min_alunos, prazo_min_alunos: x.prazo_min_alunos, prazo_restituicao_dias: x.prazo_restituicao_dias,
     };
 }
-const COLS = "id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,empresa,valor_matricula";
+const TOKEN_CAND = /^[a-f0-9]{64}$/;
+const COLS = "id,slug,nome,nivel,modalidade,turno,carga_horaria,semestre_letivo,periodo_letivo,data_inicio,data_termino,valor_total,num_parcelas,valor_parcela,dia_vencimento,desconto_pontualidade_pct,min_alunos,prazo_min_alunos,prazo_restituicao_dias,vagas,ativo,empresa,valor_matricula,exige_ingresso";
 
 /** Modelo publicado mais novo; sem nenhum publicado usa o rascunho mais novo (marcado como teste no comprovante). */
 async function modeloVigente(db: any, empresa: string) {
@@ -103,7 +104,13 @@ Deno.serve(async (req) => {
             q = UUID.test(str(body.oferta_id)) ? q.eq("id", body.oferta_id) : q.eq("slug", str(body.slug, 80));
             const { data: o } = await q.maybeSingle();
             if (!o) return j({ error: "Matrícula indisponível para este curso." }, 404);
-            return j({ oferta: { id: o.id, nome: o.nome, nivel: o.nivel, modalidade: o.modalidade, turno: o.turno, semestre_letivo: o.semestre_letivo,
+            // candidato aprovado no processo seletivo: devolve os dados para preencher o formulário
+            let candidato: any = null;
+            if (TOKEN_CAND.test(str(body.cand, 80))) {
+                const { data: c } = await db.from("cand_candidatos").select("nome,cpf,email,telefone,nascimento,status,enem_status").eq("token", body.cand).maybeSingle();
+                if (c) candidato = { nome: c.nome, cpf: c.cpf, email: c.email, telefone: c.telefone, nascimento: c.nascimento, aprovado: c.status === "aprovado" || c.enem_status === "aprovado" };
+            }
+            return j({ exige_ingresso: !!o.exige_ingresso, candidato, oferta: { id: o.id, nome: o.nome, nivel: o.nivel, modalidade: o.modalidade, turno: o.turno, semestre_letivo: o.semestre_letivo,
                 data_inicio: o.data_inicio, valor_total: o.valor_total, num_parcelas: o.num_parcelas, valor_parcela: o.valor_parcela, dia_vencimento: o.dia_vencimento } });
         }
 
@@ -119,6 +126,18 @@ Deno.serve(async (req) => {
             if (!o) return j({ error: "Matrícula indisponível para este curso." }, 404);
             if (o.valor_total == null || !o.num_parcelas || o.valor_parcela == null || !o.dia_vencimento) return j({ error: "Oferta sem valores cadastrados." }, 409);
 
+            // oferta com processo seletivo: só inicia quem foi aprovado (redação ou ENEM) e com o mesmo CPF
+            let candidatoId: string | null = null;
+            if (o.exige_ingresso) {
+                if (!TOKEN_CAND.test(str(body.cand, 80))) return j({ error: "Este curso exige aprovação no processo seletivo antes da matrícula.", exige_ingresso: true }, 403);
+                const { data: c } = await db.from("cand_candidatos").select("id,cpf,status,enem_status").eq("token", body.cand).maybeSingle();
+                if (!c || !(c.status === "aprovado" || c.enem_status === "aprovado")) return j({ error: "Você ainda não foi aprovado(a) no processo seletivo.", exige_ingresso: true }, 403);
+                if (String(body.aluno?.cpf ?? "").replace(/\D/g, "") !== c.cpf) return j({ error: "O CPF do aluno deve ser o mesmo da inscrição no processo seletivo." }, 400);
+                candidatoId = c.id;
+            } else if (TOKEN_CAND.test(str(body.cand, 80))) {
+                const { data: c } = await db.from("cand_candidatos").select("id,cpf").eq("token", body.cand).maybeSingle();
+                if (c && String(body.aluno?.cpf ?? "").replace(/\D/g, "") === c.cpf) candidatoId = c.id;
+            }
             const eAluno = body.responsavel_e_aluno !== false;
             let aluno: Pessoa, resp: Pessoa | null = null;
             try {
@@ -169,7 +188,7 @@ Deno.serve(async (req) => {
                     const { data: po } = await db.from("polos").select("id").eq("codigo", cod).eq("ativo", true).maybeSingle();
                     poloId = po?.id ?? null;
                 }
-                const { data, error } = await db.from("mat_matriculas").insert({ oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), polo_id: poloId, polo_estudo_id: poloEstudo?.id ?? null }).select("id,numero").single();
+                const { data, error } = await db.from("mat_matriculas").insert({ oferta_id: o.id, aluno, responsavel: resp, responsavel_e_aluno: eAluno, condicoes, cupom: cupomPct == null ? null : String(cupomPct), polo_id: poloId, polo_estudo_id: poloEstudo?.id ?? null, candidato_id: candidatoId }).select("id,numero").single();
                 if (error) return j({ error: "Não foi possível iniciar a matrícula." }, 500);
                 m = data;
             }

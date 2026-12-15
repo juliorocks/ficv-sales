@@ -42,7 +42,8 @@ import {
     GanttChart,
     UserPlus,
     Globe,
-    MapPin
+    MapPin,
+    UserCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { reprocessAllAnalyses } from './services/reprocessor';
@@ -106,6 +107,7 @@ import { CpaAdmin } from './components/cpa/CpaAdmin';
 import { PortalBannersAdmin } from './components/admin/PortalBannersAdmin';
 import { SitePainel } from './components/site/SitePainel';
 import { PolosPainel } from './components/polos/PolosPainel';
+import { CandidatosPainel } from './components/candidato/CandidatosPainel';
 import { AvaGestao } from './components/ava-admin/AvaGestao';
 import { AcademicoGestao } from './components/academico/AcademicoGestao';
 import { ProntuarioAluno, type AlvoProntuario } from './components/academico/ProntuarioAluno';
@@ -1161,6 +1163,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                                 <nav className="space-y-1">
                                     <NavItem collapsed={sidebarCollapsed} icon={Globe} label="Site institucional" active={activeTab === 'site'} onClick={() => setActiveTab('site')} />
                                     <NavItem collapsed={sidebarCollapsed} icon={MapPin} label="Polos e parceiros" active={activeTab === 'polos'} onClick={() => setActiveTab('polos')} />
+                                    <NavItem collapsed={sidebarCollapsed} icon={UserCheck} label="Candidatos" active={activeTab === 'candidatos'} onClick={() => setActiveTab('candidatos')} />
                                 </nav>
                             </>
                         )}
@@ -2045,6 +2048,12 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                 {activeTab === 'polos' && profile?.role === 'admin' && (
                     <div className="animate-fade-in">
                         <PolosPainel />
+                    </div>
+                )}
+
+                {activeTab === 'candidatos' && profile?.role === 'admin' && (
+                    <div className="animate-fade-in">
+                        <CandidatosPainel />
                     </div>
                 )}
 

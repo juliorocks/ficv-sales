@@ -22,6 +22,8 @@ const PoloPublico = React.lazy(() =>
     import('./components/polos/PoloPublico').then((m) => ({ default: m.PoloPublico })))
 const PoloPortal = React.lazy(() =>
     import('./components/polos/PoloPortal').then((m) => ({ default: m.PoloPortal })))
+const CandidatoPublico = React.lazy(() =>
+    import('./components/candidato/CandidatoPublico').then((m) => ({ default: m.CandidatoPublico })))
 // matrícula pública (/matricula/:slug): dados, contrato na tela e aceite
 const MatriculaPublica = React.lazy(() =>
     import('./components/matricula/MatriculaPublica').then((m) => ({ default: m.MatriculaPublica })))
@@ -45,7 +47,7 @@ const AvaPage = React.lazy(() =>
 // o admin gerou o código (achado ao vivo 08/10: snippet gerado em portal.ficv.edu.br/connect caía
 // no catch-all do portal, que não tem a rota /f e renderizava o login do aluno no lugar do form).
 const isPortalHost = /^portal\./i.test(window.location.hostname)
-const CRM_PATH = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula|polo|verificar)(\/|$)/
+const CRM_PATH = /^\/(connect|relatorio|f|aluno-visualizacao|avaliacao|ava|matricula|polo|verificar|candidato)(\/|$)/
 
 // decidido a cada navegação (não só ao carregar): assim /aluno ↔ /ava troca sem recarregar a página
 function Rotas() {
@@ -67,6 +69,7 @@ function Rotas() {
                     <Route path="/avaliacao/:token" element={<Suspense fallback={null}><CpaFormPage /></Suspense>} />
                     <Route path="/polo" element={<Suspense fallback={null}><PoloPortal /></Suspense>} />
                     <Route path="/polo/:token" element={<Suspense fallback={null}><PoloPublico /></Suspense>} />
+                    <Route path="/candidato/:token" element={<Suspense fallback={null}><CandidatoPublico /></Suspense>} />
                     <Route path="/matricula/:slug" element={<Suspense fallback={null}><MatriculaPublica /></Suspense>} />
                     <Route path="/verificar/:codigo?" element={<Suspense fallback={null}><VerificarDocumento /></Suspense>} />
                     <Route path="/ava/*" element={<Suspense fallback={null}><AvaPage /></Suspense>} />

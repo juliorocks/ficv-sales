@@ -80,6 +80,7 @@ export function MatriculaPublica() {
   const { slug } = useParams()
   const [busca] = useSearchParams()
   const retomarId = busca.get('m')
+  const cand = busca.get('cand') ?? ''
   // link de polo: guarda o código (a pessoa pode recarregar ou voltar depois) e envia ao iniciar
   const polo = (() => {
     const k = `ficv_polo_${slug}`
@@ -87,6 +88,7 @@ export function MatriculaPublica() {
     try { if (v) localStorage.setItem(k, JSON.stringify({ v, t: Date.now() })); const g = JSON.parse(localStorage.getItem(k) ?? 'null'); return g && Date.now() - g.t < 30 * 864e5 ? String(g.v) : '' } catch { return v }
   })()
   const [oferta, setOferta] = useState<any>(null)
+  const [ingresso, setIngresso] = useState<{ exige: boolean; aprovado: boolean }>({ exige: false, aprovado: false })
   const [polos, setPolos] = useState<PoloOpcao[]>([])
   const [poloEstudo, setPoloEstudo] = useState('')
   const [erroOferta, setErroOferta] = useState('')
@@ -107,7 +109,10 @@ export function MatriculaPublica() {
   useEffect(() => {
     document.title = 'Matrícula · FICV'
     chamar({ action: 'polos' }).then(d => setPolos(d.polos ?? [])).catch(() => {})
-    chamar({ action: 'oferta', slug }).then(d => setOferta(d.oferta)).catch(e => setErroOferta(e.message))
+    chamar({ action: 'oferta', slug, cand }).then(d => {
+      setOferta(d.oferta); setIngresso({ exige: !!d.exige_ingresso, aprovado: !!d.candidato?.aprovado })
+      if (d.candidato) setAluno(a => ({ ...a, nome: d.candidato.nome, cpf: maskCpf(d.candidato.cpf), email: d.candidato.email, telefone: maskTel(d.candidato.telefone), nascimento: d.candidato.nascimento ?? '' }))
+    }).catch(e => setErroOferta(e.message))
     // link de "finalize sua matrícula": volta de onde parou
     if (retomarId) chamar({ action: 'retomar', matricula_id: retomarId }).then(d => {
       if (d.estado === 'aguardando_aceite') {
@@ -129,7 +134,7 @@ export function MatriculaPublica() {
     if (!eResp && idResp != null && idResp < 18) { setErro('O responsável financeiro precisa ter 18 anos ou mais.'); return }
     setOcupado(true)
     try {
-      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin, polo, polo_estudo: poloEstudo })
+      const d = await chamar({ action: 'iniciar', oferta_id: oferta.id, cand, aluno, responsavel: eResp ? null : resp, responsavel_e_aluno: eResp, base: window.location.origin, polo, polo_estudo: poloEstudo })
       if (d.ja_assinada) { setContrato({ matricula_id: d.matricula_id, numero: d.numero, textos: [], hash: '', teste: false }); setEtapa('pagamento'); return }
       setContrato(d); setEtapa('contrato'); setAba(0); setLido(false); setConcordo(false); window.scrollTo({ top: 0 })
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
@@ -159,6 +164,15 @@ export function MatriculaPublica() {
   if (erroOferta) return <Casca><div className="bg-white rounded-2xl border border-slate-200 p-8 text-center"><p className="text-slate-700">{erroOferta}</p></div></Casca>
   if (!oferta) return <Casca><div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div></Casca>
 
+  if (ingresso.exige && !ingresso.aprovado && !retomarId) return (
+    <Casca titulo={oferta.nome}>
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+        <p className="font-semibold text-slate-900">Este curso tem processo seletivo</p>
+        <p className="text-sm text-slate-600">Para se matricular, primeiro é preciso ser aprovado(a) com a nota do ENEM ou na redação do vestibular. É rápido e acontece online.</p>
+        <a href={cand ? `/candidato/${cand}` : `/candidato/novo?oferta=${slug ?? ''}${polo ? `&polo=${polo}` : ''}`} className="inline-block rounded-lg px-5 py-3 text-sm font-semibold text-[#0d1431]" style={{ background: '#e9b64a' }}>{cand ? 'Ir para a área do candidato' : 'Começar o processo seletivo'}</a>
+      </div>
+    </Casca>
+  )
   const sub = [oferta.semestre_letivo && `Semestre ${oferta.semestre_letivo}`, oferta.turno, oferta.valor_parcela != null && oferta.num_parcelas && `${oferta.num_parcelas}x de ${brl(oferta.valor_parcela)}`].filter(Boolean).join(' · ')
   return (
     <Casca titulo={oferta.nome} sub={sub}>
