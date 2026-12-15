@@ -17,7 +17,7 @@ const MAX_BYTES = 5 * 1024 * 1024
 export type Campo = {
     k: string
     rotulo: string
-    tipo: "texto" | "area" | "numero" | "dinheiro" | "select" | "bool" | "data" | "imagem" | "lista" | "multi" | "slug" | "tags" | "texto-lista"
+    tipo: "texto" | "area" | "numero" | "dinheiro" | "select" | "bool" | "data" | "imagem" | "video" | "lista" | "multi" | "slug" | "tags" | "texto-lista"
     opcoes?: [string, string][]
     sub?: Campo[]                       // lista: campos de cada item
     ajuda?: string
@@ -222,7 +222,7 @@ function FormUnico({ def, valor, salvando, onSalvar, onCancelar }: { def: Tabela
         <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {def.campos.map((c) => (
-                    <div key={c.k} className={c.largo || ["area", "lista", "multi", "imagem", "texto-lista"].includes(c.tipo) ? "md:col-span-2" : ""}>
+                    <div key={c.k} className={c.largo || ["area", "lista", "multi", "imagem", "video", "texto-lista"].includes(c.tipo) ? "md:col-span-2" : ""}>
                         <CampoEdit campo={c} valor={v[c.k]} todos={v} onChange={(x) => set(c.k, x)} onEnviando={setEnviando} tabela={def.tabela} id={v.id ?? "unico"} />
                     </div>
                 ))}
@@ -296,6 +296,35 @@ function CampoEdit({ campo: c, valor, todos, onChange, onEnviando, tabela, id }:
                         {valor && <button type="button" className="text-xs text-[var(--text-muted)] underline" onClick={() => onChange(null)}>Remover</button>}
                     </div>
                     <Inp className="mt-2" placeholder="Ou cole o link da imagem (https://...)" value={/^https?:/.test(valor ?? "") ? valor : ""} onChange={(e) => onChange(e.target.value.trim() || null)} />
+                </div>
+            )
+        case "video":
+            return (
+                <div className="md:col-span-2">
+                    <Rot c={c} />
+                    <Inp placeholder="Cole o link (YouTube, Vimeo ou arquivo .mp4)" value={/^https?:/.test(valor ?? "") ? valor : ""} onChange={(e) => onChange(e.target.value.trim() || null)} />
+                    <div className="mt-2 flex items-center gap-3 text-sm">
+                        <label className="btn-pill cursor-pointer px-4 py-2">
+                            {envio ? "Enviando…" : "Ou enviar arquivo de vídeo (MP4/WebM, até 50 MB)"}
+                            <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={envio} onChange={async (e) => {
+                                const f = e.target.files?.[0]
+                                e.target.value = ""
+                                if (!f) return
+                                if (!["video/mp4", "video/webm"].includes(f.type)) return showError("Use um vídeo MP4 ou WebM.")
+                                if (f.size > 50 * 1024 * 1024) return showError("O vídeo passa de 50 MB. Comprima e envie de novo.")
+                                setEnvio(true); onEnviando(true)
+                                try {
+                                    await sessao()
+                                    const path = `${tabela}/${id}-${c.k}-${Date.now()}.${f.type === "video/webm" ? "webm" : "mp4"}`
+                                    const { error } = await withTimeout(supabase.storage.from(BUCKET_SITE).upload(path, f, { contentType: f.type }), 600000, "O envio do vídeo")
+                                    if (error) throw error
+                                    onChange(path)
+                                } catch (er) { showError((er as Error).message) } finally { setEnvio(false); onEnviando(false) }
+                            }} />
+                        </label>
+                        {valor && !/^https?:/.test(valor) && <span className="text-xs text-[var(--text-muted)]">Arquivo enviado ✓</span>}
+                        {valor && <button type="button" className="text-xs text-[var(--text-muted)] underline" onClick={() => onChange(null)}>Remover</button>}
+                    </div>
                 </div>
             )
         case "multi":

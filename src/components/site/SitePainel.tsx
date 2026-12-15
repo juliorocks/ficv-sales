@@ -175,7 +175,7 @@ const HOME: Tabela = {
     novo: () => ({}),
     resumo: () => ({ titulo: "Home" }),
     campos: [
-        { k: "hero_video_url", tipo: "texto", rotulo: "Vídeo de fundo do topo (link)", ajuda: "link direto de um arquivo .mp4 ou .webm (sem som, em loop). Vazio = fundo azul", largo: true },
+        { k: "hero_video_url", tipo: "video", rotulo: "Vídeo de fundo do topo", ajuda: "sem som e em loop. Vazio = fundo azul" },
         { k: "hero_video_poster_url", tipo: "imagem", rotulo: "Imagem enquanto o vídeo carrega" },
         { k: "hero_sobre", tipo: "texto", rotulo: "Linha acima do título", largo: true },
         { k: "hero_titulo", tipo: "texto", rotulo: "Título do topo", ajuda: "use *asteriscos* na palavra que fica em dourado", largo: true },
