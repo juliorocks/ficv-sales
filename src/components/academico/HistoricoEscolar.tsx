@@ -9,13 +9,14 @@ import { withTimeout } from '@/utils/withTimeout'
 import { showError } from '@/utils/toast'
 import { emitirDocumento, rodapeAutenticidade } from '@/utils/documentoAutentico'
 import { CAMPO } from '../cpa/cpaUi'
+import { MATRIZES_POS, acharNaMatrizPos, type SiglaPos } from '@/utils/historicoPos'
 import { acharNaMatriz, ehOptativa, MATRIZ_DIREITO, MATRIZ_TEOLOGIA } from '@/utils/historicoDireito'
 
-export type ModeloHistorico = { tipo: 'direito' | 'teologia' | 'generico'; curso: string }
+export type ModeloHistorico = { tipo: 'direito' | 'teologia' | 'generico' | 'pos'; curso: string; sigla?: SiglaPos }
 
 export type LinhaOrigem = { notas?: string; chave: string; disciplina: string; media: string | null; situacao: string | null; moodle: boolean; calculada?: boolean; legado?: boolean }
 export type ItemOrigem = { semestre: string | null; aba: string; linhas: LinhaOrigem[] }
-type Linha = { opt?: boolean; manual?: boolean; revisar?: string; legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
+type Linha = { titulacao?: string; opt?: boolean; manual?: boolean; revisar?: string; legado: boolean; moodle: boolean; semTxt: string; id: string; incluir: boolean; periodo: string; semestre: number | null; disciplina: string; docente: string; ch: string; freq: string; media: string; sit: string; calculada: boolean }
 
 /** Histórico conferido à mão pela secretaria (tabela ac_historico_manual): vale mais que qualquer geração automática. */
 export type HistoricoManual = { curso: string; arquivo: string | null; cabecalho: Record<string, any>; linhas: { periodo: string; semestre: number | null; disciplina: string; ch: string; freq: string; media: string; sit: string }[] }
@@ -121,6 +122,32 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
   return lista.sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || a.semTxt.localeCompare(b.semTxt) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 }
 
+const fmtNota = (v: string) => { const n = Number(v.replace(',', '.')); return v.trim() && Number.isFinite(n) ? (n >= 10 ? '10' : (Math.round(n * 10) / 10).toFixed(1).replace('.', ',')) : v.trim() }
+/** Pós com modelo da secretaria (TNT, MIS, LC, CP): só as disciplinas da matriz que o aluno cursou com resultado; reprovada entra desmarcada. A ordem é a do modelo. */
+export function montarLinhasPos(itens: ItemOrigem[], sigla: SiglaPos): Linha[] {
+  const M = MATRIZES_POS[sigla]
+  const porChave = new Map<string, Linha>()
+  const peso = (x: { moodle: boolean; calculada: boolean; legado: boolean; sit: string }) => (x.moodle || x.calculada ? 0 : x.legado ? 0.5 : 2) + (x.sit === 'AP' ? 3 : 0)
+  for (const it of itens) for (const l of it.linhas) {
+    const mat = acharNaMatrizPos(sigla, l.disciplina); if (!mat) continue
+    let sit = SIT(l.situacao)
+    const nota = (l.media ?? '').trim() || (l.notas ?? '').split(' · ').filter(Boolean).pop() || ''
+    // pós: o curso do Moodle não tem data de término; 100% assistido com nota vale como disciplina concluída (aprovado pela média 7,0)
+    let calc = !!l.calculada
+    if (!sit && l.moodle && nota && (/conclu/i.test(l.situacao ?? '') || Number((l.situacao ?? '').match(/(\d+)%/)?.[1] ?? 0) >= 100)) { const n = Number(nota.replace(',', '.')); if (Number.isFinite(n)) { sit = n >= 7 ? 'AP' : 'RM'; calc = true } }
+    if (sit !== 'AP' && sit !== 'RM') continue
+    if (!nota && (sit !== 'AP' || l.moodle || calc || l.legado)) continue
+    const idx = M.disciplinas.indexOf(mat)
+    const nova: Linha = { id: `${it.aba}|${l.chave}`, incluir: sit === 'AP', moodle: l.moodle, legado: !!l.legado, calculada: calc, periodo: it.semestre ?? '', semestre: idx + 1, semTxt: '',
+      disciplina: mat.nome, docente: mat.docente, titulacao: mat.titulacao, ch: String(mat.ch), freq: '', media: fmtNota(nota), sit }
+    if (sit === 'RM') nova.revisar = 'Reprovado nesta disciplina: não entra no desempenho a menos que você marque (confira se foi refeita).'
+    const antiga = porChave.get(mat.nome)
+    const pn = peso({ moodle: l.moodle, calculada: calc, legado: !!l.legado, sit }), pa = antiga ? peso({ moodle: antiga.moodle, calculada: antiga.calculada, legado: antiga.legado, sit: antiga.sit }) : -1
+    if (!antiga || pn > pa) porChave.set(mat.nome, nova)
+  }
+  return [...porChave.values()].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99))
+}
+
 /**
  * Disciplinas que o aluno está cursando agora (situação "Cursando" no Sponte atual, sem nota), só do período mais avançado.
  * Entram com a sigla CURS; disciplina que já tem resultado no histórico não é repetida. No histórico conferido à mão, a linha em branco
@@ -200,8 +227,9 @@ export function comPendentes(base: Linha[], tipo: ModeloHistorico['tipo'], ead: 
 
 export const ordenarLinhas = (ls: Linha[]) => [...ls].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99) || (a.periodo ? 0 : 1) - (b.periodo ? 0 : 1) || a.periodo.localeCompare(b.periodo) || a.disciplina.localeCompare(b.disciplina))
 
-function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean }, linhas: Linha[], rodape = '') {
+function html(tipo: ModeloHistorico['tipo'], d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean; nacDir?: string; comNac?: boolean; comNatural?: boolean; cargaCurso?: string }, linhas: Linha[], rodape = '') {
   const hoje = new Date()
+  if (tipo === 'pos') return htmlPos(d, linhas, rodape)
   if (tipo !== 'direito') return htmlTeologia(d, linhas, hoje, rodape)
   const opts = linhas.filter((l) => l.opt).sort((a, b) => (Number(b.media.replace(',', '.')) || 0) - (Number(a.media.replace(',', '.')) || 0) || a.disciplina.localeCompare(b.disciplina))
   linhas = linhas.filter((l) => !l.opt)
@@ -225,6 +253,22 @@ ${d.ativ.trim() ? `<tr><td colspan="4" class="c"><b>Atividades Complementares:</
 <table><tr><td class="sec" colspan="5">LEGENDA</td></tr><tr><td><b>RF</b> - Reprovado(a) por falta</td><td><b>RM</b> - Reprovado(a) por média</td><td><b>MAT</b> - Matriculado(a)</td><td><b>A CURSAR</b> - Disciplina a cursar</td><td><b>CURS</b> - Cursando</td></tr><tr><td><b>FS</b> - Frequência Suficiente</td><td><b>FI</b> - Frequência Insuficiente</td><td><b>AP</b> - Aprovado(a)</td><td><b>AE</b> - Aproveitamento de Estudos</td><td><b>TRANC</b> - Trancado</td></tr>
 <tr><td class="sec" colspan="5">OBSERVAÇÕES</td></tr><tr><td colspan="5"><b>Situação ENADE:</b> ${esc(d.enade)}</td></tr><tr><td colspan="5"><b>Data de Conclusão do curso:</b> ${esc(d.conclusao)}</td></tr><tr><td colspan="5"><b>Data de Colação de Grau:</b> ${esc(d.colacao)}</td></tr><tr><td colspan="5"><b>Data de Expedição do Diploma:</b> ${esc(d.expedicao)}</td></tr></table>
 <p class="t" style="margin-top:18px">JOÃO PESSOA/PB, ${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}</p>
+${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
+}
+
+export function htmlPos(d: { curso: string; nome: string; cra: string; cargaCurso?: string; mostrarMedia: boolean }, linhas: Linha[], rodape = '') {
+  const rows = linhas.map((l) => `<tr><td>${esc(l.disciplina)}</td><td class="b">${esc(l.docente)}</td><td>${esc(l.titulacao ?? '')}</td><td class="c">${l.ch ? esc(l.ch) + 'h' : ''}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td></tr>`).join('')
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Desempenho acadêmico - ${esc(d.nome)}</title><style>
+@page{size:A4 landscape;margin:8mm 12mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11px;color:#000;margin:0}
+.cab{position:relative;height:96px}.cab img{height:92px}h1{position:absolute;left:0;right:0;top:36px;font-size:12px;text-align:center;text-decoration:underline;margin:0}
+.id{display:flex;justify-content:space-between;font-size:12px;margin:6px 0 8px}.id p{margin:1px 0}
+table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:3px 6px;vertical-align:middle}th{background:#d9d9d9;font-size:11px}.c{text-align:center}.b{vertical-align:bottom}tr{page-break-inside:avoid}
+.end{font:10px Georgia,serif;color:#555;margin-top:14px;line-height:1.35}
+</style></head><body>
+<div class="cab"><img src="${location.origin}/documentos/logo-ficv-cinza.png" alt="FICV"><h1>DESEMPENHO ACADÊMICO</h1></div>
+<div class="id"><div><p><b>Nome do(a) aluno(a):</b> ${esc(d.nome)}</p><p><b>Curso:</b> ${esc(d.curso)}</p></div><div><p><b>Carga horária do curso:</b> ${esc(d.cargaCurso ?? '')}</p><p><b>Coeficiente de Rendimento (C.R.A):</b> ${esc(d.cra)}</p></div></div>
+<table><tr><th style="width:27%">Disciplina</th><th style="width:21%">Docente Responsável</th><th>Titulação/Instituição</th><th style="width:5%">C.H</th><th style="width:7%">Média Final</th></tr>${rows}</table>
+<div class="end">Rua Luzia Simões Bertolini - 50<br>Aeroclube - João Pessoa - Paraíba<br>Cep: 58.036-630<br>Fone: +55 (83) 3246-7471</div>
 ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
 }
 
@@ -260,7 +304,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
   const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
-  const gerar = (usa: boolean, e: boolean) => separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo, !(usa && manual))
+  const gerar = (usa: boolean, e: boolean) => tipo === 'pos' ? montarLinhasPos(itens, modelo.sigla!) : separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo, !(usa && manual))
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
   const [usaManual, setUsaManual] = useState(!!manual)
   const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
@@ -271,7 +315,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const [f, setF] = useState({
     curso: modelo.curso, natural: c?.cidade_natal ?? '', nome: c?.nome ?? '', nasc: brData(c?.data_nascimento), nac: 'Brasileiro(a)', rg: c?.rg ?? '', mat: c?.ra ?? '', cpf: cpfMasc(c?.cpf),
     ano: ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : '', realizado: '', forma: 'Seleção Simplificada', periodoCurso: '', emCurso: '',
-    ativ: '', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: true, nacDir: '', comNac: false, comNatural: true,
+    cargaCurso: modelo.sigla ? `${MATRIZES_POS[modelo.sigla].cargaCurso} horas` : '', ativ: '', cra: '', enade: 'Dispensado(a)', conclusao: '', colacao: '', expedicao: '', totalManual: '', mostrarMedia: true, nacDir: '', comNac: false, comNatural: true,
     ...(manual ? (() => { const k = manual.cabecalho
       // bloco IDENTIFICAÇÃO como está no docx: nome com acento, rótulo Nacionalidade e/ou Naturalidade conforme o arquivo
       const cel = (manual.cabecalho.identificacao ?? []).flat().map((t: string) => String(t))
@@ -323,7 +367,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
       }
       const doc = await emitirDocumento({
         tipo: 'historico_escolar', alunoId: c?.aluno_id ?? null, alunoNome: f.nome, curso: f.curso,
-        conteudo: { modelo: tipo, dados, ...(alteracoes.length ? { alteracoes } : {}), linhas: ls.map((l) => ({ ...(l.opt ? { optativa: true } : {}), periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
+        conteudo: { modelo: tipo, dados, ...(alteracoes.length ? { alteracoes } : {}), linhas: ls.map((l) => ({ ...(l.opt ? { optativa: true } : {}), periodo: l.periodo, semestre: l.semestre, disciplina: l.disciplina, docente: l.docente, ...(tipo === 'pos' ? { titulacao: l.titulacao ?? '' } : {}), ch: l.ch, freq: l.freq, media: f.mostrarMedia ? l.media : '', sit: l.sit })) },
       })
       const rodape = await rodapeAutenticidade(doc)
       w.document.open(); w.document.write(html(tipo, dados, ls, rodape)); w.document.close()
@@ -339,8 +383,8 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
       <div className="relative w-full max-w-5xl space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-main,var(--bg-card))] p-4 shadow-2xl sm:p-5">
         <button type="button" onClick={onFechar} aria-label="Fechar" className="absolute right-3 top-3 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/10"><X className="h-5 w-5" /></button>
         <div>
-          <h3 className="text-lg font-semibold text-[var(--text-main)]">Histórico escolar · {f.curso}</h3>
-          <p className="text-xs text-[var(--text-muted)]">{tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}Entram as disciplinas cursadas e com nota, mais as do período em curso (sigla CURS, sem nota e fora do total de horas). Confira e ajuste o que precisar antes de imprimir (inclusive média e situação): toda nota ou situação alterada aqui fica registrada com o nome de quem mudou e consta no documento emitido; o cadastro de notas do aluno não é alterado.</p>
+          <h3 className="text-lg font-semibold text-[var(--text-main)]">{tipo === 'pos' ? 'Desempenho acadêmico' : 'Histórico escolar'} · {f.curso}</h3>
+          <p className="text-xs text-[var(--text-muted)]">{tipo === 'pos' ? 'Modelo de Desempenho Acadêmico da pós (folha em paisagem). Entram as disciplinas do curso que o aluno cursou e foi aprovado; reprovadas aparecem desmarcadas. Docente, titulação e C.H. vêm do modelo da secretaria. ' : tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}{tipo !== 'pos' && 'Entram as disciplinas cursadas e com nota, mais as do período em curso (sigla CURS, sem nota e fora do total de horas). '}Confira e ajuste o que precisar antes de imprimir (inclusive média e situação): toda nota ou situação alterada aqui fica registrada com o nome de quem mudou e consta no documento emitido; o cadastro de notas do aluno não é alterado.</p>
         </div>
         {manual && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-[var(--text-main)]">
@@ -348,12 +392,18 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
             <button type="button" className="rounded-lg border border-[var(--border)] px-3 py-1 hover:bg-white/10" onClick={() => { const v = !usaManual; setUsaManual(v); refazer(v, ead) }}>{usaManual ? 'Ver o que o sistema gera' : 'Voltar ao conferido'}</button>
           </div>
         )}
+        {tipo === 'pos' ? (
+          <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
+            <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="cargaCurso" rot="Carga horária do curso" /><Inp k="curso" rot="Curso" cls="sm:col-span-3" />
+          </div>
+        ) : (
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
           <Inp k="nome" rot="Nome do aluno" cls="sm:col-span-2" /><Inp k="nasc" rot="Data de nascimento" />{tipo !== 'direito' && <Inp k="nac" rot="Nacionalidade" />}{tipo === 'direito' && f.comNac && <Inp k="nacDir" rot="Nacionalidade" />}
           <Inp k="curso" rot="Curso" cls="sm:col-span-2" />{f.comNatural && <Inp k="natural" rot="Naturalidade" />}<Inp k="rg" rot="R.G" /><Inp k="mat" rot="Nº matrícula" /><Inp k="cpf" rot="CPF" /><Inp k="ano" rot="Processo seletivo: ano/semestre" />
           <Inp k="realizado" rot="Realizado em" /><Inp k="forma" rot="Forma de ingresso" /><Inp k="periodoCurso" rot="Período de realização do curso" cls="sm:col-span-2" />
           <label className="block text-xs text-[var(--text-muted)] sm:col-span-2">Período em curso (automático pelas disciplinas "Cursando": {emCursoAuto || '—'})<input className={`${CAMPO} mt-0.5`} value={f.emCurso} placeholder={emCursoAuto} onChange={(e) => set('emCurso', e.target.value)} /></label>
         </div>
+        )}
         <div className="glass-card overflow-x-auto p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium text-[var(--text-main)]">Disciplinas ({incl.length} de {linhas.length})</p>
@@ -365,7 +415,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
             <label className="flex items-center gap-2 text-xs text-[var(--text-muted)]"><input type="checkbox" checked={f.mostrarMedia} onChange={(e) => set('mostrarMedia', e.target.checked)} />Mostrar a média (aparece no PDF)</label>
           </div>
           <div className="mb-2"><button type="button" onClick={adicionar} className="rounded-lg border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-main)] hover:bg-white/10">+ Adicionar disciplina à mão</button> <span className="text-xs text-[var(--text-muted)]">para o que não está nos dados (optativas, núcleo, trilhas). Marque o semestre e o período.</span></div>
-          {linhas.length === 0 && <p className="text-sm text-[var(--text-muted)]">Nenhuma disciplina de Direito com situação (aprovado, reprovado ou cursando) para listar.</p>}
+          {linhas.length === 0 && <p className="text-sm text-[var(--text-muted)]">Nenhuma disciplina do curso com resultado para listar.</p>}
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="w-8"></th><th className="pr-2">Período</th><th className="pr-2">Sem.</th><th className="pr-2">Disciplina / docente</th><th className="pr-2">C.H.</th><th className="pr-2">Média</th><th>Sit.</th></tr></thead>
             <tbody>
@@ -375,7 +425,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
                   <td className="pr-2"><input className={`${CAMPO} !w-20`} value={l.periodo} onChange={(e) => edit(l.id, 'periodo', e.target.value)} /></td>
                   <td className="pr-2 pt-2 text-xs text-[var(--text-muted)]">{l.manual ? <input className={`${CAMPO} !w-12`} value={l.semestre ?? ''} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || null; setLinhas((ls) => ls.map((x) => (x.id === l.id ? { ...x, semestre: n, semTxt: n ? `${n}° Semestre` : '' } : x))) }} /> : l.semestre ? `${l.semestre}°` : '—'}</td>
                   <td className="pr-2">{l.manual ? <input className={CAMPO} placeholder="Disciplina" value={l.disciplina} onChange={(e) => edit(l.id, 'disciplina', e.target.value.toUpperCase())} /> : <p className="text-[var(--text-main)]">{l.disciplina}{l.opt && <span className="ml-1 rounded bg-sky-500/20 px-1 text-[11px] text-sky-600">optativas e seminários</span>}{l.revisar && <span title={l.revisar} className="ml-1 cursor-help rounded bg-amber-500/20 px-1 text-[11px] text-amber-600">⚠ revisar</span>}{l.calculada && <span className="ml-1 text-[11px] text-[var(--text-muted)]">· situação calculada</span>}</p>}
-                    <input className={`${CAMPO} mt-1`} placeholder="Docente" value={l.docente} onChange={(e) => edit(l.id, 'docente', e.target.value)} /></td>
+                    <input className={`${CAMPO} mt-1`} placeholder="Docente" value={l.docente} onChange={(e) => edit(l.id, 'docente', e.target.value)} />{tipo === 'pos' && <textarea rows={2} className={`${CAMPO} mt-1`} placeholder="Titulação/Instituição" value={l.titulacao ?? ''} onChange={(e) => edit(l.id, 'titulacao', e.target.value)} />}</td>
                   <td className="pr-2"><input className={`${CAMPO} !w-16`} value={l.ch} onChange={(e) => edit(l.id, 'ch', e.target.value)} /></td>
                   <td className="pr-2 pt-2 text-[var(--text-main)]"><input className={`${CAMPO} !w-16`} value={l.media} placeholder="—" onChange={(e) => edit(l.id, 'media', e.target.value)} /></td>
                   <td className="pt-2 font-medium text-[var(--text-main)]"><select className={`${CAMPO} !w-auto`} value={l.sit} onChange={(e) => edit(l.id, 'sit', e.target.value)}>{!['AP', 'RM', 'AE', 'CURS', 'A CURSAR'].includes(l.sit) && <option value={l.sit}>{l.sit || '—'}</option>}<option value="AP">AP</option><option value="RM">RM</option><option value="AE">AE</option><option value="CURS">CURS</option><option value="A CURSAR">A CURSAR</option></select></td>
@@ -384,12 +434,18 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
             </tbody>
           </table>
         </div>
+        {tipo === 'pos' ? (
+          <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
+            <label className="block text-xs text-[var(--text-muted)]">C.R.A (automático: {craAuto || '—'}, média ponderada pela C.H.)<input className={`${CAMPO} mt-0.5`} value={f.cra} placeholder={craAuto} onChange={(e) => set('cra', e.target.value)} /></label>
+          </div>
+        ) : (
         <div className="glass-card grid gap-3 p-4 sm:grid-cols-4">
           <Inp k="ativ" rot="Atividades complementares (h, se houver)" />
           <label className="block text-xs text-[var(--text-muted)]">Total de horas-aula (soma automática: {totalAuto})<input className={`${CAMPO} mt-0.5`} value={f.totalManual} placeholder={totalAuto} onChange={(e) => set('totalManual', e.target.value)} /></label>
           <label className="block text-xs text-[var(--text-muted)]">C.R.A (automático: {craAuto || '—'}, média ponderada pela C.H.)<input className={`${CAMPO} mt-0.5`} value={f.cra} placeholder={craAuto} onChange={(e) => set('cra', e.target.value)} /></label><Inp k="enade" rot="Situação ENADE" />
           <Inp k="conclusao" rot="Data de conclusão do curso" /><Inp k="colacao" rot="Data de colação de grau" /><Inp k="expedicao" rot="Data de expedição do diploma" />
         </div>
+        )}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onFechar} className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-main)]">Fechar</button>
           <button type="button" onClick={imprimir} disabled={!incl.length} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Printer className="h-4 w-4" />Imprimir / salvar PDF</button>

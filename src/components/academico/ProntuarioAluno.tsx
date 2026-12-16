@@ -555,7 +555,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
       {modelos.size > 0 && (
         <div className="flex flex-wrap justify-end gap-2">
           {[...modelos].map(([k, g]) => (
-            <button key={k} type="button" onClick={() => setModeloAberto(k)} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-white/5 px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/10"><GraduationCap className="h-4 w-4" />Gerar histórico escolar · {g.modelo.curso}</button>
+            <button key={k} type="button" onClick={() => setModeloAberto(k)} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-white/5 px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/10"><GraduationCap className="h-4 w-4" />{g.modelo.tipo === 'pos' ? 'Gerar desempenho acadêmico' : 'Gerar histórico escolar'} · {g.modelo.curso}</button>
           ))}
         </div>
       )}
