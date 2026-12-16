@@ -66,7 +66,7 @@ export const MATRIZES_POS: Record<SiglaPos, MatrizPos> = {
   ] },
 }
 
-const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/^\s*(\d{4}\.\d\s*-\s*)?(\d{1,2}\s+)?/, '').replace(/[^a-z0-9]+/g, ' ').trim()
+export const normNomePos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/^\s*(\d{4}\.\d\s*-\s*)?(\d{1,2}\s+)?/, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
 /** Sigla do modelo a partir do curso como o prontuário o chama ("Pós · TNT", "Pós · MU" = Missiologia Urbana, "Pós · LC", "Pós · CP"). */
 export function siglaPosDoCurso(curso: string): SiglaPos | null {
@@ -76,6 +76,15 @@ export function siglaPosDoCurso(curso: string): SiglaPos | null {
 }
 
 export function acharNaMatrizPos(sigla: SiglaPos, nome: string): DiscPos | null {
-  const n = norm(nome); if (!n) return null
-  return MATRIZES_POS[sigla].disciplinas.find((x) => norm(x.nome) === n || (x.casa ?? []).includes(n)) ?? null
+  const n = normNomePos(nome); if (!n) return null
+  return MATRIZES_POS[sigla].disciplinas.find((x) => normNomePos(x.nome) === n || (x.casa ?? []).includes(n)) ?? null
+}
+
+const NOMES_POS_GERAL: Record<string, string> = { ECC: 'Educação Cristã Clássica', GE: 'Gestão Escolar', HC: 'História do Cristianismo', PSIT: 'Psicoteologia', PSIP: 'Psicopedagogia', TS: 'Teologia Sistemática', FP: 'Formação Política e Atuação Pública' }
+const ALIAS_SIGLA: Record<string, string> = { PSICOTEO: 'PSIT', PSICOPEDAG: 'PSIP', GESC: 'GE' }
+/** Pós sem modelo próprio da secretaria: usam o mesmo layout (Desempenho Acadêmico), com as disciplinas do próprio aluno. Devolve a chave do grupo e o nome do curso. */
+export function posGenerica(curso: string): { chave: string; curso: string } | null {
+  const m = (curso ?? '').match(/^Pós · (\w+)$/i); if (!m) return null
+  const raw = m[1].toUpperCase(); const sigla = ALIAS_SIGLA[raw] ?? raw
+  return { chave: `pos-${sigla}`, curso: NOMES_POS_GERAL[sigla] ? `Pós-Graduação em ${NOMES_POS_GERAL[sigla]}` : `Pós-Graduação (${sigla})` }
 }

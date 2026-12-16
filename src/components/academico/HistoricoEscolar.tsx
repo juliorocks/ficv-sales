@@ -9,7 +9,8 @@ import { withTimeout } from '@/utils/withTimeout'
 import { showError } from '@/utils/toast'
 import { emitirDocumento, rodapeAutenticidade } from '@/utils/documentoAutentico'
 import { CAMPO } from '../cpa/cpaUi'
-import { MATRIZES_POS, acharNaMatrizPos, type SiglaPos } from '@/utils/historicoPos'
+import { MATRIZES_POS, acharNaMatrizPos, normNomePos, type SiglaPos } from '@/utils/historicoPos'
+import { ordemAba } from '@/utils/cursoNome'
 import { acharNaMatriz, ehOptativa, MATRIZ_DIREITO, MATRIZ_TEOLOGIA } from '@/utils/historicoDireito'
 
 export type ModeloHistorico = { tipo: 'direito' | 'teologia' | 'generico' | 'pos'; curso: string; sigla?: SiglaPos }
@@ -124,12 +125,15 @@ export function montarLinhas(itens: ItemOrigem[], tipo: ModeloHistorico['tipo'],
 
 const fmtNota = (v: string) => { const n = Number(v.replace(',', '.')); return v.trim() && Number.isFinite(n) ? (n >= 10 ? '10' : (Math.round(n * 10) / 10).toFixed(1).replace('.', ',')) : v.trim() }
 /** Pós com modelo da secretaria (TNT, MIS, LC, CP): só as disciplinas da matriz que o aluno cursou com resultado; reprovada entra desmarcada. A ordem é a do modelo. */
-export function montarLinhasPos(itens: ItemOrigem[], sigla: SiglaPos): Linha[] {
-  const M = MATRIZES_POS[sigla]
+export function montarLinhasPos(itens: ItemOrigem[], sigla?: SiglaPos): Linha[] {
+  const M = sigla ? MATRIZES_POS[sigla] : null
+  const bonito = (t: string) => { const x = t.replace(/^\s*(\d{4}\.\d\s*-\s*)?\d{1,2}\s+/, '').trim(); return x === x.toUpperCase() ? x.toLowerCase().replace(/(^|[\s(-])(\S)/g, (_, a, c) => a + c.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E|Em|Para|Com|Ao|Aos|À|A|O|Na|No|Um|Uma)\b(?!$)/g, (w) => w.toLowerCase()).replace(/^./, (c) => c.toUpperCase()) : x }
   const porChave = new Map<string, Linha>()
   const peso = (x: { moodle: boolean; calculada: boolean; legado: boolean; sit: string }) => (x.moodle || x.calculada ? 0 : x.legado ? 0.5 : 2) + (x.sit === 'AP' ? 3 : 0)
   for (const it of itens) for (const l of it.linhas) {
-    const mat = acharNaMatrizPos(sigla, l.disciplina); if (!mat) continue
+    if (!sigla && /^\s*(\d+\s+)?introdu[cç][aã]o ao ead/i.test(l.disciplina.replace(/^\d{4}\.\d\s*-\s*/, ''))) continue
+    const mat = sigla ? acharNaMatrizPos(sigla, l.disciplina) : { nome: bonito(l.disciplina), docente: '', titulacao: '', ch: 0 }; if (!mat) continue
+    const chave = sigla ? mat.nome : normNomePos(l.disciplina)
     let sit = SIT(l.situacao)
     const nota = (l.media ?? '').trim() || (l.notas ?? '').split(' · ').filter(Boolean).pop() || ''
     // pós: o curso do Moodle não tem data de término; 100% assistido com nota vale como disciplina concluída (aprovado pela média 7,0)
@@ -137,15 +141,15 @@ export function montarLinhasPos(itens: ItemOrigem[], sigla: SiglaPos): Linha[] {
     if (!sit && l.moodle && nota && (/conclu/i.test(l.situacao ?? '') || Number((l.situacao ?? '').match(/(\d+)%/)?.[1] ?? 0) >= 100)) { const n = Number(nota.replace(',', '.')); if (Number.isFinite(n)) { sit = n >= 7 ? 'AP' : 'RM'; calc = true } }
     if (sit !== 'AP' && sit !== 'RM') continue
     if (!nota && (sit !== 'AP' || l.moodle || calc || l.legado)) continue
-    const idx = M.disciplinas.indexOf(mat)
+    const idx = M ? M.disciplinas.indexOf(mat as any) : (ordemAba(it.aba) * 100 + (Number((l.disciplina.match(/^(?:\d{4}\.\d\s*-\s*)?(\d{1,2})\s/) ?? [])[1]) || 50))
     const nova: Linha = { id: `${it.aba}|${l.chave}`, incluir: sit === 'AP', moodle: l.moodle, legado: !!l.legado, calculada: calc, periodo: it.semestre ?? '', semestre: idx + 1, semTxt: '',
-      disciplina: mat.nome, docente: mat.docente, titulacao: mat.titulacao, ch: String(mat.ch), freq: '', media: fmtNota(nota), sit }
+      disciplina: mat.nome, docente: mat.docente, titulacao: mat.titulacao, ch: mat.ch ? String(mat.ch) : '', freq: '', media: fmtNota(nota), sit }
     if (sit === 'RM') nova.revisar = 'Reprovado nesta disciplina: não entra no desempenho a menos que você marque (confira se foi refeita).'
-    const antiga = porChave.get(mat.nome)
+    const antiga = porChave.get(chave)
     const pn = peso({ moodle: l.moodle, calculada: calc, legado: !!l.legado, sit }), pa = antiga ? peso({ moodle: antiga.moodle, calculada: antiga.calculada, legado: antiga.legado, sit: antiga.sit }) : -1
-    if (!antiga || pn > pa) porChave.set(mat.nome, nova)
+    if (!antiga || pn > pa) porChave.set(chave, nova)
   }
-  return [...porChave.values()].sort((a, b) => (a.semestre ?? 99) - (b.semestre ?? 99))
+  return [...porChave.values()].sort((a, b) => (a.semestre ?? 9999) - (b.semestre ?? 9999) || a.disciplina.localeCompare(b.disciplina))
 }
 
 /**
@@ -304,7 +308,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
   const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
-  const gerar = (usa: boolean, e: boolean) => tipo === 'pos' ? montarLinhasPos(itens, modelo.sigla!) : separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo, !(usa && manual))
+  const gerar = (usa: boolean, e: boolean) => tipo === 'pos' ? montarLinhasPos(itens, modelo.sigla) : separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo, !(usa && manual))
   const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
   const [usaManual, setUsaManual] = useState(!!manual)
   const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
@@ -384,7 +388,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
         <button type="button" onClick={onFechar} aria-label="Fechar" className="absolute right-3 top-3 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-white/10"><X className="h-5 w-5" /></button>
         <div>
           <h3 className="text-lg font-semibold text-[var(--text-main)]">{tipo === 'pos' ? 'Desempenho acadêmico' : 'Histórico escolar'} · {f.curso}</h3>
-          <p className="text-xs text-[var(--text-muted)]">{tipo === 'pos' ? 'Modelo de Desempenho Acadêmico da pós (folha em paisagem). Entram as disciplinas do curso que o aluno cursou e foi aprovado; reprovadas aparecem desmarcadas. Docente, titulação e C.H. vêm do modelo da secretaria. ' : tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}{tipo !== 'pos' && 'Entram as disciplinas cursadas e com nota, mais as do período em curso (sigla CURS, sem nota e fora do total de horas). '}Confira e ajuste o que precisar antes de imprimir (inclusive média e situação): toda nota ou situação alterada aqui fica registrada com o nome de quem mudou e consta no documento emitido; o cadastro de notas do aluno não é alterado.</p>
+          <p className="text-xs text-[var(--text-muted)]">{tipo === 'pos' ? 'Modelo de Desempenho Acadêmico da pós (folha em paisagem). Entram as disciplinas do curso que o aluno cursou e foi aprovado; reprovadas aparecem desmarcadas. ' + (modelo.sigla ? 'Docente, titulação e C.H. vêm do modelo da secretaria. ' : 'Este curso não tem grade própria da secretaria: as disciplinas são as do aluno; preencha docente, titulação, C.H. e a carga horária do curso. ') : tipo === 'direito' ? 'Modelo de Direito da secretaria. ' : tipo === 'teologia' ? 'Modelo de Teologia da secretaria. ' : 'Layout do modelo de Teologia, com os dados do próprio aluno (C.H. e docente a preencher). '}{tipo !== 'pos' && 'Entram as disciplinas cursadas e com nota, mais as do período em curso (sigla CURS, sem nota e fora do total de horas). '}Confira e ajuste o que precisar antes de imprimir (inclusive média e situação): toda nota ou situação alterada aqui fica registrada com o nome de quem mudou e consta no documento emitido; o cadastro de notas do aluno não é alterado.</p>
         </div>
         {manual && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-[var(--text-main)]">

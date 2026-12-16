@@ -2,7 +2,7 @@
 import { parteNome } from '@/utils/cursoNome'
 import type { ItemAgr } from './CursosEmAbas'
 import type { HistoricoManual, ItemOrigem, LinhaOrigem, ModeloHistorico } from './HistoricoEscolar'
-import { MATRIZES_POS, siglaPosDoCurso } from '@/utils/historicoPos'
+import { MATRIZES_POS, posGenerica, siglaPosDoCurso } from '@/utils/historicoPos'
 
 export const semAcento = (t: string) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^\s*\d+\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim()
 /** Sponte guarda 0–100 em parte dos lançamentos e o Moodle 0–10: tudo aparece de 0 a 10 (mesma regra do Portal: acima de 10 divide por 10). */
@@ -91,9 +91,10 @@ export function modelosDeHistorico(itens: ItemAgr<TurmaNota>[], legadoModelos: {
   const modelos = new Map<string, { modelo: ModeloHistorico; itens: ItemOrigem[] }>()
   for (const i of itens) {
     const sigla = siglaPosDoCurso(i.curso)
-    const tipo = sigla ? 'pos' : /direito|djireito/i.test(i.curso) ? 'direito' : /teologia|\bteo\b/i.test(i.curso) ? 'teologia' : 'generico'
-    const chave = sigla ? `pos-${sigla}` : tipo === 'generico' ? i.curso.toLowerCase() : tipo
-    const curso = sigla ? MATRIZES_POS[sigla].curso : tipo === 'direito' ? 'Bacharelado em Direito' : tipo === 'teologia' ? 'Bacharelado em Teologia' : i.curso
+    const pg = sigla ? null : posGenerica(i.curso)
+    const tipo = sigla || pg ? 'pos' : /direito|djireito/i.test(i.curso) ? 'direito' : /teologia|\bteo\b/i.test(i.curso) ? 'teologia' : 'generico'
+    const chave = sigla ? `pos-${sigla}` : pg ? pg.chave : tipo === 'generico' ? i.curso.toLowerCase() : tipo
+    const curso = sigla ? MATRIZES_POS[sigla].curso : pg ? pg.curso : tipo === 'direito' ? 'Bacharelado em Direito' : tipo === 'teologia' ? 'Bacharelado em Teologia' : i.curso
     const g = modelos.get(chave) ?? { modelo: { tipo, curso, ...(sigla ? { sigla } : {}) } as ModeloHistorico, itens: [] }
     g.itens.push({ semestre: i.semestre ?? periodoDoNome(i.dado.turma), aba: i.aba, linhas: i.dado.linhas }); modelos.set(chave, g)
   }
