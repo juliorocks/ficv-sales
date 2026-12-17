@@ -55,11 +55,19 @@ export function RematriculaCard({ estado, cfg, onFinanceiro, onChamado }: { esta
 
 function Texto({ estado, cfg }: { estado: Estado; cfg: Cfg }) {
   return (
-    <p className="text-sm text-[var(--text-main)] mt-1">
-      {estado === 'liberada'
-        ? `Sua rematrícula para ${cfg.semestre} está liberada. Faça agora para garantir a sua vaga.`
-        : 'Você tem pendências financeiras, por isso a rematrícula ainda não está liberada. Regularize no Financeiro. Em caso de dúvida, abra um chamado com a Secretaria.'}
-    </p>
+    <>
+      <p className="text-sm text-[var(--text-main)] mt-1">
+        {estado === 'liberada'
+          ? `Sua rematrícula para ${cfg.semestre} está liberada. Faça agora para garantir a sua vaga.`
+          : 'Você tem pendências financeiras, por isso a rematrícula ainda não está liberada. Regularize no Financeiro. Em caso de dúvida, abra um chamado com a Secretaria.'}
+      </p>
+      {estado === 'liberada' && (
+        <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs font-medium text-[var(--text-main)]">
+          <AlertCircle className="w-4 h-4 shrink-0 text-amber-500 mt-px" />
+          <span><b>Atenção:</b> a página de rematrícula é pessoal e intransferível. Não compartilhe o link nem acesse em nome de outra pessoa.</span>
+        </p>
+      )}
+    </>
   )
 }
 
