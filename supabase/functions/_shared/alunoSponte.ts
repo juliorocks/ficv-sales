@@ -8,6 +8,7 @@ const n = (v?: string) => (v && v.trim() !== "" ? v.trim() : null);
 // Financeiro no Portal do Aluno / Tutor Virtual: só parcelas com vencimento a partir desta data
 // (decisão do usuário 28/09/2026 — o histórico anterior do Sponte não é mostrado nem cobrado).
 export const FINANCEIRO_DESDE = "2026-02-01";
+export const REMATRICULA_DESDE = "2025-01-01";
 const noPeriodo = (vencimento: string | null) => !vencimento || vencimento >= FINANCEIRO_DESDE;
 
 // O Sponte cria um "curso" por ciclo de entrada: "Bacharelado Em Teologia - Ead (Teologia Ead 2026.1)",
@@ -83,16 +84,21 @@ export async function alunoOverview(A: number) {
     // caso Claudia Mews Ebert): a dívida virou uma parcela de "Acordo Financeiro" e as originais ficam
     // Renegociada, sem pagamento. Filtra aqui, na camada compartilhada
     // (Portal E Tutor Virtual), pra nunca mostrar cobrança de uma matrícula que não existe mais.
-    const parcelas = records(xp, "wsParcela").filter((r) => r.ContaReceberID && r.ContaReceberID !== "0" && !/cancelad|renegoci/i.test(r.SituacaoParcela ?? "")).map((r) => ({
+    const todas = records(xp, "wsParcela").filter((r) => r.ContaReceberID && r.ContaReceberID !== "0" && !/cancelad|renegoci/i.test(r.SituacaoParcela ?? "")).map((r) => ({
         conta_receber_id: Number(r.ContaReceberID), numero_parcela: Number(r.NumeroParcela) || 0,
         vencimento: brDate(r.Vencimento), valor: brNum(r.ValorParcela), valor_pago: brNum(r.ValorPago) || null,
         data_pagamento: brDate(r.DataPagamento), situacao: n(r.SituacaoParcela), forma: n(r.FormaCobranca),
         categoria: n(r.Categoria), bolsa: n(r.BolsaAssociada),
-    })).filter((p) => noPeriodo(p.vencimento)).sort((x, y) => String(x.vencimento).localeCompare(String(y.vencimento)));
-    await aplicarBaixasExternas(parcelas);
+    }));
+    await aplicarBaixasExternas(todas);
+    const parcelas = todas.filter((p) => noPeriodo(p.vencimento)).sort((x, y) => String(x.vencimento).localeCompare(String(y.vencimento)));
     const contratoRelevante = matriculas.find((m) => /vigente/i.test(m.situacao ?? "")) ?? matriculas[0];
     const ra = raValido(a.RA) ?? raDoContrato(contratoRelevante?.numero_contrato);
     const parcelasVisiveis = parcelas.filter((p) => !parcelaDeContratoCancelado(p, matriculas));
+    // Rematrícula (2026-12-17): adimplência olha desde 2025, além da janela mostrada no Portal.
+    const hojeIso = new Date().toISOString().slice(0, 10);
+    const rematriculaPendencias = todas.filter((p) => p.vencimento && p.vencimento >= REMATRICULA_DESDE && p.vencimento < hojeIso
+        && !/quit|pag|baix/i.test(p.situacao ?? "") && !p.data_pagamento && !parcelaDeContratoCancelado(p, matriculas)).length;
     return {
         raw: a,
         aluno: {
@@ -101,6 +107,7 @@ export async function alunoOverview(A: number) {
             // Declaração de Matrícula (01/10): precisa da data de nascimento, que mais nada do
             // portal usava até agora.
             data_nascimento: brDate(a.DataNascimento),
+            rematricula_pendencias: rematriculaPendencias,
         },
         matriculas, parcelas: parcelasVisiveis,
     };

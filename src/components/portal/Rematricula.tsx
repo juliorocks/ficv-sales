@@ -5,7 +5,7 @@ import { AlertCircle, GraduationCap, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { withTimeout } from '../../utils/withTimeout'
 
-type Cfg = { ativa: boolean; semestre: string; link: string; popup_desde: string }
+type Cfg = { ativa: boolean; semestre: string; link: string; popup_desde: string; somente_teste: boolean; teste_ras: string[]; teste_estado: Estado | null }
 type Mat = { curso: string | null; turma: string | null; situacao: string | null }
 type Parc = { vencimento: string | null; situacao: string | null; data_pagamento: string | null }
 export type Estado = 'liberada' | 'inadimplente'
@@ -18,19 +18,23 @@ export function useRematriculaConfig() {
   return useQuery<Cfg | null>({
     queryKey: ['portal-rematricula-cfg'], staleTime: 10 * 60_000, retry: 0,
     queryFn: async () => {
-      const { data } = await withTimeout(supabase.from('portal_rematricula').select('ativa,semestre,link,popup_desde').eq('id', 1).maybeSingle(), 15000, 'rematricula')
+      const { data } = await withTimeout(supabase.from('portal_rematricula').select('ativa,semestre,link,popup_desde,somente_teste,teste_ras,teste_estado').eq('id', 1).maybeSingle(), 15000, 'rematricula')
       return (data as Cfg | null) ?? null
     },
   })
 }
 
 /** Só graduação com matrícula vigente e sem matrícula já feita no semestre da rematrícula. Adimplente = nenhuma parcela vencida em aberto. */
-export function estadoRematricula(cfg: Cfg | null | undefined, matriculas: Mat[], parcelas: Parc[]): Estado | null {
+export function estadoRematricula(cfg: Cfg | null | undefined, matriculas: Mat[], parcelas: Parc[], aluno?: { ra?: string | null; rematricula_pendencias?: number }): Estado | null {
   if (!cfg?.ativa) return null
+  const teste = !!aluno?.ra && (cfg.teste_ras ?? []).includes(aluno.ra)
+  if (cfg.somente_teste && !teste) return null
   const grad = matriculas.filter((m) => !/p[óo]s/i.test(`${m.curso ?? ''} ${m.turma ?? ''}`))
   if (!grad.some((m) => VIGENTE.test(m.situacao ?? ''))) return null
   const jaFez = grad.some((m) => (m.turma ?? '').includes(cfg.semestre) && !/cancel|rescind|encerr/i.test(m.situacao ?? ''))
-  if (jaFez) return null
+  if (jaFez && !teste) return null
+  if (teste && cfg.teste_estado) return cfg.teste_estado
+  if (aluno?.rematricula_pendencias != null) return aluno.rematricula_pendencias > 0 ? 'inadimplente' : 'liberada'
   const t = hoje()
   return parcelas.some((p) => !paga(p) && p.vencimento && p.vencimento < t) ? 'inadimplente' : 'liberada'
 }
@@ -79,7 +83,7 @@ let abriuNestaPagina = false
 /** Popup ao entrar no Portal: reaparece a cada carregamento até a rematrícula constar. */
 export function RematriculaPopup({ estado, cfg, onFinanceiro, onChamado }: { estado: Estado | null; cfg: Cfg | null | undefined; onFinanceiro: () => void; onChamado: () => void }) {
   const [aberto, setAberto] = useState(() => !abriuNestaPagina)
-  if (!estado || !cfg || !aberto || hoje() < cfg.popup_desde) return null
+  if (!estado || !cfg || !aberto || (hoje() < cfg.popup_desde && !cfg.somente_teste)) return null
   const fechar = () => { abriuNestaPagina = true; setAberto(false) }
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={fechar}>

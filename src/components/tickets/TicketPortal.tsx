@@ -451,7 +451,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   const docsPend = useDocs('aluno')
   const rematCfg = useRematriculaConfig()
   const ovw = useOverview()
-  const estadoRem = estadoRematricula(rematCfg.data, ovw.data?.matriculas ?? [], ovw.data?.parcelas ?? [])
+  const estadoRem = estadoRematricula(rematCfg.data, ovw.data?.matriculas ?? [], ovw.data?.parcelas ?? [], ovw.data?.aluno)
   const irPara = (t: PortalTab) => { if (t === 'estudos') { navigate('/ava'); return } setNotasFoco(null); setTab(t); window.scrollTo({ top: 0 }) }
   const [showNew, setShowNew] = useState(false)
   const [subChamados, setSubChamados] = useState<'chamados' | 'documentos'>('chamados')

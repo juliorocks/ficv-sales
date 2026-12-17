@@ -44,6 +44,7 @@ export interface Overview {
     nome: string; ra: string | null; email: string | null; celular: string | null; situacao: string | null; turma_atual: string | null; inadimplente: boolean
     // Declaração de Matrícula (01/10)
     data_nascimento: string | null; cpf: string | null
+    rematricula_pendencias?: number
   }
   matriculas: Matricula[]
   parcelas: Parcela[]
@@ -237,7 +238,7 @@ export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'ch
   const capas = useQuery<Record<string, string>>({ queryKey: ['portal-capas'], enabled: !readOnly, staleTime: 30 * 60_000, retry: 0, queryFn: async () => (await avaCall<{ capas?: Record<string, string> }>('capas')).capas ?? {} })
   if (!q.data) return <LoadState isLoading={q.isLoading} error={q.error} refetch={q.refetch} />
   const { aluno, matriculas, parcelas } = q.data
-  const estadoRem = readOnly ? null : estadoRematricula(rematCfg.data, matriculas, parcelas)
+  const estadoRem = readOnly ? null : estadoRematricula(rematCfg.data, matriculas, parcelas, aluno)
   const proxima = parcelas.find((p) => !isPaid(p))
   const atrasadas = parcelas.filter(isLate)
   const cursos = agruparCursos(matriculas)
