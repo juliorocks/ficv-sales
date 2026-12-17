@@ -25,6 +25,8 @@ const TINTA = "#13161D"
 // avaliação oficial pendente; sem opção de "não mostrar mais". Quem já respondeu qualquer parte não é
 // mais interrompido: o que faltar fica no link /avaliacao e no banner do Portal
 let abriuNestaPagina = false
+// desligado na época da rematrícula (2026-12-17): o popup da rematrícula ocupa a entrada do Portal. Voltar a true depois.
+const POPUP_AUTOMATICO = false
 
 function textoAvaliacao(geral: boolean, disciplinas: number): string {
     const disc = `${disciplinas} ${disciplinas === 1 ? "disciplina" : "disciplinas"} deste semestre`
@@ -62,7 +64,7 @@ export function CpaPortalCard() {
     useEffect(() => {
         if (!data || !pendentes.length || abriuSozinho) return
         if (veioDoLink) { setFila(pendentes); setAbriuSozinho(true) }
-        else if (data.oficial && !abriuNestaPagina && !itens.some((i) => i.respondida)) { abriuNestaPagina = true; setFila(pendentes); setAbriuSozinho(true) }
+        else if (POPUP_AUTOMATICO && data.oficial && !abriuNestaPagina && !itens.some((i) => i.respondida)) { abriuNestaPagina = true; setFila(pendentes); setAbriuSozinho(true) }
     }, [veioDoLink, abriuSozinho, data, pendentes.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!itens.length) {
