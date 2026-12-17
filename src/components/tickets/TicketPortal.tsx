@@ -19,6 +19,7 @@ import { PortalShell, type PortalTab } from '../portal/PortalShell'
 import { DocsLista, useDocs } from '../documentos/DocsAluno'
 import { avaCall } from '../ava/avaApi'
 import { useNavigate } from 'react-router-dom'
+import { RematriculaPopup, estadoRematricula, useRematriculaConfig } from '../portal/Rematricula'
 import { AlunoInicio, AlunoFinanceiro, AlunoNotas, AlunoDeclaracao, useOverview, type NotasFoco } from './AlunoPainel'
 import { showSuccess, showError } from '../../utils/toast'
 import {
@@ -448,6 +449,9 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   const navigate = useNavigate()
   const ava = useQuery({ queryKey: ['ava-acesso-portal', alunoId], queryFn: () => avaCall<{ liberado: boolean }>('acesso'), staleTime: 300_000, retry: 0 })
   const docsPend = useDocs('aluno')
+  const rematCfg = useRematriculaConfig()
+  const ovw = useOverview()
+  const estadoRem = estadoRematricula(rematCfg.data, ovw.data?.matriculas ?? [], ovw.data?.parcelas ?? [])
   const irPara = (t: PortalTab) => { if (t === 'estudos') { navigate('/ava'); return } setNotasFoco(null); setTab(t); window.scrollTo({ top: 0 }) }
   const [showNew, setShowNew] = useState(false)
   const [subChamados, setSubChamados] = useState<'chamados' | 'documentos'>('chamados')
@@ -504,6 +508,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   return (
     <PortalShell tab={tab as PortalTab} onTab={irPara} aguardando={aguardando} docsPendentes={docsPend.data?.pendentes.length ?? 0} mostrarEstudos={!!ava.data?.liberado} onRefresh={refreshAll} refreshing={refreshing} onLogout={onLogout}>
       {tab === 'inicio' && !appInstalado && <InstallAppBanner />}
+      <RematriculaPopup estado={estadoRem} cfg={rematCfg.data} onFinanceiro={() => irPara('financeiro')} onChamado={() => { setTab('chamados'); setShowNew(true); window.scrollTo({ top: 0 }) }} />
 
       {tab !== 'chamados' && (
         <div className="p-4 sm:p-6 pb-28 sm:pb-6 max-w-5xl mx-auto">

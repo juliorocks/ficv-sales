@@ -16,6 +16,7 @@ import { supabase } from '../../lib/supabase'
 import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet, X } from 'lucide-react'
 import { showError, showSuccess } from '../../utils/toast'
 import { PortalDestaques } from '../portal/PortalDestaques'
+import { RematriculaCard, estadoRematricula, useRematriculaConfig } from '../portal/Rematricula'
 import { avaCall } from '../ava/avaApi'
 import { chavesDoCursoSponte } from '../../utils/cursoNome'
 import QRCode from 'qrcode'
@@ -232,9 +233,11 @@ export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'ch
   const { readOnly } = useContext(Ctx)
   const q = useOverview()
   const foto = useFoto()
+  const rematCfg = useRematriculaConfig()
   const capas = useQuery<Record<string, string>>({ queryKey: ['portal-capas'], enabled: !readOnly, staleTime: 30 * 60_000, retry: 0, queryFn: async () => (await avaCall<{ capas?: Record<string, string> }>('capas')).capas ?? {} })
   if (!q.data) return <LoadState isLoading={q.isLoading} error={q.error} refetch={q.refetch} />
   const { aluno, matriculas, parcelas } = q.data
+  const estadoRem = readOnly ? null : estadoRematricula(rematCfg.data, matriculas, parcelas)
   const proxima = parcelas.find((p) => !isPaid(p))
   const atrasadas = parcelas.filter(isLate)
   const cursos = agruparCursos(matriculas)
@@ -269,6 +272,7 @@ export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'ch
       {/* Destaques no topo: Avaliação da CPA (só com o Portal ligado) e os banners do admin. Fora na visão de staff. */}
       {!readOnly && <PortalDestaques />}
 
+      {estadoRem && rematCfg.data && <RematriculaCard estado={estadoRem} cfg={rematCfg.data} onFinanceiro={() => onGo('financeiro')} onChamado={() => onGo('chamados')} />}
       {!readOnly && <AvisoDocumentos onGo={() => onGo('documentos')} />}
       {!readOnly && <AvisoMensalidade parcelas={parcelas} onGo={() => onGo('financeiro')} />}
 
