@@ -9,7 +9,7 @@ const CHAVE = 'ficv_portal_tema'
 const TITULOS: Partial<Record<PortalTab, [string, string]>> = {
   financeiro: ['Financeiro', 'Parcelas, pagamentos e boletos.'],
   notas: ['Notas', 'Suas notas, médias e faltas por período.'],
-  chamados: ['Chamados', 'Abra solicitações e acompanhe o atendimento.'],
+  chamados: ['Atendimento', 'Abra solicitações e acompanhe o atendimento.'],
   cadastro: ['Cadastro', 'Seus dados e contratos de matrícula.'],
   documentos: ['Documentos', 'Envie seus documentos e acompanhe o que a secretaria já conferiu.'],
 }
@@ -43,7 +43,7 @@ export function PortalShell({ tab, onTab, aguardando = 0, docsPendentes = 0, mos
     { id: 'inicio', label: 'Início', icon: Home },
     { id: 'financeiro', label: 'Financeiro', icon: Wallet },
     { id: 'notas', label: 'Notas', icon: BookOpen },
-    { id: 'chamados', label: 'Chamados', icon: TicketIcon, badge: aguardando },
+    { id: 'chamados', label: 'Atendimento', icon: TicketIcon, badge: aguardando },
     { id: 'documentos', label: 'Documentos', icon: FolderOpen, badge: docsPendentes },
         ...(mostrarEstudos ? [{ id: 'estudos', label: 'AVA', icon: GraduationCap, badge: 0 }] : []),
   ] as { id: PortalTab; label: string; icon: typeof Home; badge?: number }[]

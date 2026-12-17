@@ -499,7 +499,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
     { id: 'inicio', label: 'Início', icon: Home },
     { id: 'financeiro', label: 'Financeiro', icon: Wallet },
     { id: 'notas', label: 'Notas', icon: BookOpen },
-    { id: 'chamados', label: 'Chamados', icon: TicketIcon, badge: aguardando },
+    { id: 'chamados', label: 'Atendimento', icon: TicketIcon, badge: aguardando },
   ] as const
 
   // tela própria (documento pra imprimir) — sem o header/nav escuro do portal por cima
@@ -524,7 +524,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold text-[var(--text-main)]">{subChamados === 'chamados' ? 'Meus Chamados' : 'Documentos'}</h1>
+            <h1 className="text-xl font-bold text-[var(--text-main)]">{subChamados === 'chamados' ? 'Atendimento' : 'Documentos'}</h1>
             <p className="text-sm text-[var(--text-muted)] mt-0.5">{subChamados === 'chamados' ? 'Abra solicitações e acompanhe o atendimento' : 'Emita na hora, sem abrir chamado'}</p>
           </div>
           {subChamados === 'chamados' && (
