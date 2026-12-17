@@ -8,7 +8,7 @@ const n = (v?: string) => (v && v.trim() !== "" ? v.trim() : null);
 // Financeiro no Portal do Aluno / Tutor Virtual: só parcelas com vencimento a partir desta data
 // (decisão do usuário 28/09/2026 — o histórico anterior do Sponte não é mostrado nem cobrado).
 export const FINANCEIRO_DESDE = "2026-02-01";
-export const REMATRICULA_DESDE = "2025-01-01";
+export const REMATRICULA_DESDE = "2026-01-01";
 const noPeriodo = (vencimento: string | null) => !vencimento || vencimento >= FINANCEIRO_DESDE;
 
 // O Sponte cria um "curso" por ciclo de entrada: "Bacharelado Em Teologia - Ead (Teologia Ead 2026.1)",
