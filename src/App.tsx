@@ -2058,7 +2058,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
 
                 {activeTab === 'indique' && ehComercial && (
                     <div className="animate-fade-in">
-                        <IndiquePainel podeEditar={profile?.role === 'admin'} />
+                        <IndiquePainel podeAplicar={profile?.role === 'admin'} />
                     </div>
                 )}
 

@@ -15,7 +15,7 @@ const dt = (d: string) => new Date(d).toLocaleDateString('pt-BR')
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 /** Equipe: acompanha as indicações, confirma o pagamento do indicado e marca o desconto aplicado. */
-export function IndiquePainel({ podeEditar = false }: { podeEditar?: boolean }) {
+export function IndiquePainel({ podeAplicar = false }: { podeAplicar?: boolean }) {
   const qc = useQueryClient()
   const [filtro, setFiltro] = useState<'todas' | Row['status']>('todas')
   const [busca, setBusca] = useState('')
@@ -67,7 +67,7 @@ export function IndiquePainel({ podeEditar = false }: { podeEditar?: boolean }) 
   return (
     <div className="space-y-4 p-1">
       <div><h1 className="text-xl font-bold text-[var(--text-main)] flex items-center gap-2"><Gift className="w-5 h-5" /> Indique e Ganhe</h1>
-        <p className="text-sm text-[var(--text-muted)]">Indicações dos alunos de graduação. A situação (matriculado e pago) vem sozinha do Sponte, a cada hora: matrícula de graduação criada depois da indicação e parcela de matrícula quitada. {podeEditar ? 'O admin pode corrigir à mão. ' : ''}Desconto de {brl(q.data?.valor ?? 100)} (até {q.data?.limite ?? 4} por aluno); marque quando for aplicado na mensalidade.</p></div>
+        <p className="text-sm text-[var(--text-muted)]">Indicações dos alunos de graduação. A situação (matriculado e pago) vem sozinha do Sponte, a cada hora: matrícula de graduação criada depois da indicação e parcela de matrícula quitada. Você pode corrigir à mão (ex.: marcar "Pagou"). Desconto de {brl(q.data?.valor ?? 100)} (até {q.data?.limite ?? 4} por aluno); só o admin marca quando o desconto é aplicado na mensalidade.</p></div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {([['Indicadas', q.data?.rows.length ?? 0], ['Matriculadas', cont('matriculado')], ['Pagas', cont('pago')], ['Descontos a aplicar', (q.data?.rows ?? []).filter((r) => r.status === 'pago' && !r.desconto_aplicado_em).length]] as const).map(([t, v]) => (
@@ -103,15 +103,15 @@ export function IndiquePainel({ podeEditar = false }: { podeEditar?: boolean }) 
                   <td>{r.indicador_nome}<br /><span className="text-xs text-[var(--text-muted)]">{r.indicador_curso}</span></td>
                   <td>{dt(r.criado_em)}</td>
                   <td>
-                    <select disabled={!podeEditar} value={r.status} onChange={(e) => atualizar(r.id, { status: e.target.value, automatico: false, ...(e.target.value !== 'pago' ? { desconto_aplicado_em: null } : {}) })} className="rounded border border-[var(--border)] px-2 py-1 text-xs">
+                    <select value={r.status} onChange={(e) => atualizar(r.id, { status: e.target.value, automatico: false, ...(e.target.value !== 'pago' ? { desconto_aplicado_em: null } : {}) })} className="rounded border border-[var(--border)] px-2 py-1 text-xs">
                       <option value="indicado">Indicado</option><option value="matriculado">Matriculado</option><option value="pago">Pagou</option><option value="cancelada">Cancelada</option>
                     </select>
                     {efetivo(r) === 'matriculado' && r.status === 'indicado' && <p className="text-[11px] text-amber-600 mt-1">no Kanban: Matriculado</p>}
                     {r.automatico && <p className="text-[11px] text-emerald-600 mt-1">automático{r.pago_em ? ` · pagou ${dt(r.pago_em + 'T12:00:00')}` : r.matriculado_em ? ` · matrícula ${dt(r.matriculado_em + 'T12:00:00')}` : ''}</p>}
                   </td>
                   <td>{r.status === 'pago' ? (r.desconto_aplicado_em
-                    ? <button disabled={!podeEditar} onClick={() => atualizar(r.id, { desconto_aplicado_em: null })} className="text-xs text-emerald-600 underline">Aplicado em {dt(r.desconto_aplicado_em)}</button>
-                    : !podeEditar ? <span className="text-xs text-[var(--text-muted)]">A aplicar</span> : <button onClick={() => atualizar(r.id, { desconto_aplicado_em: new Date().toISOString() })} className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white">Marcar aplicado</button>) : '—'}</td>
+                    ? <button disabled={!podeAplicar} onClick={() => atualizar(r.id, { desconto_aplicado_em: null })} className="text-xs text-emerald-600 underline">Aplicado em {dt(r.desconto_aplicado_em)}</button>
+                    : !podeAplicar ? <span className="text-xs text-[var(--text-muted)]">A aplicar</span> : <button onClick={() => atualizar(r.id, { desconto_aplicado_em: new Date().toISOString() })} className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white">Marcar aplicado</button>) : '—'}</td>
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan={6} className="p-6 text-center text-xs text-[var(--text-muted)]">Nenhuma indicação.</td></tr>}
