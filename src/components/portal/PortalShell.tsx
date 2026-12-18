@@ -3,7 +3,7 @@ import { Bell, BookOpen, GraduationCap, Home, LogOut, Moon, RefreshCw, Sun, User
 import { InstallAppButton } from '../tickets/InstallAppBanner'
 import { PortalPerfil } from './PortalPerfil'
 
-export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'documentos' | 'estudos'
+export type PortalTab = 'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'documentos' | 'estudos' | 'indique'
 
 const CHAVE = 'ficv_portal_tema'
 const TITULOS: Partial<Record<PortalTab, [string, string]>> = {
@@ -11,6 +11,7 @@ const TITULOS: Partial<Record<PortalTab, [string, string]>> = {
   notas: ['Notas', 'Suas notas, médias e faltas por período.'],
   chamados: ['Atendimento', 'Abra solicitações e acompanhe o atendimento.'],
   cadastro: ['Cadastro', 'Seus dados e contratos de matrícula.'],
+  indique: ['Indique e Ganhe', 'Indique amigos e ganhe desconto na sua mensalidade.'],
   documentos: ['Documentos', 'Envie seus documentos e acompanhe o que a secretaria já conferiu.'],
 }
 

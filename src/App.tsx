@@ -44,6 +44,7 @@ import {
     Globe,
     MapPin,
     UserCheck,
+    Gift,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { reprocessAllAnalyses } from './services/reprocessor';
@@ -108,6 +109,7 @@ import { PortalBannersAdmin } from './components/admin/PortalBannersAdmin';
 import { SitePainel } from './components/site/SitePainel';
 import { PolosPainel } from './components/polos/PolosPainel';
 import { CandidatosPainel } from './components/candidato/CandidatosPainel';
+import { IndiquePainel } from './components/indique/IndiquePainel';
 import { AvaGestao } from './components/ava-admin/AvaGestao';
 import { AcademicoGestao } from './components/academico/AcademicoGestao';
 import { ProntuarioAluno, type AlvoProntuario } from './components/academico/ProntuarioAluno';
@@ -1164,6 +1166,7 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                                     <NavItem collapsed={sidebarCollapsed} icon={Globe} label="Site institucional" active={activeTab === 'site'} onClick={() => setActiveTab('site')} />
                                     <NavItem collapsed={sidebarCollapsed} icon={MapPin} label="Polos e parceiros" active={activeTab === 'polos'} onClick={() => setActiveTab('polos')} />
                                     <NavItem collapsed={sidebarCollapsed} icon={UserCheck} label="Candidatos" active={activeTab === 'candidatos'} onClick={() => setActiveTab('candidatos')} />
+                                    <NavItem collapsed={sidebarCollapsed} icon={Gift} label="Indique e Ganhe" active={activeTab === 'indique'} onClick={() => setActiveTab('indique')} />
                                 </nav>
                             </>
                         )}
@@ -2048,6 +2051,12 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                 {activeTab === 'polos' && profile?.role === 'admin' && (
                     <div className="animate-fade-in">
                         <PolosPainel />
+                    </div>
+                )}
+
+                {activeTab === 'indique' && profile?.role === 'admin' && (
+                    <div className="animate-fade-in">
+                        <IndiquePainel />
                     </div>
                 )}
 

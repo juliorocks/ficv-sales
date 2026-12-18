@@ -20,6 +20,7 @@ import { DocsLista, useDocs } from '../documentos/DocsAluno'
 import { avaCall } from '../ava/avaApi'
 import { useNavigate } from 'react-router-dom'
 import { RematriculaPopup, estadoRematricula, useRematriculaConfig } from '../portal/Rematricula'
+import { IndiqueGanhe } from '../indique/IndiqueGanhe'
 import { AlunoInicio, AlunoFinanceiro, AlunoNotas, AlunoDeclaracao, useOverview, type NotasFoco } from './AlunoPainel'
 import { showSuccess, showError } from '../../utils/toast'
 import {
@@ -440,7 +441,8 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
   }, [])
   // 'declaracao' não entra na barra de baixo (tabs) — só acessível pelo botão em Início,
   // tela própria em branco (document), sem o header/nav escuro do portal por cima.
-  const [tab, setTab] = useState<'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'documentos' | 'declaracao'>(() => {
+  const [tab, setTab] = useState<'inicio' | 'financeiro' | 'notas' | 'chamados' | 'cadastro' | 'documentos' | 'declaracao' | 'indique'>(() => {
+    if (/^\/indique\/?$/.test(window.location.pathname)) return 'indique'
     const a = new URLSearchParams(window.location.search).get('aba')
     return a === 'financeiro' || a === 'notas' || a === 'chamados' || a === 'cadastro' || a === 'documentos' ? a : 'inicio'
   })
@@ -512,11 +514,12 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
 
       {tab !== 'chamados' && (
         <div className="p-4 sm:p-6 pb-28 sm:pb-6 max-w-5xl mx-auto">
-          {tab === 'inicio' && <AlunoInicio onGo={(t, foco) => { setNotasFoco(t === 'notas' ? foco ?? null : null); setTab(t); window.scrollTo({ top: 0 }); if (t === 'chamados') setShowNew(true) }} onDeclaracao={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }} />}
+          {tab === 'inicio' && <AlunoInicio onIndique={() => { setTab('indique'); window.scrollTo({ top: 0 }) }} onGo={(t, foco) => { setNotasFoco(t === 'notas' ? foco ?? null : null); setTab(t); window.scrollTo({ top: 0 }); if (t === 'chamados') setShowNew(true) }} onDeclaracao={() => { setTab('declaracao'); window.scrollTo({ top: 0 }) }} />}
           {tab === 'financeiro' && <AlunoFinanceiro />}
           {tab === 'notas' && <AlunoNotas foco={notasFoco} />}
           {tab === 'cadastro' && <AlunoCadastro />}
           {tab === 'documentos' && <DocsPortal />}
+          {tab === 'indique' && <IndiqueGanhe />}
         </div>
       )}
 

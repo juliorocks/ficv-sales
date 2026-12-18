@@ -13,7 +13,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
-import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, GraduationCap, Loader2, Printer, RefreshCw, Wallet, X } from 'lucide-react'
+import { Camera, AlertCircle, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ChevronsUpDown, Copy, CreditCard, ExternalLink, FileText, Gift, GraduationCap, Loader2, Printer, RefreshCw, Wallet, X } from 'lucide-react'
 import { showError, showSuccess } from '../../utils/toast'
 import { PortalDestaques } from '../portal/PortalDestaques'
 import { RematriculaCard, estadoRematricula, useRematriculaConfig } from '../portal/Rematricula'
@@ -230,7 +230,7 @@ function AvisoMensalidade({ parcelas, onGo }: { parcelas: Parcela[]; onGo: () =>
 
 // ── Início ───────────────────────────────────────────────────
 
-export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'chamados' | 'documentos', foco?: NotasFoco) => void; onDeclaracao?: () => void }) {
+export function AlunoInicio({ onGo, onIndique }: { onGo: (tab: 'financeiro' | 'notas' | 'chamados' | 'documentos', foco?: NotasFoco) => void; onDeclaracao?: () => void; onIndique?: () => void }) {
   const { readOnly } = useContext(Ctx)
   const q = useOverview()
   const foto = useFoto()
@@ -274,6 +274,13 @@ export function AlunoInicio({ onGo }: { onGo: (tab: 'financeiro' | 'notas' | 'ch
       {!readOnly && <PortalDestaques />}
 
       {estadoRem && rematCfg.data && <RematriculaCard estado={estadoRem} cfg={rematCfg.data} onFinanceiro={() => onGo('financeiro')} onChamado={() => onGo('chamados')} />}
+      {!readOnly && onIndique && matriculas.some((m) => VIGENTE.test(m.situacao ?? '') && !/p[óo]s/i.test(`${m.curso ?? ''} ${m.turma ?? ''}`)) && (
+        <button onClick={onIndique} className="w-full text-left rounded-xl border border-[#E9B64A]/50 bg-[#E9B64A]/10 p-4 flex items-center gap-3">
+          <Gift className="w-5 h-5 shrink-0 text-[#B8860B]" />
+          <span className="flex-1 text-sm text-[var(--text-main)]"><b>Indique e Ganhe:</b> cada amigo matriculado rende R$ 100,00 de desconto na sua mensalidade (até 4 indicações).</span>
+          <span className="text-xs font-semibold text-[var(--primary)] shrink-0">Indicar →</span>
+        </button>
+      )}
       {!readOnly && <AvisoDocumentos onGo={() => onGo('documentos')} />}
       {!readOnly && <AvisoMensalidade parcelas={parcelas} onGo={() => onGo('financeiro')} />}
 
