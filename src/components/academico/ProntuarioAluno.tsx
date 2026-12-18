@@ -21,6 +21,7 @@ import type { Ticket } from '@/types/database'
 import { DocsLista } from '../documentos/DocsAluno'
 import { CursosEmAbas, type ItemAgr } from './CursosEmAbas'
 import { LegadoRevisao } from './LegadoRevisao'
+import { AlunosExportar } from './AlunosExportar'
 import { itensDeNotas, modelosDeHistorico, type LinhaNota, type TurmaNota } from './notasHistorico'
 import { DocumentosAluno } from './DocumentosAluno'
 import { DocumentosEmitidos } from '../documentos/DocumentosEmitidos'
@@ -190,6 +191,7 @@ export function ProntuarioAluno({ alvo, soFicha, onFechar }: { alvo?: AlvoProntu
   const { user: usuario } = useAuth()
   const [revisaoAberta, setRevisaoAberta] = useState(false)
   const [emitidosAberto, setEmitidosAberto] = useState(false)
+  const [exportarAberto, setExportarAberto] = useState(false)
   const [q, setQ] = useState('')
   const [alunoId, setAlunoId] = useState<number | null>(alvo?.id ?? null)
   const [aba, setAba] = useState<AbaProntuario>(alvo?.aba ?? 'resumo')
@@ -246,11 +248,13 @@ export function ProntuarioAluno({ alvo, soFicha, onFechar }: { alvo?: AlvoProntu
         </div>
         {['admin', 'secretaria', 'coordenador'].includes(String(usuario?.role ?? '')) && (
           <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setExportarAberto(true)} className="rounded-lg bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90">Listar e exportar</button>
             <button type="button" onClick={() => setEmitidosAberto(true)} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--text-main)] hover:bg-white/10">Documentos emitidos</button>
             <button type="button" onClick={() => setRevisaoAberta(true)} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--text-main)] hover:bg-white/10">Revisar histórico anterior</button>
           </div>
         )}
       </div>
+      {exportarAberto && <AlunosExportar onFechar={() => setExportarAberto(false)} onAbrirAluno={(id) => { setExportarAberto(false); setAlunoId(id); setAba('resumo') }} />}
       {emitidosAberto && <DocumentosEmitidos onFechar={() => setEmitidosAberto(false)} onAbrirAluno={(id) => { setAlunoId(id); setAba('resumo') }} />}
       {revisaoAberta && <LegadoRevisao onFechar={() => setRevisaoAberta(false)} onAbrirAluno={(id) => { setAlunoId(id); setAba('resumo') }} />}
 
