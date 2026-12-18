@@ -1119,6 +1119,9 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                             {ehComercial && (
                                 <NavItem collapsed={sidebarCollapsed} icon={GraduationCap} label="Matrículas" active={activeTab === 'matriculas'} onClick={() => setActiveTab('matriculas')} />
                             )}
+                            {ehComercial && (
+                                <NavItem collapsed={sidebarCollapsed} icon={Gift} label="Indique e Ganhe" active={activeTab === 'indique'} onClick={() => setActiveTab('indique')} />
+                            )}
                             {podeProntuario && (
                                 <NavItem collapsed={sidebarCollapsed} icon={Search} label="Alunos" active={activeTab === 'prontuario'} onClick={() => { setAlvoProntuario(null); setActiveTab('prontuario'); }} />
                             )}
@@ -1166,7 +1169,6 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                                     <NavItem collapsed={sidebarCollapsed} icon={Globe} label="Site institucional" active={activeTab === 'site'} onClick={() => setActiveTab('site')} />
                                     <NavItem collapsed={sidebarCollapsed} icon={MapPin} label="Polos e parceiros" active={activeTab === 'polos'} onClick={() => setActiveTab('polos')} />
                                     <NavItem collapsed={sidebarCollapsed} icon={UserCheck} label="Candidatos" active={activeTab === 'candidatos'} onClick={() => setActiveTab('candidatos')} />
-                                    <NavItem collapsed={sidebarCollapsed} icon={Gift} label="Indique e Ganhe" active={activeTab === 'indique'} onClick={() => setActiveTab('indique')} />
                                 </nav>
                             </>
                         )}
@@ -2054,9 +2056,9 @@ function App({ session, isDarkMode, setIsDarkMode }: { session: any, isDarkMode:
                     </div>
                 )}
 
-                {activeTab === 'indique' && profile?.role === 'admin' && (
+                {activeTab === 'indique' && ehComercial && (
                     <div className="animate-fade-in">
-                        <IndiquePainel />
+                        <IndiquePainel podeEditar={profile?.role === 'admin'} />
                     </div>
                 )}
 
