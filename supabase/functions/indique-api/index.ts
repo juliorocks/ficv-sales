@@ -122,6 +122,7 @@ Deno.serve(async (req) => {
         if (action === "painel") {
             if (!g.ok) return j({ elegivel: false, aberta });
             const codigo = await codigoDe(aluno.id);
+            await db.rpc("ind_sincronizar", { p_indicador: aluno.id });
             const { data: ind } = await db.from("ind_indicacoes").select("*").eq("indicador_aluno_id", aluno.id).neq("status", "cancelada").order("criado_em", { ascending: false });
             const ids = (ind ?? []).map((i: any) => i.lead_id).filter(Boolean);
             const etapas: Record<number, number> = {};
@@ -129,7 +130,7 @@ Deno.serve(async (req) => {
             const lista = (ind ?? []).map((i: any) => ({
                 id: i.id, nome: i.nome, curso: i.curso_interesse, criado_em: i.criado_em, origem: i.origem,
                 status: i.status === "indicado" && etapas[i.lead_id] === ETAPA_MATRICULADO ? "matriculado" : i.status,
-                aplicado: !!i.desconto_aplicado_em,
+                aplicado: !!i.desconto_aplicado_em, matriculado_em: i.matriculado_em, pago_em: i.pago_em,
             }));
             const conta = lista.filter((i: any) => i.status === "pago").length;
             const limite = cfg?.max_indicacoes ?? 4, valor = Number(cfg?.valor_desconto ?? 100);

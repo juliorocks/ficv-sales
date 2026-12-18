@@ -7,7 +7,7 @@ import { showError, showSuccess } from '../../utils/toast'
 
 type Row = {
   id: number; indicador_nome: string; indicador_cpf: string | null; indicador_curso: string | null; nome: string; telefone: string; curso_interesse: string | null
-  origem: string; lead_id: number | null; lead_ja_existia: boolean; status: 'indicado' | 'matriculado' | 'pago' | 'cancelada'; desconto_aplicado_em: string | null; criado_em: string
+  origem: string; lead_id: number | null; lead_ja_existia: boolean; status: 'indicado' | 'matriculado' | 'pago' | 'cancelada'; automatico: boolean; matriculado_em: string | null; pago_em: string | null; desconto_aplicado_em: string | null; criado_em: string
   etapa?: number | null
 }
 const ETAPA_MATRICULADO = 6
@@ -67,7 +67,7 @@ export function IndiquePainel({ podeEditar = false }: { podeEditar?: boolean }) 
   return (
     <div className="space-y-4 p-1">
       <div><h1 className="text-xl font-bold text-[var(--text-main)] flex items-center gap-2"><Gift className="w-5 h-5" /> Indique e Ganhe</h1>
-        <p className="text-sm text-[var(--text-muted)]">Indicações dos alunos de graduação. {podeEditar ? '' : '(Só o admin altera a situação.) '}Confirme o pagamento da matrícula do indicado para liberar o desconto de {brl(q.data?.valor ?? 100)} (até {q.data?.limite ?? 4} por aluno) e marque quando for aplicado na mensalidade.</p></div>
+        <p className="text-sm text-[var(--text-muted)]">Indicações dos alunos de graduação. A situação (matriculado e pago) vem sozinha do Sponte, a cada hora: matrícula de graduação criada depois da indicação e parcela de matrícula quitada. {podeEditar ? 'O admin pode corrigir à mão. ' : ''}Desconto de {brl(q.data?.valor ?? 100)} (até {q.data?.limite ?? 4} por aluno); marque quando for aplicado na mensalidade.</p></div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {([['Indicadas', q.data?.rows.length ?? 0], ['Matriculadas', cont('matriculado')], ['Pagas', cont('pago')], ['Descontos a aplicar', (q.data?.rows ?? []).filter((r) => r.status === 'pago' && !r.desconto_aplicado_em).length]] as const).map(([t, v]) => (
@@ -103,10 +103,11 @@ export function IndiquePainel({ podeEditar = false }: { podeEditar?: boolean }) 
                   <td>{r.indicador_nome}<br /><span className="text-xs text-[var(--text-muted)]">{r.indicador_curso}</span></td>
                   <td>{dt(r.criado_em)}</td>
                   <td>
-                    <select disabled={!podeEditar} value={r.status} onChange={(e) => atualizar(r.id, { status: e.target.value, ...(e.target.value !== 'pago' ? { desconto_aplicado_em: null } : {}) })} className="rounded border border-[var(--border)] px-2 py-1 text-xs">
+                    <select disabled={!podeEditar} value={r.status} onChange={(e) => atualizar(r.id, { status: e.target.value, automatico: false, ...(e.target.value !== 'pago' ? { desconto_aplicado_em: null } : {}) })} className="rounded border border-[var(--border)] px-2 py-1 text-xs">
                       <option value="indicado">Indicado</option><option value="matriculado">Matriculado</option><option value="pago">Pagou</option><option value="cancelada">Cancelada</option>
                     </select>
                     {efetivo(r) === 'matriculado' && r.status === 'indicado' && <p className="text-[11px] text-amber-600 mt-1">no Kanban: Matriculado</p>}
+                    {r.automatico && <p className="text-[11px] text-emerald-600 mt-1">automático{r.pago_em ? ` · pagou ${dt(r.pago_em + 'T12:00:00')}` : r.matriculado_em ? ` · matrícula ${dt(r.matriculado_em + 'T12:00:00')}` : ''}</p>}
                   </td>
                   <td>{r.status === 'pago' ? (r.desconto_aplicado_em
                     ? <button disabled={!podeEditar} onClick={() => atualizar(r.id, { desconto_aplicado_em: null })} className="text-xs text-emerald-600 underline">Aplicado em {dt(r.desconto_aplicado_em)}</button>

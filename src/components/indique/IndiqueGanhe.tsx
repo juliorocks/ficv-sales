@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, Copy, Gift, Loader2, MessageCircle, Send, Sh
 import { showError, showSuccess } from '../../utils/toast'
 import { CURSOS_INDIQUE, indiqueCall, linkIndicacao, textoCompartilhar } from './indiqueApi'
 
-type Ind = { id: number; nome: string; curso: string | null; criado_em: string; origem: string; status: 'indicado' | 'matriculado' | 'pago' | 'cancelada'; aplicado: boolean }
+type Ind = { id: number; nome: string; curso: string | null; criado_em: string; origem: string; status: 'indicado' | 'matriculado' | 'pago' | 'cancelada'; aplicado: boolean; matriculado_em?: string | null; pago_em?: string | null }
 type Painel = {
   elegivel: boolean; aberta: boolean; codigo?: string; curso?: string | null; inicio?: string; fim?: string
   valor?: number; limite?: number; confirmadas?: number; desconto?: number; indicacoes?: Ind[]
@@ -112,14 +112,14 @@ export function IndiqueGanhe() {
               <li key={i.id} className="py-2.5 flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[var(--text-main)] truncate">{i.nome}</p>
-                  <p className="text-xs text-[var(--text-muted)]">{[i.curso, dt(i.criado_em), i.origem === 'link' ? 'pelo seu link' : null].filter(Boolean).join(' · ')}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{[i.curso, `indicado em ${dt(i.criado_em)}`, i.origem === 'link' ? 'pelo seu link' : null, i.matriculado_em ? `matrícula em ${dt(i.matriculado_em)}` : null, i.pago_em ? `pagou em ${dt(i.pago_em)}` : null].filter(Boolean).join(' · ')}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${ROTULO[i.status].c}`}>{i.status === 'pago' && i.aplicado ? 'Desconto aplicado' : ROTULO[i.status].t}</span>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-3 flex items-start gap-2 text-[11px] text-[var(--text-muted)]"><AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" /> O status é atualizado conforme o atendimento do Comercial e a confirmação do pagamento.</p>
+        <p className="mt-3 flex items-start gap-2 text-[11px] text-[var(--text-muted)]"><AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" /> O status é atualizado sozinho, a partir da matrícula e do pagamento do seu indicado no sistema da FICV (confere a cada hora).</p>
       </div>
       {d.confirmadas! >= d.limite! && <p className="flex items-center gap-2 text-xs text-emerald-600"><CheckCircle2 className="w-4 h-4" /> Você atingiu o limite de {d.limite} indicações com desconto. Pode indicar mais pessoas, mas o desconto máximo já foi garantido.</p>}
     </div>
