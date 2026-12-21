@@ -1,6 +1,6 @@
 /** Histórico escolar no modelo da secretaria (Direito, Teologia; os demais cursos usam o layout da Teologia com os dados do próprio aluno). Monta a prévia a partir das notas do prontuário
  *  (Sponte + Moodle), sem optativas; a secretaria confere/edita e imprime (ou salva em PDF). */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -279,7 +279,7 @@ ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></
 function htmlTeologia(d: { curso: string; natural: string; nome: string; nasc: string; nac: string; rg: string; mat: string; cpf: string; ano: string; realizado: string; forma: string; periodoCurso: string; emCurso?: string; ativ: string; total: string; cra: string; enade: string; conclusao: string; colacao: string; expedicao: string; mostrarMedia: boolean }, linhas: Linha[], hoje: Date, rodape = '') {
   const opts = linhas.filter((l) => l.opt).sort((a, b) => (Number(b.media.replace(',', '.')) || 0) - (Number(a.media.replace(',', '.')) || 0) || a.disciplina.localeCompare(b.disciplina))
   linhas = linhas.filter((l) => !l.opt)
-  const rows = linhas.map((l) => `<tr><td class="c"></td><td class="c sm">${esc(l.semTxt.replace('° Semestre', 'º Sem'))}</td><td><b>${esc(l.disciplina.toUpperCase())}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td>${l.ch ? esc(l.ch) + 'h/a' : ''}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
+  const rows = linhas.map((l) => `<tr><td class="c">${esc(l.periodo)}</td><td class="c sm">${esc(l.semTxt.replace('° Semestre', 'º Sem'))}</td><td><b>${esc(l.disciplina.toUpperCase())}</b>${l.docente ? `<div class="doc">${esc(l.docente)}</div>` : ''}</td><td>${l.ch ? esc(l.ch) + 'h/a' : ''}</td><td class="c">${esc(l.freq)}</td><td class="c">${d.mostrarMedia ? esc(l.media) : ''}</td><td class="c">${esc(l.sit)}</td></tr>`).join('')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico escolar - ${esc(d.nome)}</title><style>
 @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11px;color:#000;margin:0}
 .t{text-align:center}.t p{margin:1px 0;font-size:11px}.h2{text-align:center;text-decoration:underline;font-size:14px;margin:12px 0 10px}
@@ -302,17 +302,45 @@ ${d.ativ.trim() ? `<tr><td colspan="4" class="c">Atividades Complementares:</td>
 ${rodape}<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`
 }
 
-export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFechar }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void }) {
+type Rascunho = { f: Record<string, any>; linhas: Linha[]; ead: boolean; usaManual: boolean }
+/** Edições da secretaria ficam salvas por aluno e curso (ac_historico_rascunho) e voltam ao reabrir. */
+export function HistoricoEscolar(props: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void }) {
+  const alunoId = props.c?.aluno_id ?? null
+  const q = useQuery({
+    queryKey: ['historico-rascunho', alunoId, props.modelo.curso],
+    enabled: alunoId != null,
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await withTimeout(supabase.rpc('historico_rascunho_ler', { p_aluno_id: alunoId, p_curso: props.modelo.curso }), 15000, 'Edições salvas')
+      if (error) throw error
+      return (data?.dados ?? null) as Rascunho | null
+    },
+  })
+  if (alunoId != null && q.isLoading) return createPortal(<div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 text-sm text-white">Carregando…</div>, document.body)
+  return <HistoricoEscolarEditor {...props} rascunho={q.data ?? null} />
+}
+
+function HistoricoEscolarEditor({ c, matriculas, itens, modelo, manual, onFechar, rascunho }: { c: any; matriculas: any[]; itens: ItemOrigem[]; modelo: ModeloHistorico; manual?: HistoricoManual | null; onFechar: () => void; rascunho: Rascunho | null }) {
   const { tipo } = modelo
   const chaveCurso = tipo === 'direito' ? /direito/i : tipo === 'teologia' ? /teologia/i : new RegExp(modelo.curso.replace(/[^\wÀ-ú]+/g, '.*'), 'i')
   const dir = matriculas.filter((m) => chaveCurso.test(`${m.curso ?? ''} ${m.nome_turma ?? ''}`)).map((m) => m.data_matricula).filter(Boolean).sort()
   const ing = dir[0] ? new Date(dir[0]) : null
   const ingPer = ing ? `${ing.getFullYear()}.${ing.getMonth() < 6 ? 1 : 2}` : ''
-  const gerar = (usa: boolean, e: boolean) => tipo === 'pos' ? montarLinhasPos(itens, modelo.sigla) : separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo, !(usa && manual))
-  const [ead, setEad] = useState(() => tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? '')))
-  const [usaManual, setUsaManual] = useState(!!manual)
-  const [linhas, setLinhas] = useState<Linha[]>(() => gerar(!!manual, ead))
-  const [origem, setOrigem] = useState<Map<string, { media: string; sit: string }>>(() => new Map(linhas.map((l) => [l.id, { media: l.media, sit: l.sit }])))
+  const comFS = (ls: Linha[]) => ls.map((l) => (!l.freq && (l.sit === 'AP' || l.sit === 'RM') ? { ...l, freq: 'FS' } : l))
+  const gerar = (usa: boolean, e: boolean) => tipo === 'pos' ? montarLinhasPos(itens, modelo.sigla) : comFS(separarOptativas(comPendentes(comCursando(usa && manual ? linhasDoManual(manual) : montarLinhas(itens, tipo, e), itens, tipo, e), tipo, e, ingPer), tipo, !(usa && manual)))
+  const [ead, setEad] = useState(() => rascunho?.ead ?? (tipo === 'teologia' && !itens.some((i) => /pres/i.test(i.aba)) && !matriculas.some((m) => /teologia.*pres/i.test(`${m.nome_turma ?? ''}`) && !/ead/i.test(m.nome_turma ?? ''))))
+  const [usaManual, setUsaManual] = useState(rascunho ? rascunho.usaManual : !!manual)
+  const [linhas, setLinhas] = useState<Linha[]>(() => {
+    const novas = gerar(rascunho ? rascunho.usaManual : !!manual, rascunho?.ead ?? ead)
+    if (!rascunho) return novas
+    // o que a secretaria editou vale; disciplina nova que apareceu depois entra; linha criada à mão é mantida
+    const salvas = new Map(rascunho.linhas.map((l) => [l.id, l]))
+    const base = novas.map((l) => { const sv = salvas.get(l.id); return sv ? { ...l, ...sv } : l })
+    const ids = new Set(novas.map((l) => l.id))
+    return [...base, ...rascunho.linhas.filter((l) => l.manual && !ids.has(l.id))]
+  })
+  const [origem, setOrigem] = useState<Map<string, { media: string; sit: string }>>(() => new Map(gerar(rascunho ? rascunho.usaManual : !!manual, rascunho?.ead ?? ead).map((l) => [l.id, { media: l.media, sit: l.sit }])))
   const refazer = (v: boolean, e: boolean) => { const n = gerar(v, e); setLinhas(n); setOrigem(new Map(n.map((l) => [l.id, { media: l.media, sit: l.sit }]))) }
   // Ano/Semestre do processo seletivo = primeiro período cursado (o mais antigo das disciplinas); sem período, cai na data da matrícula
   const primeiro = linhas.map((l) => l.periodo).filter((p) => /^\d{4}\.\d$/.test(p)).sort()[0]
@@ -333,6 +361,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
       conclusao: vazioManual(k['Data de Conclusão do curso']), colacao: vazioManual(k['Data de Colação de Grau']), expedicao: vazioManual(k['Data de Expedição do Diploma']), totalManual: vazioManual(k['Total de Horas-Aula']),
     } })() : {}),
     ...(primeiro ? { ano: primeiro } : {}),
+    ...(rascunho?.f ?? {}),
   })
   const incl = linhas.filter((l) => l.incluir)
   const totalAuto = useMemo(() => String(incl.filter((l) => l.sit && l.sit !== 'CURS' && l.sit !== 'A CURSAR').reduce((s, l) => s + (Number(l.ch) || 0), 0) + (Number(f.ativ) || 0)), [incl, f.ativ])
@@ -355,6 +384,28 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
   const emCurso = f.emCurso || emCursoAuto
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }))
   const edit = (id: string, k: keyof Linha, v: string | boolean) => setLinhas((ls) => ls.map((l) => (l.id === id ? { ...l, [k]: v } : l)))
+  const [salvo, setSalvo] = useState<'' | 'salvando' | 'salvo' | 'erro'>('')
+  const tocou = useRef(false)
+  useEffect(() => {
+    if (!tocou.current) { tocou.current = true; return }
+    if (c?.aluno_id == null) return
+    setSalvo('salvando')
+    const t = setTimeout(async () => {
+      try {
+        await supabase.auth.getSession()
+        const { error } = await withTimeout(supabase.rpc('historico_rascunho_salvar', { p_aluno_id: c.aluno_id, p_curso: modelo.curso, p_dados: { f, linhas, ead, usaManual } }), 15000, 'Salvar edições')
+        setSalvo(error ? 'erro' : 'salvo')
+      } catch { setSalvo('erro') }
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [f, linhas, ead, usaManual])
+  async function descartarEdicoes() {
+    if (!window.confirm('Descartar as edições salvas e voltar ao que o sistema gera?')) return
+    await supabase.auth.getSession()
+    const { error } = await withTimeout(supabase.rpc('historico_rascunho_apagar', { p_aluno_id: c?.aluno_id, p_curso: modelo.curso }), 15000, 'Descartar edições')
+    if (error) { showError(error.message); return }
+    onFechar()
+  }
   const adicionar = () => setLinhas((ls) => [...ls, { id: `manual-${Date.now()}`, manual: true, incluir: true, legado: false, moodle: false, semTxt: '', periodo: '', semestre: null, disciplina: '', docente: '', ch: '', freq: 'FS', media: '', sit: 'AP', calculada: false }])
   async function imprimir() {
     const w = window.open('', '_blank') // abre já, no clique, para o navegador não bloquear
@@ -450,7 +501,9 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
           <Inp k="conclusao" rot="Data de conclusão do curso" /><Inp k="colacao" rot="Data de colação de grau" /><Inp k="expedicao" rot="Data de expedição do diploma" />
         </div>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="mr-auto text-xs text-[var(--text-muted)]">{salvo === 'salvando' ? 'Salvando edições…' : salvo === 'salvo' ? 'Edições salvas' : salvo === 'erro' ? 'Não foi possível salvar as edições' : 'As edições ficam salvas automaticamente'}</span>
+          <button type="button" onClick={descartarEdicoes} className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]">Descartar edições</button>
           <button type="button" onClick={onFechar} className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm text-[var(--text-main)]">Fechar</button>
           <button type="button" onClick={imprimir} disabled={!incl.length} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Printer className="h-4 w-4" />Imprimir / salvar PDF</button>
         </div>
