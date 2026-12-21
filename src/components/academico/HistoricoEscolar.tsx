@@ -424,7 +424,7 @@ export function HistoricoEscolar({ c, matriculas, itens, modelo, manual, onFecha
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]"><th className="w-8 py-1"></th><th className="px-2">Período</th><th className="px-2">Sem.</th><th className="px-2">Disciplina / docente</th><th className="px-2">C.H.</th><th className="px-2">Média</th><th className="px-2">Sit.</th></tr></thead>
             <tbody>
               {[...linhas].sort((a, b) => (a.opt ? 1 : 0) - (b.opt ? 1 : 0) || (a.semestre ?? 99) - (b.semestre ?? 99)).map((l, i) => (
-                <tr key={l.id} className={`border-t border-[var(--border)] align-middle ${i % 2 ? 'bg-[color-mix(in_srgb,var(--text-main)_7%,transparent)]' : ''} ${l.incluir ? '' : 'opacity-40'}`}>
+                <tr key={l.id} className={`border-t border-[var(--border)] align-bottom ${i % 2 ? 'bg-[color-mix(in_srgb,var(--text-main)_7%,transparent)]' : ''} ${l.incluir ? '' : 'opacity-40'}`}>
                   <td className="py-2 pl-2 pr-1"><input type="checkbox" checked={l.incluir} onChange={(e) => edit(l.id, 'incluir', e.target.checked)} /></td>
                   <td className="px-2 py-2"><input className={`${CAMPO} !w-20 !h-10 !py-0`} value={l.periodo} onChange={(e) => edit(l.id, 'periodo', e.target.value)} /></td>
                   <td className="px-2 py-2 text-xs text-[var(--text-muted)]">{l.manual ? <input className={`${CAMPO} !w-12 !h-10 !py-0`} value={l.semestre ?? ''} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || null; setLinhas((ls) => ls.map((x) => (x.id === l.id ? { ...x, semestre: n, semTxt: n ? `${n}° Semestre` : '' } : x))) }} /> : l.semestre ? `${l.semestre}°` : '—'}</td>
