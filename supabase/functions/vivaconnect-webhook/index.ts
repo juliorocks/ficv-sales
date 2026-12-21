@@ -602,12 +602,11 @@ async function aiReply(db: any, settings: any, leadId: number, channelId: number
     }
 
     const ultimaFala = String(messages[messages.length - 1].content ?? "");
-    // Atendente humana falou nas últimas 24 h: a despedida é dela, não da IA (caso Pedro Francisco, 2026-12-18: "obrigado" no meio
-    // da matrícula mandou o lead para Finalizado porque este atalho roda antes da checagem "IA fora deste lead" do ai-agent).
-    if ((hist ?? []).some((h: any) => h.origin === "agent" && Date.now() - new Date(h.created_at).getTime() < 24 * 3600_000)) {
-        return "ia:pulou (atendente humano na conversa)";
-    }
-    if (messages.some((m: any) => m.role === "assistant") && soCortesia(ultimaFala)) {
+    // Atendente humana falou nas últimas 24 h: a despedida do cliente é resposta a ela, não à IA (caso Pedro Francisco, 2026-12-18:
+    // "obrigado" no meio da matrícula finalizou o lead). Só desliga ESTE atalho; o resto segue para o ai-agent, que já respeita
+    // a sessão "handed_off" (a 1ª versão pulava a IA inteira e deixou lead reaberto sem resposta, 18–21/12).
+    const agenteRecente = (hist ?? []).some((h: any) => h.origin === "agent" && Date.now() - new Date(h.created_at).getTime() < 24 * 3600_000);
+    if (!agenteRecente && messages.some((m: any) => m.role === "assistant") && soCortesia(ultimaFala)) {
         await finalizarPorCortesia(db, leadId, "✅ Cliente só agradeceu/se despediu, sem nada pendente: atendimento finalizado sozinho (sem resposta).", "Despedida/agradecimento do cliente");
         return "ia:cortesia (despedida) → Finalizado";
     }
