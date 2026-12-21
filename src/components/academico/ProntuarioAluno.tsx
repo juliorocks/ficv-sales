@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download, Pencil, User, Camera, Trash2 } from 'lucide-react'
+import { FileText, GraduationCap, Loader2, Search, Users, UserCheck, Clock, Archive, UserX, Globe, AlertTriangle, UserPlus, ArrowLeft, X, Download, Pencil, User, Camera, Trash2, ChevronDown } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/use-auth'
 import { showError, showSuccess } from '@/utils/toast'
@@ -545,6 +545,27 @@ function Resumo({ d, alunoId }: { d: any; alunoId: number }) {
   )
 }
 
+function MenuGerar({ opcoes, onEscolher }: { opcoes: { k: string; texto: string }[]; onEscolher: (k: string) => void }) {
+  const [aberto, setAberto] = useState(false)
+  return (
+    <div className="relative flex justify-end">
+      <button type="button" onClick={() => setAberto((v) => !v)} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-sm font-medium text-[var(--text-main)] hover:bg-[var(--bg-card-hover)]">
+        <GraduationCap className="h-4 w-4" />Gerar histórico / desempenho ({opcoes.length})<ChevronDown className="h-4 w-4" />
+      </button>
+      {aberto && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setAberto(false)} />
+          <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-full max-w-md overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1 shadow-xl">
+            {opcoes.map((o) => (
+              <button key={o.k} type="button" onClick={() => { setAberto(false); onEscolher(o.k) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--text-main)] hover:bg-[var(--bg-card-hover)]">{o.texto}</button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle: any[]; matriculas: any[]; cadastro: any; alunoId: number }) {
   const [modeloAberto, setModeloAberto] = useState<string | null>(null)
   const legado = useHistoricoLegado(alunoId).data
@@ -557,11 +578,7 @@ function Notas({ h, moodle, matriculas, cadastro, alunoId }: { h: any[]; moodle:
   return (
     <div className="space-y-4">
       {modelos.size > 0 && (
-        <div className="flex flex-wrap justify-end gap-2">
-          {[...modelos].map(([k, g]) => (
-            <button key={k} type="button" onClick={() => setModeloAberto(k)} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-white/5 px-3 py-1.5 text-sm font-medium text-[var(--text-main)] hover:bg-white/10"><GraduationCap className="h-4 w-4" />{g.modelo.tipo === 'pos' ? 'Gerar desempenho acadêmico' : 'Gerar histórico escolar'} · {g.modelo.curso}</button>
-          ))}
-        </div>
+        <MenuGerar opcoes={[...modelos].map(([k, g]) => ({ k, texto: `${g.modelo.tipo === 'pos' ? 'Desempenho acadêmico' : 'Histórico escolar'} · ${g.modelo.curso}` }))} onEscolher={setModeloAberto} />
       )}
       {aberto && <HistoricoEscolar c={cadastro} matriculas={matriculas} itens={aberto.itens} modelo={aberto.modelo} manual={aberto.modelo.tipo === 'direito' ? manualDireito : null} onFechar={() => setModeloAberto(null)} />}
       <CursosEmAbas itens={itens} renderAba={(dados) => (
