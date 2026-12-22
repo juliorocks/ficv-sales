@@ -65,7 +65,9 @@ Deno.serve(async (req) => {
             p.origem === "link" ? "O próprio indicado preencheu pelo link de indicação." : p.avisou === true ? "O aluno já avisou o amigo." : p.avisou === false ? "O aluno ainda vai avisar o amigo." : ""].filter(Boolean).join("\n");
         const { data: ex } = await db.from("leads").select("id").like("telefone", `%${p.tel.slice(-8)}`).order("id", { ascending: false }).limit(1);
         if (ex?.length) {
-            await db.from("lead_notes").insert({ lead_id: ex[0].id, note: obs + "\n(O lead já existia antes da indicação.)", created_at: new Date().toISOString() });
+            const agora = new Date().toISOString();
+            await db.from("lead_notes").insert({ lead_id: ex[0].id, note: obs + "\n(O lead já existia antes da indicação; voltou para a Entrada, mantendo o atendente.)", created_at: agora });
+            await db.from("leads").update({ stage_id: 1, stage_entry_date: agora, updated_at: agora }).eq("id", ex[0].id).neq("stage_id", 1);
             return { id: ex[0].id as number, jaExistia: true };
         }
         const now = new Date().toISOString();
