@@ -76,6 +76,10 @@ const isSystemText = (text: string) => {
     const t = (text || "").toLowerCase().trim();
     return !t || SYSTEM_MESSAGE_PATTERNS.some((p) => t.includes(p));
 };
+// Fala do cliente que não pede resposta (agradecimento, "ok", "entendi", "agora não", "vou avaliar"): não começa a contar espera
+// da agilidade (2026-12-22: a Karina era penalizada por não responder "obrigada" e seguir a cadência no dia seguinte).
+const SEM_RESPOSTA = /^(ok+|okay|okk+|certo|certinho|combinado|blz|beleza|entendi|entendido|obrigad[oa]s?|muito obrigad[oa]s?|valeu|show|perfeito|otimo|legal|agora nao|nao agora|no momento nao|nao posso agora|vou (avaliar|analisar|ver|pensar|dar uma analisada)|farei|qualquer coisa|depois (eu )?(falo|retorno|volto|entro)|(bom dia|boa tarde|boa noite),? (entendi|ok|obrigad[oa]|certo))\b/;
+const naoPedeResposta = (text: string) => { const t = normalize(text).replace(/[^a-z0-9 ?]/g, " ").replace(/\s+/g, " ").trim(); return t.length <= 90 && !t.includes("?") && SEM_RESPOSTA.test(t); };
 const isAutoAgentText = (text: string) => AUTO_AGENT_PATTERNS.some((r) => r.test(text || ""));
 const clamp = (x: number) => Math.max(0, Math.min(10, x));
 const round1 = (x: number) => Number(x.toFixed(1));
@@ -166,7 +170,7 @@ export function extractFeatures(msgs: Msg[], opts: Opts = {}): Features {
     for (const m of relevant) {
         const t = Date.parse(m.created_at);
         if (m.origin === "channel" && (m.message ?? "").trim() && !isSystemText(m.message ?? "")) {
-            if (waitingSince == null) waitingSince = t;
+            if (waitingSince == null && !naoPedeResposta(m.message ?? "")) waitingSince = t;
         } else if (m.origin === "agent" && !isAutoAgentText(m.message ?? "")) {
             if (waitingSince != null) { delays.push(businessMinutes(waitingSince, t)); waitingSince = null; }
         }
