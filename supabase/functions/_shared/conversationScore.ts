@@ -222,12 +222,16 @@ export function scorePillars(f: Features): { empathy: number; clarity: number; d
     const empathy = 5.7 + 1.5 * f.greetEarly + 1 * f.usedName + 0.5 * cap(f.nCourtesy, 3) - 0.5 * cap(f.nDup, 3);
     const clarity = 6.7 + 0.42 * (cap(f.avgLen, 300) / 100) + 0.08 * cap(f.nAgent, 8) - 0.7 * cap(f.nDup, 3) - (f.ghostQuestion ? 1 : 0);
     const depth = 4.5 + 0.4 * cap(f.nInfo, 4) + 0.35 * cap(f.nLong, 4) + 0.15 * cap(f.nQuestions, 3) + 0.06 * cap(f.nAgent, 8);
+    // Conversa curta mas COMPLETA (informou o essencial, deu o próximo passo e não deixou pergunta sem resposta) não é rasa:
+    // piso de profundidade (2026-12-22, pedido do usuário: "conversa curta não significa falta de profundidade").
+    const completa = f.nAgent <= 6 && f.nInfo >= 2 && f.nCta >= 1 && !f.ghostQuestion;
+    const depthFinal = completa ? Math.max(depth, 7.5 + 0.1 * cap(f.nInfo, 4)) : depth;
     const commercial = 5.05 + 0.25 * cap(f.nInfo, 4) + 0.2 * cap(f.nOffer, 2) + 0.41 * cap(f.nCta, 3) + 0.04 * cap(f.nAgent, 8)
         + (f.confirm > 0 ? 1.5 : 0) + ((f.converted || f.paymentLink) ? 3 : 0);
     const d = f.medianDelay;
     const base = d <= 5 ? 10 : d <= 15 ? 9 : d <= 30 ? 8 : d <= 60 ? 7 : d <= 120 ? 6 : d <= 240 ? 5 : 4;
     const agility = base - (f.slowShare > 0.5 ? 0.5 : 0) - (f.ghostQuestion ? 1 : 0);
-    return { empathy: clamp(empathy), clarity: clamp(clarity), depth: clamp(depth), commercial: clamp(commercial), agility: clamp(agility) };
+    return { empathy: clamp(empathy), clarity: clamp(clarity), depth: clamp(depthFinal), commercial: clamp(commercial), agility: clamp(agility) };
 }
 
 export function evaluateAtendimento(msgs: Msg[], ai: AiResult | null, opts: Opts = {}): Evaluation {
@@ -256,6 +260,11 @@ export function evaluateAtendimento(msgs: Msg[], ai: AiResult | null, opts: Opts
     if (ai?.shouldInvalidate) return invalid("ia", ai.invalidateReason || "Atendimento sem interação real avaliável.", false);
 
     const f = extractFeatures(msgs, opts);
+    // Cliente que só respondeu uma vez, com algo curto ("ok", "obrigado", "sim"), não deu conversa para avaliar: sem nota
+    // (2026-12-22, pedido do usuário). Venda fechada ou link de pagamento enviado continuam valendo.
+    if (realClient.length <= 1 && realClient.every((m) => (m.message ?? "").trim().length < 25) && !f.converted && !f.paymentLink) {
+        return invalid("auto_invalidada", "o cliente respondeu só uma vez, com mensagem curta, e o atendimento não evoluiu.", true);
+    }
     const hasEmpathy = f.nCourtesy > 0;
     const closingAttempt = f.nCta > 0;
 
