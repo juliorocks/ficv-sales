@@ -459,5 +459,11 @@ verify_jwt = false
 [functions.matricula-pagamento]
 verify_jwt = false
 
+[functions.matricula-cielo]
+verify_jwt = false
+
+[functions.cielo-webhook]
+verify_jwt = false
+
 [functions.candidato-api]
 verify_jwt = false

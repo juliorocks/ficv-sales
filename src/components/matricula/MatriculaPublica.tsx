@@ -3,7 +3,8 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Download, FileText, Loader2, ShieldCheck } from 'lucide-react'
 import { ContratoView } from './ContratoView'
 import { EscolhaPolo, type PoloOpcao } from './EscolhaPolo'
-import { MatriculaConfirmada, PagamentoSimulado, type Concluido } from './PagamentoSimulado'
+import { MatriculaConfirmada, type Concluido } from './PagamentoSimulado'
+import { PagamentoCielo } from './PagamentoCielo'
 import { supabase } from '../../lib/supabase'
 
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/matricula-aceite`
@@ -227,7 +228,7 @@ export function MatriculaPublica() {
       {etapa === 'pagamento' && contrato && (
         <>
           <div className="mb-3 flex items-center gap-2 text-sm text-emerald-700"><ShieldCheck className="w-4 h-4" /> Contrato assinado · matrícula nº {contrato.numero}</div>
-          <PagamentoSimulado matriculaId={contrato.matricula_id} onPago={r => { setPago(r); setEtapa('confirmada'); window.scrollTo({ top: 0 }) }} onIndisponivel={() => setEtapa('pronto')} />
+          <PagamentoCielo matriculaId={contrato.matricula_id} onPago={r => { setPago(r); setEtapa('confirmada'); window.scrollTo({ top: 0 }) }} onIndisponivel={() => setEtapa('pronto')} />
         </>
       )}
 

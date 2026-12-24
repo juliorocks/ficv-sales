@@ -13,6 +13,7 @@ import { GITHUB_REPO } from "../_shared/gh-dispatch.ts";
 import { loadSettings, zpro, zproErr } from "../_shared/vivaconnect.ts";
 import { emailLayout, portalUrl, sendEmail, sendViaSes } from "../_shared/email.ts";
 import { retorno, sponteCall } from "../_shared/sponte.ts";
+import { credenciais, sopAccessToken } from "../_shared/cielo.ts";
 
 type Field = { key: string; label: string; placeholder?: string; optional?: boolean; help?: string; plain?: boolean }; // plain = não é segredo: mostra o valor
 type Integration = { id: string; name: string; description: string; fields: Field[]; manageTab?: string; info?: { label: string; value: string }[] };
@@ -47,6 +48,21 @@ const REGISTRY: Integration[] = [
         fields: [
             { key: "SPONTE_ESCOLA_TOKEN", label: "Token da API (Escola)", help: "Sponte da Escola → Configurações → Integrações/API" },
             { plain: true, key: "SPONTE_ESCOLA_CODIGO_CLIENTE", label: "Código do cliente (Escola)", optional: true, placeholder: "489164", help: "Escola = 489164" },
+        ],
+    },
+    {
+        id: "cielo", name: "Cielo (cartão, Pix e boleto)", description: "Pagamento da matrícula (SOP + API E-commerce). Uma conta por empresa. Só vale com mat_config.cielo_ativo.",
+        fields: [
+            { key: "CIELO_FACULDADE_MERCHANT_ID", label: "MerchantId (Faculdade)" },
+            { key: "CIELO_FACULDADE_MERCHANT_KEY", label: "MerchantKey (Faculdade)" },
+            { key: "CIELO_FACULDADE_SOP_CLIENT_ID", label: "SOP ClientId (Faculdade)", optional: true },
+            { key: "CIELO_FACULDADE_SOP_CLIENT_SECRET", label: "SOP ClientSecret (Faculdade)", optional: true },
+            { key: "CIELO_ESCOLA_MERCHANT_ID", label: "MerchantId (Escola)", optional: true },
+            { key: "CIELO_ESCOLA_MERCHANT_KEY", label: "MerchantKey (Escola)", optional: true },
+            { key: "CIELO_ESCOLA_SOP_CLIENT_ID", label: "SOP ClientId (Escola)", optional: true },
+            { key: "CIELO_ESCOLA_SOP_CLIENT_SECRET", label: "SOP ClientSecret (Escola)", optional: true },
+            { plain: true, key: "CIELO_PIX_PROVIDER", label: "Provedor do Pix (opcional)", optional: true, placeholder: "Cielo2" },
+            { plain: true, key: "CIELO_BOLETO_PROVIDER", label: "Provedor do boleto (opcional)", optional: true, placeholder: "Bradesco2" },
         ],
     },
     {
@@ -204,6 +220,14 @@ async function runTest(id: string, db: any): Promise<{ ok: boolean; message: str
         }));
         const bad = res.filter((x) => !x.ok);
         return { ok: !bad.length, message: res.map((x) => `${x.name}: ${x.msg}`).join(" · ") };
+    }
+    if (id === "cielo") {
+        const { data: cfg } = await db.from("mat_config").select("cielo_ambiente").eq("id", 1).maybeSingle();
+        const amb = cfg?.cielo_ambiente === "producao" ? "producao" : "sandbox";
+        const c = await credenciais("faculdade", amb);
+        if (!c) return { ok: false, message: "Falta MerchantId/MerchantKey da Faculdade." };
+        const t = await sopAccessToken(c);
+        return t.ok ? { ok: true, message: `Conectado (${amb}): o SOP devolveu um token.` } : { ok: false, message: t.error ?? "Falha ao obter token do SOP." };
     }
     return { ok: false, message: "Integração desconhecida." };
 }
