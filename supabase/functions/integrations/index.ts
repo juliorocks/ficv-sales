@@ -11,7 +11,7 @@ import { corsHeaders, identify, isAdmin, jsonRes } from "../_shared/ai.ts";
 import { forgetSecret, getSecret } from "../_shared/secrets.ts";
 import { GITHUB_REPO } from "../_shared/gh-dispatch.ts";
 import { loadSettings, zpro, zproErr } from "../_shared/vivaconnect.ts";
-import { emailLayout, portalUrl, sendEmail } from "../_shared/email.ts";
+import { emailLayout, portalUrl, sendEmail, sendViaSes } from "../_shared/email.ts";
 import { retorno, sponteCall } from "../_shared/sponte.ts";
 
 type Field = { key: string; label: string; placeholder?: string; optional?: boolean; help?: string; plain?: boolean }; // plain = não é segredo: mostra o valor
@@ -58,6 +58,17 @@ const REGISTRY: Integration[] = [
               help: "Link usado nos e-mails, na redefinição de senha e no WhatsApp. Vazio = ficv-sales.vercel.app/aluno." },
             { plain: true, key: "RESEND_INBOUND_DOMAIN", label: "Domínio de respostas (opcional)", optional: true, placeholder: "xxxx.resend.app ou respostas.ficv.edu.br",
               help: "Pro aluno responder o chamado pelo e-mail. Resend → Receiving (endereço .resend.app ou domínio com MX)." },
+        ],
+    },
+    {
+        id: "ses", name: "Amazon SES (e-mails)", description: "Envio de e-mails pelo SES (us-east-1). Só vale com 'Provedor' = ses; se o SES recusar, o envio cai na Resend.",
+        fields: [
+            { plain: true, key: "EMAIL_PROVEDOR", label: "Provedor", optional: true, placeholder: "ses (vazio = Resend)", help: "Digite ses para enviar pelo SES." },
+            { key: "SES_ACCESS_KEY_ID", label: "Access Key ID", placeholder: "AKIA...", help: "Usuário IAM ses-sistema-ficv." },
+            { key: "SES_SECRET_ACCESS_KEY", label: "Secret Access Key" },
+            { plain: true, key: "SES_FROM", label: "Remetente", placeholder: "FICV <atendimento@email.ficv.edu.br>", help: "Precisa ser do domínio verificado no SES." },
+            { plain: true, key: "SES_REGION", label: "Região (opcional)", optional: true, placeholder: "us-east-1" },
+            { plain: true, key: "SES_CONFIG_SET", label: "Configuration Set (opcional)", optional: true, placeholder: "ficv-sistema" },
         ],
     },
     {
@@ -114,6 +125,15 @@ async function runTest(id: string, db: any): Promise<{ ok: boolean; message: str
         const xml = await sponteCall("GetSituacoesAlunos", {});
         const ret = retorno(xml);
         return /^01\b/.test(ret) ? { ok: true, message: `Conectado — ${ret.replace(/^\d+\s*-\s*/, "")}` } : { ok: false, message: ret || "Resposta inesperada do Sponte." };
+    }
+    if (id === "ses") {
+        if (!(await getSecret("SES_ACCESS_KEY_ID")) || !(await getSecret("SES_SECRET_ACCESS_KEY"))) return { ok: false, message: "Falta a Access Key ou a Secret." };
+        if (!(await getSecret("SES_FROM"))) return { ok: false, message: "Falta o Remetente (ex.: FICV <atendimento@email.ficv.edu.br>)." };
+        const prov = (await getSecret("EMAIL_PROVEDOR")).trim().toLowerCase();
+        const sent = await sendViaSes("success@simulator.amazonses.com", "Teste de conexão — Connect FICV", "<p>Teste de conexão do SES.</p>");
+        return sent.ok
+            ? { ok: true, message: prov === "ses" ? "Conectado: o SES aceitou o envio (simulador da AWS)." : "Credenciais ok (simulador da AWS), mas o Provedor ainda não é 'ses': os e-mails seguem pela Resend." }
+            : { ok: false, message: sent.error ?? "Falha no envio." };
     }
     if (id === "resend") {
         const key = await getSecret("RESEND_API_KEY"), from = await getSecret("RESEND_FROM");

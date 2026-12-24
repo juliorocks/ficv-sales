@@ -1,9 +1,52 @@
-// E-mail transacional via Resend. Chave e remetente em Gestão > Integrações
+// E-mail transacional via Resend (padrão) ou Amazon SES (EMAIL_PROVEDOR=ses). Chave e remetente em Gestão > Integrações
 // (RESEND_API_KEY, RESEND_FROM — ex.: "FICV <atendimento@ficv.edu.br>", domínio
 // verificado na Resend).
 import { getSecret } from "./secrets.ts";
 
-export async function sendEmail(to: string, subject: string, html: string, replyTo?: string | null,
+const enc = new TextEncoder();
+const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const sha256hex = async (s: string) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+async function hmacRaw(key: ArrayBuffer | Uint8Array, msg: string): Promise<ArrayBuffer> {
+    const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    return crypto.subtle.sign("HMAC", k, enc.encode(msg));
+}
+
+/** Envio pelo Amazon SES v2 (REST + assinatura SigV4, sem SDK). */
+export async function sendViaSes(to: string, subject: string, html: string, replyTo?: string | null,
+    thread?: { messageId: string; references: string[] }): Promise<{ ok: boolean; id?: string; error?: string; http?: boolean }> {
+    const [akid, secret, from] = [await getSecret("SES_ACCESS_KEY_ID"), await getSecret("SES_SECRET_ACCESS_KEY"), await getSecret("SES_FROM")];
+    if (!akid || !secret || !from) return { ok: false, error: "SES não configurado (Gestão > Integrações)." };
+    const region = (await getSecret("SES_REGION")).trim() || "us-east-1";
+    const configSet = (await getSecret("SES_CONFIG_SET")).trim() || "ficv-sistema";
+    const host = `email.${region}.amazonaws.com`;
+    const headers = thread?.references.length
+        ? [{ Name: "In-Reply-To", Value: thread.references[thread.references.length - 1] }, { Name: "References", Value: thread.references.join(" ") }]
+        : [];
+    const body = JSON.stringify({
+        FromEmailAddress: from, Destination: { ToAddresses: [to] }, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
+        ConfigurationSetName: configSet,
+        Content: { Simple: { Subject: { Data: subject, Charset: "UTF-8" }, Body: { Html: { Data: html, Charset: "UTF-8" } }, ...(headers.length ? { Headers: headers } : {}) } },
+    });
+    const now = new Date(), amzDate = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""), day = amzDate.slice(0, 8);
+    const payloadHash = await sha256hex(body);
+    const canonical = ["POST", "/v2/email/outbound-emails", "", `content-type:application/json\nhost:${host}\nx-amz-date:${amzDate}\n`, "content-type;host;x-amz-date", payloadHash].join("\n");
+    const scope = `${day}/${region}/ses/aws4_request`;
+    const toSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256hex(canonical)].join("\n");
+    let k: ArrayBuffer | Uint8Array = enc.encode(`AWS4${secret}`);
+    for (const part of [day, region, "ses", "aws4_request"]) k = await hmacRaw(k, part);
+    const signature = hex(await hmacRaw(k, toSign));
+    try {
+        const r = await fetch(`https://${host}/v2/email/outbound-emails`, {
+            method: "POST", body, signal: AbortSignal.timeout(20000),
+            headers: { "Content-Type": "application/json", "X-Amz-Date": amzDate,
+                Authorization: `AWS4-HMAC-SHA256 Credential=${akid}/${scope}, SignedHeaders=content-type;host;x-amz-date, Signature=${signature}` },
+        });
+        const d = await r.json().catch(() => null);
+        return r.ok ? { ok: true, id: d?.MessageId } : { ok: false, http: true, error: `SES HTTP ${r.status}: ${d?.message ?? d?.Message ?? "sem detalhe"}` };
+    } catch (e) { return { ok: false, error: `SES: ${(e as Error).message}` }; }
+}
+
+async function sendViaResend(to: string, subject: string, html: string, replyTo?: string | null,
     thread?: { messageId: string; references: string[] }): Promise<{ ok: boolean; id?: string; error?: string }> {
     const key = await getSecret("RESEND_API_KEY");
     const from = await getSecret("RESEND_FROM");
@@ -19,6 +62,20 @@ export async function sendEmail(to: string, subject: string, html: string, reply
     });
     const d = await r.json().catch(() => null);
     return r.ok ? { ok: true, id: d?.id } : { ok: false, error: `Resend HTTP ${r.status}: ${d?.message ?? "sem detalhe"}` };
+}
+
+/** Provedor = segredo EMAIL_PROVEDOR ("ses" liga o Amazon SES; vazio/"resend" = Resend).
+ *  Com SES ligado, recusa HTTP do SES (ex.: sandbox, remetente não verificado) cai na Resend. */
+export async function sendEmail(to: string, subject: string, html: string, replyTo?: string | null,
+    thread?: { messageId: string; references: string[] }): Promise<{ ok: boolean; id?: string; error?: string }> {
+    if ((await getSecret("EMAIL_PROVEDOR")).trim().toLowerCase() === "ses") {
+        const r = await sendViaSes(to, subject, html, replyTo, thread);
+        if (r.ok || !r.http) return r;
+        console.error("SES recusou, usando Resend:", r.error);
+        const f = await sendViaResend(to, subject, html, replyTo, thread);
+        return f.ok ? f : { ok: false, error: `${r.error} | ${f.error}` };
+    }
+    return sendViaResend(to, subject, html, replyTo, thread);
 }
 
 const escHtml = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
