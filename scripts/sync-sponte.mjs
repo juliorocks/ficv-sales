@@ -195,7 +195,8 @@ async function syncAbertas() {
     console.log(`  Buscando parcelas por vencimento ${ini} → ${fim}...`);
     const cursor = new Date(ini + 'T12:00:00');
     const last   = new Date(fim + 'T12:00:00');
-    let total = 0;
+    let total = 0, falhas = 0;
+    const inicioRodada = new Date().toISOString();
     while (cursor <= last) {
         const cs = cursor.toISOString().split('T')[0];
         cursor.setMonth(cursor.getMonth() + 1);
@@ -203,15 +204,28 @@ async function syncAbertas() {
         const ce = cursor < last ? cursor.toISOString().split('T')[0] : fim;
         const xml = await soapCall('GetParcelas',
             `<sParametrosBusca>DataVencimento=${cs.replace(/-/g,'/')} e ${ce.replace(/-/g,'/')}</sParametrosBusca>`
-        ).catch(e => { console.error(`  vencimento ${cs}→${ce}: ${e.message}`); return ''; });
+        ).catch(e => { console.error(`  vencimento ${cs}→${ce}: ${e.message}`); falhas++; return ''; });
         cursor.setDate(cursor.getDate() + 1);
-        if (!xml) continue;
+        if (!xml) { falhas++; continue; }
         const rows = parseParcelas(xml);
         await pgUpsert(PFX + 'sponte_parcelas', rows, 'conta_receber_id,numero_parcela');
         total += rows.length;
         process.stdout.write(`\r  ${total} parcelas por vencimento...`);
     }
     console.log(`\n  ✓ ${total} parcelas por vencimento sincronizadas`);
+
+    // Plano refeito no Sponte (ex.: antecipação) apaga/substitui a conta antiga: a linha velha ficava Pendente
+    // para sempre no espelho e disparava cobrança a quem estava em dia. Pendente do período que a busca desta
+    // rodada não devolveu mais não existe no Sponte: vira Cancelada. Só com a rodada inteira sem falha.
+    if (falhas === 0 && total > 0) {
+        const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${PFX}sponte_parcelas?situacao_parcela=eq.Pendente&vencimento=gte.${ini}&vencimento=lte.${fim}&synced_at=lt.${inicioRodada}`, {
+            method: 'PATCH',
+            headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+            body: JSON.stringify({ situacao_parcela: 'Cancelada' }),
+        });
+        const baixadas = r.ok ? (await r.json()).length : -1;
+        console.log(baixadas >= 0 ? `  ✓ ${baixadas} parcelas pendentes que sumiram do Sponte marcadas como canceladas` : `  ! limpeza de pendentes velhas falhou: HTTP ${r.status}`);
+    } else if (falhas) console.log(`  ! ${falhas} janelas falharam: limpeza de pendentes velhas não rodou`);
 }
 
 // INPC (série 188 do Banco Central) para atualizar parcelas em atraso no dashboard de inadimplência
