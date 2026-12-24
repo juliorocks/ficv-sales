@@ -17,12 +17,15 @@ export type TurmaNota = { turma: string; semestre: string | null; linhas: LinhaN
 
 /** Histórico do Sponte completado com o Moodle: período sem boletim no Sponte entra pelos cursos do Moodle, e disciplina sem nota no Sponte ganha a nota final do Moodle. */
 export const MEDIA_APROVACAO = 7
+/** Média mínima depois da prova final: abaixo de 7 o aluno faz a final e passa com 5,0 (regra da secretaria, caso Yago/Hebraico I, 2026-12-24). */
+export const MEDIA_APROVACAO_FINAL = 5
 export const numNota = (v: string | null) => { if (v == null) return null; const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : null }
-/** Situação calculada pela média (7,0), só para período encerrado ou curso do Moodle concluído; fora disso fica sem situação. */
+/** Situação calculada pela média (7,0 direto; 5,0 após a prova final), só para período encerrado ou curso do Moodle concluído; fora disso fica sem situação. */
 export const situacaoCalculada = (media: string | null, fechado: boolean) => {
   const n = numNota(media)
   if (!fechado || n == null) return null
-  return n >= MEDIA_APROVACAO ? 'Aprovado' : 'Reprovado'
+  // o total do Moodle entre 5 e 7 só existe depois da prova final (sem ela a média parcial fica abaixo disso ou o aluno já passou com 7)
+  return n >= MEDIA_APROVACAO_FINAL ? 'Aprovado' : 'Reprovado'
 }
 
 
