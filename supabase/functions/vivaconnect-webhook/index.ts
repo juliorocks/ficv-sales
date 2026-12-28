@@ -19,6 +19,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import { advanceAiStage, fillTemplate, findLeadByPhone, firstName, loadSettings, markAiHandedOff, markHumanReplied, parseWebhook, toZproNumber, zpro, zproErr } from "../_shared/vivaconnect.ts";
 import { getSecret } from "../_shared/secrets.ts";
+import { abrirAtendimentoDoAluno } from "../_shared/atendimentoAuto.ts";
 import { type HubMsg, loadDestinations, planejar } from "../_shared/hub.ts";
 
 // Bots de IA embutidos do Z-PRO que vêm LIGADOS por padrão em ticket novo
@@ -414,6 +415,31 @@ Deno.serve(async (req) => {
             // quem recebe o aviso do Portal não fica preso em "IA Atendendo" sem resposta de ninguém (caso Bruna, 2026-12-09)
             if (lead?.stage_id === 9) await markAiHandedOff(db, lead.id, "Aluno: aviso do Portal enviado, sem IA");
             if (!settings.student_reply_enabled) return await done("stored:aluno (resposta do portal desligada)", lead?.id ?? null);
+            // aluno com matrícula ativa pedindo financeiro/secretaria/suporte: o atendimento é aberto sozinho no Portal
+            // e o protocolo vai pelo WhatsApp (2026-12-28, pedido do usuário)
+            if (m.body && !lead?.assigned_to_id && ALUNO_PELAS_PALAVRAS.test(m.body)) {
+                try {
+                    const numAt = toZproNumber(m.number)!;
+                    const r = await abrirAtendimentoDoAluno(db, { telefone: m.number, texto: m.body, leadId: lead?.id ?? null });
+                    if (r.ok) {
+                        const { data: jaAvisado } = await db.from("vivaconnect_outbox").select("id").eq("kind", "student_reply").eq("number", numAt).like("body", `%Protocolo: *${r.protocolo}*%`)
+                            .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()).limit(1).maybeSingle();
+                        if (jaAvisado) return await done(`stored:aluno (atendimento ${r.protocolo} já informado)`, lead?.id ?? null);
+                        await db.from("vivaconnect_outbox").insert({
+                            lead_id: lead?.id ?? null, channel_id: ch.id, kind: "student_reply", number: numAt,
+                            body: `Oi, ${firstName(r.nome) || "tudo bem"}! 😊 Aqui é o atendimento *comercial*, e não resolvemos assuntos de quem já é aluno.\n\n` +
+                                `Por isso já abri o seu atendimento no *Portal do Aluno*:\n📋 Protocolo: *${r.protocolo}*\n\n` +
+                                `👉 *Entre no Portal para acompanhar e responder:* ${r.link}\n🔑 Login: seu CPF. Primeira senha: também o CPF (só números).\n\n` +
+                                `⚠️ A Secretaria e o Financeiro só atendem por lá: se você não entrar no Portal, não vai ver as respostas.`,
+                        });
+                        if (lead?.id) await db.from("lead_notes").insert({ lead_id: lead.id, note: `📋 Atendimento ${r.protocolo} ${r.novo ? "aberto" : "já existia"} no Portal automaticamente (assunto de aluno).` });
+                        return await done(`stored:aluno → atendimento ${r.protocolo} ${r.novo ? "aberto" : "reaproveitado"}`, lead?.id ?? null);
+                    }
+                    console.log("atendimento-auto não aberto:", r.motivo);
+                } catch (e) {
+                    console.error("atendimento-auto:", e);
+                }
+            }
             const since = new Date(Date.now() - 24 * 3600_000).toISOString();
             const number = toZproNumber(m.number)!;
             const { data: recent } = await db.from("vivaconnect_outbox").select("id")
