@@ -430,6 +430,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.email-inbound]
 verify_jwt = false
+[functions.ses-eventos]
+verify_jwt = false
 [functions.marketing-form-submit]
 verify_jwt = false
 [functions.cpa-form]

@@ -5,6 +5,9 @@
 // O chamado sai do endereço assinado chamado-<id>-<sig>@<RESEND_INBOUND_DOMAIN>
 // (Reply-To dos nossos e-mails) e o remetente precisa ser o e-mail do aluno.
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
+import PostalMime from "npm:postal-mime@2.4.3";
+import { awsFetch, awsEnc } from "../_shared/aws.ts";
+import { confirmarSns, lerSns } from "../_shared/sns.ts";
 import { getSecret } from "../_shared/secrets.ts";
 import { emailLayout, escHtml, parseLeadReplyAddress, parseTicketReplyAddress, portalUrl, sendEmail } from "../_shared/email.ts";
 
@@ -27,6 +30,24 @@ function onlyNewText(t: string): string {
 const htmlToText = (h: string) => h.replace(/<(br|\/p|\/div|\/li)\s*\/?>/gi, "\n").replace(/<blockquote[\s\S]*$/i, "")
     .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
 
+
+/** Corpo do e-mail recebido: pela API da Resend, ou (SES) lendo o arquivo guardado no S3. */
+async function corpo(d: any): Promise<{ text?: string; html?: string } | { erro: string }> {
+    if (d.s3) {
+        const [akid, secret] = [await getSecret("SES_ACCESS_KEY_ID"), await getSecret("SES_SECRET_ACCESS_KEY")];
+        const region = (await getSecret("SES_REGION")).trim() || "us-east-1";
+        const r = await awsFetch({ service: "s3", region, host: `${d.s3.bucket}.s3.${region}.amazonaws.com`,
+            path: "/" + String(d.s3.key).split("/").map(awsEnc).join("/"), akid, secret, signal: AbortSignal.timeout(20000) });
+        if (!r.ok) return { erro: `S3 ${r.status}` };
+        const mail = await PostalMime.parse(new Uint8Array(await r.arrayBuffer()));
+        return { text: mail.text, html: mail.html };
+    }
+    const apiKey = await getSecret("RESEND_API_KEY");
+    const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${apiKey}` } });
+    const full = await r.json().catch(() => null);
+    return r.ok ? full : { erro: `Resend ${r.status}` };
+}
+
 // Resposta de lead (conversa comercial, quando o WhatsApp não entregou): entra no histórico do
 // lead como mensagem do cliente, provider 'email'. origin 'channel' pra o badge de resposta
 // pendente pegar; o cálculo da janela de 24h do WhatsApp ignora provider 'email' (não abre
@@ -39,10 +60,8 @@ async function handleLeadReply(db: any, leadId: number, d: any): Promise<Respons
         console.warn(`email-inbound: remetente ${from} não é o e-mail do lead ${leadId}`);
         return j({ ignored: "remetente não confere" });
     }
-    const apiKey = await getSecret("RESEND_API_KEY");
-    const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${apiKey}` } });
-    const full = await r.json().catch(() => null);
-    if (!r.ok) return j({ error: `Resend ${r.status}` }, 502);
+    const full: any = await corpo(d);
+    if (full?.erro) return j({ error: full.erro }, 502);
     const texto = onlyNewText(full?.text || htmlToText(full?.html || ""));
     if (!texto) return j({ ignored: "e-mail sem texto novo" });
 
@@ -57,16 +76,7 @@ async function handleLeadReply(db: any, leadId: number, d: any): Promise<Respons
     return j({ ok: true, lead: leadId });
 }
 
-Deno.serve(async (req) => {
-    if (req.method !== "POST") return j({ ok: true });
-    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const key = (await db.from("app_internal").select("value").eq("key", "inbound_key").maybeSingle()).data?.value;
-    if (!key || new URL(req.url).searchParams.get("key") !== key) return j({ error: "unauthorized" }, 401);
-
-    const ev = await req.json().catch(() => null);
-    if (ev?.type !== "email.received" || !ev.data?.email_id) return j({ ignored: "evento não é email.received" });
-    const d = ev.data;
-
+async function processar(db: any, d: any): Promise<Response> {
     const destinos = [...(d.to ?? []), ...(d.received_for ?? []), ...(d.cc ?? [])];
     let ticketId: number | null = null;
     for (const addr of destinos) {
@@ -104,10 +114,8 @@ Deno.serve(async (req) => {
         return j({ ignored: "chamado resolvido — aviso enviado" });
     }
 
-    const apiKey = await getSecret("RESEND_API_KEY");
-    const r = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, { headers: { Authorization: `Bearer ${apiKey}` } });
-    const full = await r.json().catch(() => null);
-    if (!r.ok) return j({ error: `Resend ${r.status}` }, 502);
+    const full: any = await corpo(d);
+    if (full?.erro) return j({ error: full.erro }, 502);
     const texto = onlyNewText(full?.text || htmlToText(full?.html || ""));
     if (!texto) return j({ ignored: "e-mail sem texto novo" });
 
@@ -121,4 +129,42 @@ Deno.serve(async (req) => {
         ...(t.status === "aguardando_aluno" || t.status === "resolvido" ? { status: "em_atendimento" } : {}),
     }).eq("id", t.id);
     return j({ ok: true, ticket: t.protocolo });
+}
+
+// SES: o aviso do SNS traz só os metadados; o e-mail inteiro está no bucket S3 (regra de recebimento).
+async function receberSes(db: any, sns: Record<string, string>): Promise<Response> {
+    if (sns.Type !== "Notification") return j({ ok: await confirmarSns(sns) });
+    let ev: any;
+    try { ev = JSON.parse(sns.Message); } catch { return j({ ignored: "mensagem não é JSON" }); }
+    if (ev.notificationType !== "Received") return j({ ignored: "não é e-mail recebido" });
+    const rc = ev.receipt ?? {};
+    const reprovado = ["spamVerdict", "virusVerdict", "dmarcVerdict"].find((k) => rc[k]?.status === "FAIL");
+    if (reprovado) return j({ ignored: `${reprovado} reprovou` });
+    const s3 = rc.action?.type === "S3" ? { bucket: rc.action.bucketName, key: rc.action.objectKey } : null;
+    if (!s3?.bucket || !s3?.key) return j({ ignored: "sem arquivo no S3" });
+    const mail = ev.mail ?? {};
+    const sid = `${sns.MessageId}`;
+    if ((await db.from("email_eventos").select("id").eq("sns_id", sid).maybeSingle()).data) return j({ ignored: "já processado" });
+    const res = await processar(db, {
+        email_id: mail.messageId, from: (mail.commonHeaders?.from ?? [mail.source])[0] ?? "",
+        to: [...(mail.destination ?? []), ...(rc.recipients ?? [])], received_for: [], cc: [], s3,
+    });
+    if (res.status < 500) await db.from("email_eventos").insert({ sns_id: sid, tipo: "recebido", message_id: mail.messageId ?? null,
+        email: String((mail.commonHeaders?.from ?? [])[0] ?? "").toLowerCase().slice(0, 200), detalhe: { s3 } });
+    return res;
+}
+
+Deno.serve(async (req) => {
+    if (req.method !== "POST") return j({ ok: true });
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    if (req.headers.get("x-amz-sns-message-type")) {
+        const sns = await lerSns(await req.text());
+        return sns ? await receberSes(db, sns) : j({ error: "unauthorized" }, 401);
+    }
+    const key = (await db.from("app_internal").select("value").eq("key", "inbound_key").maybeSingle()).data?.value;
+    if (!key || new URL(req.url).searchParams.get("key") !== key) return j({ error: "unauthorized" }, 401);
+
+    const ev = await req.json().catch(() => null);
+    if (ev?.type !== "email.received" || !ev.data?.email_id) return j({ ignored: "evento não é email.received" });
+    return await processar(db, ev.data);
 });

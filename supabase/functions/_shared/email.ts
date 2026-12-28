@@ -1,15 +1,9 @@
 // E-mail transacional via Resend (padrão) ou Amazon SES (EMAIL_PROVEDOR=ses). Chave e remetente em Gestão > Integrações
 // (RESEND_API_KEY, RESEND_FROM — ex.: "FICV <atendimento@ficv.edu.br>", domínio
 // verificado na Resend).
+import { createClient } from "npm:@supabase/supabase-js@2.47.10";
+import { awsFetch } from "./aws.ts";
 import { getSecret } from "./secrets.ts";
-
-const enc = new TextEncoder();
-const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const sha256hex = async (s: string) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
-async function hmacRaw(key: ArrayBuffer | Uint8Array, msg: string): Promise<ArrayBuffer> {
-    const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    return crypto.subtle.sign("HMAC", k, enc.encode(msg));
-}
 
 /** Envio pelo Amazon SES v2 (REST + assinatura SigV4, sem SDK). */
 export async function sendViaSes(to: string, subject: string, html: string, replyTo?: string | null,
@@ -18,7 +12,6 @@ export async function sendViaSes(to: string, subject: string, html: string, repl
     if (!akid || !secret || !from) return { ok: false, error: "SES não configurado (Gestão > Integrações)." };
     const region = (await getSecret("SES_REGION")).trim() || "us-east-1";
     const configSet = (await getSecret("SES_CONFIG_SET")).trim() || "ficv-sistema";
-    const host = `email.${region}.amazonaws.com`;
     const headers = thread?.references.length
         ? [{ Name: "In-Reply-To", Value: thread.references[thread.references.length - 1] }, { Name: "References", Value: thread.references.join(" ") }]
         : [];
@@ -27,20 +20,9 @@ export async function sendViaSes(to: string, subject: string, html: string, repl
         ConfigurationSetName: configSet,
         Content: { Simple: { Subject: { Data: subject, Charset: "UTF-8" }, Body: { Html: { Data: html, Charset: "UTF-8" } }, ...(headers.length ? { Headers: headers } : {}) } },
     });
-    const now = new Date(), amzDate = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""), day = amzDate.slice(0, 8);
-    const payloadHash = await sha256hex(body);
-    const canonical = ["POST", "/v2/email/outbound-emails", "", `content-type:application/json\nhost:${host}\nx-amz-date:${amzDate}\n`, "content-type;host;x-amz-date", payloadHash].join("\n");
-    const scope = `${day}/${region}/ses/aws4_request`;
-    const toSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256hex(canonical)].join("\n");
-    let k: ArrayBuffer | Uint8Array = enc.encode(`AWS4${secret}`);
-    for (const part of [day, region, "ses", "aws4_request"]) k = await hmacRaw(k, part);
-    const signature = hex(await hmacRaw(k, toSign));
     try {
-        const r = await fetch(`https://${host}/v2/email/outbound-emails`, {
-            method: "POST", body, signal: AbortSignal.timeout(20000),
-            headers: { "Content-Type": "application/json", "X-Amz-Date": amzDate,
-                Authorization: `AWS4-HMAC-SHA256 Credential=${akid}/${scope}, SignedHeaders=content-type;host;x-amz-date, Signature=${signature}` },
-        });
+        const r = await awsFetch({ service: "ses", region, host: `email.${region}.amazonaws.com`, path: "/v2/email/outbound-emails",
+            method: "POST", body, headers: { "Content-Type": "application/json" }, akid, secret, signal: AbortSignal.timeout(20000) });
         const d = await r.json().catch(() => null);
         return r.ok ? { ok: true, id: d?.MessageId } : { ok: false, http: true, error: `SES HTTP ${r.status}: ${d?.message ?? d?.Message ?? "sem detalhe"}` };
     } catch (e) { return { ok: false, error: `SES: ${(e as Error).message}` }; }
@@ -64,10 +46,23 @@ async function sendViaResend(to: string, subject: string, html: string, replyTo?
     return r.ok ? { ok: true, id: d?.id } : { ok: false, error: `Resend HTTP ${r.status}: ${d?.message ?? "sem detalhe"}` };
 }
 
+let _sdb: ReturnType<typeof createClient> | null = null;
+/** Endereço que deu bounce permanente ou reclamação (tabela email_supressao, alimentada pelo ses-eventos). */
+async function suprimido(to: string): Promise<string | null> {
+    if (/@(simulator\.amazonses\.com|resend\.dev)$/i.test(to)) return null;
+    try {
+        _sdb ??= createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+        const { data } = await _sdb.from("email_supressao").select("tipo").eq("email", to.trim().toLowerCase()).maybeSingle();
+        return (data as { tipo?: string } | null)?.tipo ?? null;
+    } catch { return null; }
+}
+
 /** Provedor = segredo EMAIL_PROVEDOR ("ses" liga o Amazon SES; vazio/"resend" = Resend).
  *  Com SES ligado, recusa HTTP do SES (ex.: sandbox, remetente não verificado) cai na Resend. */
 export async function sendEmail(to: string, subject: string, html: string, replyTo?: string | null,
     thread?: { messageId: string; references: string[] }): Promise<{ ok: boolean; id?: string; error?: string }> {
+    const sup = await suprimido(to);
+    if (sup) return { ok: false, error: `Endereço suprimido (${sup}): o e-mail voltou ou foi marcado como spam antes.` };
     if ((await getSecret("EMAIL_PROVEDOR")).trim().toLowerCase() === "ses") {
         const r = await sendViaSes(to, subject, html, replyTo, thread);
         if (r.ok || !r.http) return r;
