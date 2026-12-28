@@ -655,6 +655,22 @@ async function syncDeliveryStatus(db: any, settings: any) {
 }
 
 /** Envia UMA linha da fila (já com canal definido). Trava a linha com status 'sending'. */
+/** Primeira mensagem automática que falhou de vez (ex.: Baileys desconectado): lead reengajado por formulário e parado em IA Atendendo
+ *  (sem mensagem nossa e sem resposta dele) volta para a Entrada, mantendo o dono, para a equipe ver. 2026-12-28 (caso Van). */
+async function devolverLeadSemPrimeiraMensagem(db: any, row: any, err: string) {
+    try {
+        const { data: lead } = await db.from("leads").select("id, stage_id").eq("id", row.lead_id).maybeSingle();
+        const { data: ia } = await db.from("stages").select("id").ilike("name", "%ia atend%").maybeSingle();
+        const { data: ent } = await db.from("stages").select("id").ilike("name", "entrada").maybeSingle();
+        if (!lead || !ia || !ent || lead.stage_id !== ia.id) return;
+        const { data: resp } = await db.from("widechat_messages").select("id").eq("lead_id", row.lead_id).eq("origin", "channel").eq("interno", false).gt("created_at", row.created_at).limit(1);
+        if (resp?.length) return;
+        const agora = new Date().toISOString();
+        await db.from("leads").update({ stage_id: ent.id, stage_entry_date: agora, updated_at: agora }).eq("id", row.lead_id).eq("stage_id", ia.id);
+        await db.from("lead_notes").insert({ lead_id: row.lead_id, note: `⚠️ A primeira mensagem da Vivi não saiu (${err}). Lead devolvido à Entrada para atendimento humano.`, created_at: agora });
+    } catch (_) { /* não derruba o envio */ }
+}
+
 async function sendRow(db: any, settings: any, row: any, ch: any) {
     let execCh = await resolveExecChannel(db, ch);
     // a trava de custo Meta só faz sentido quando a chamada REALMENTE pode cair na API paga —
@@ -746,6 +762,7 @@ async function sendRow(db: any, settings: any, row: any, ch: any) {
             status: retry ? "queued" : "failed", error: err, response: r.data,
             scheduled_at: retry ? new Date(Date.now() + 5 * 60_000).toISOString() : row.scheduled_at,
         }).eq("id", row.id);
+        if (!retry && row.kind === "first_message" && row.lead_id) await devolverLeadSemPrimeiraMensagem(db, row, err);
         if (!badRecipient) {
             await markChannel(db, ch.id, false, err);
             if (execCh.id !== ch.id) await markChannel(db, execCh.id, false, err); // saúde da conexão que de fato tentou enviar
