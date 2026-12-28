@@ -210,8 +210,10 @@ Deno.serve(async (req) => {
         if (preferredContact === "whatsapp" && hit.stage != null && !isStaleReentry) {
             const { data: curStage } = await db.from("stages").select("name").eq("id", hit.stage).maybeSingle();
             if (!/matricul/i.test(curStage?.name ?? "")) {
-                const { data: iaStage } = await db.from("stages").select("id, name").ilike("name", "%ia atend%").maybeSingle();
-                if (iaStage && iaStage.id !== hit.stage) reengageStageId = iaStage.id;
+                // 28/12, pedido do usuário: vai para a ENTRADA (mantém o dono) e um agente manda o template aprovado;
+                // a saudação da Vivi não sai (Baileys fora do ar) e em IA Atendendo o lead ficava esquecido.
+                const { data: entStage } = await db.from("stages").select("id, name").ilike("name", "entrada").maybeSingle();
+                if (entStage && entStage.id !== hit.stage) reengageStageId = entStage.id;
                 await db.from("ai_lead_sessions").delete().eq("lead_id", hit.id);
             }
         }
