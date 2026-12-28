@@ -481,7 +481,7 @@ async function tratarAlunoAtual(db: any, settings: any, leadId: number, channelI
 
 // Reserva quando a OpenAI falha: sem ela ninguém reconhece aluno pelo conteúdo (Nubia, 04/11).
 // Frases deliberadamente específicas, para não pegar quem só pergunta do curso antes de se matricular.
-const ALUNO_PELAS_PALAVRAS = /\b(j[áa]\s+)?sou\s+(ex[- ]?)?(aluno|aluna)\b|portal do aluno|\b(meu|minha|meus|minhas)\s+(curso|disciplinas?|notas?|boletos?|mensalidades?|matr[íi]cula|tutor|tutora|professor|professora)\b|n[ãa]o\s+(tem|aparece|consigo)\s+(a\s+)?disciplinas?|disciplinas?\s+(para|pra)\s+estudar|trancamento|rematr[íi]cula|segunda chamada|hist[óo]rico escolar|acesso ao (portal|ava|moodle)|\b(moodle|ava)\b/i;
+const ALUNO_PELAS_PALAVRAS = /\b(j[áa]\s+)?sou\s+(ex[- ]?)?(aluno|aluna)\b|portal do aluno|\b(meu|minha|meus|minhas)\s+(curso|disciplinas?|notas?|boletos?|mensalidades?|matr[íi]cula|tutor|tutora|professor|professora)\b|n[ãa]o\s+(tem|aparece|consigo)\s+(a\s+)?disciplinas?|disciplinas?\s+(para|pra)\s+estudar|trancamento|rematr[íi]cula|segunda chamada|hist[óo]rico escolar|acesso ao (portal|ava|moodle)|\b(moodle|ava)\b|\bfinanceiro\b|\bsecretaria\b|\bboletos?\b|\bparcelas?\b|\bmensalidades?\b|\bsegunda via\b|\bdeclara[çc][ãa]o\b|\bsuporte\b|\bcoordena[çc][ãa]o\b|\bpagamento (da|de|do) (mensalidade|parcela|boleto)/i;
 
 
 // Despedida pura (obrigada, valeu, tchau, Deus abençoe...): quem só agradece não deve nada a ninguém, o atendimento
