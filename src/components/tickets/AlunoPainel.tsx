@@ -440,7 +440,7 @@ export function AlunoFinanceiro() {
             <Copy className="w-3 h-3 shrink-0" /> {st.linha}
           </button>
         )}
-        {st?.msg && <p className="text-xs text-amber-400 mt-1">{st.msg} Se precisar, abra um chamado no Financeiro.</p>}
+        {st?.msg && <p className="text-xs text-amber-400 mt-1">{st.msg} Se precisar, abra um atendimento no Financeiro.</p>}
       </div>
     )
   }

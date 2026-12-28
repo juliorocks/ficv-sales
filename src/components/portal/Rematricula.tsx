@@ -60,7 +60,7 @@ function Texto({ estado, cfg }: { estado: Estado; cfg: Cfg }) {
       <p className="text-sm text-[var(--text-main)] mt-1">
         {estado === 'liberada'
           ? `Sua rematrícula para ${cfg.semestre} está liberada. Faça agora para garantir a sua vaga.`
-          : 'Você tem pendências financeiras, por isso a rematrícula ainda não está liberada. Regularize no Financeiro. Em caso de dúvida, abra um chamado com a Secretaria.'}
+          : 'Você tem pendências financeiras, por isso a rematrícula ainda não está liberada. Regularize no Financeiro. Em caso de dúvida, abra um atendimento com a Secretaria.'}
       </p>
       {estado === 'liberada' && (
         <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs font-medium text-[var(--text-main)]">
@@ -80,7 +80,7 @@ function Acoes({ estado, cfg, onFinanceiro, onChamado, depois }: { estado: Estad
         ? <a href={cfg.link} target="_blank" rel="noopener noreferrer" className={`${b} bg-emerald-600 text-white hover:bg-emerald-700`}>Fazer minha rematrícula →</a>
         : <>
             <button onClick={() => { depois?.(); onFinanceiro() }} className={`${b} bg-red-600 text-white hover:bg-red-700`}>Ver meu Financeiro →</button>
-            <button onClick={() => { depois?.(); onChamado() }} className={`${b} border border-[var(--border)] text-[var(--text-main)]`}>Abrir chamado na Secretaria</button>
+            <button onClick={() => { depois?.(); onChamado() }} className={`${b} border border-[var(--border)] text-[var(--text-main)]`}>Abrir atendimento na Secretaria</button>
           </>}
       {depois && <button onClick={depois} className={`${b} text-[var(--text-muted)]`}>Agora não</button>}
     </div>

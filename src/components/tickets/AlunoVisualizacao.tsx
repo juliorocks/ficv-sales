@@ -17,7 +17,7 @@ export function AlunoVisualizacao({ token }: { token: string }) {
     { id: 'inicio', label: 'Início', icon: Home },
     { id: 'financeiro', label: 'Financeiro', icon: Wallet },
     { id: 'notas', label: 'Notas', icon: BookOpen },
-    { id: 'chamados', label: 'Chamados', icon: Ticket },
+    { id: 'chamados', label: 'Atendimentos', icon: Ticket },
   ] as const
 
   return (
@@ -66,7 +66,7 @@ function ChamadosSomenteLeitura({ token }: { token: string }) {
   const lista = data?.tickets ?? []
   return (
     <div className="space-y-3">
-      <p className="text-xs text-[var(--text-muted)]">Chamados do aluno (somente leitura). Novos chamados são abertos pelo app do próprio aluno.</p>
+      <p className="text-xs text-[var(--text-muted)]">Atendimentos do aluno (somente leitura). Novos atendimentos são abertos pelo app do próprio aluno.</p>
       {lista.length === 0 && <p className="text-sm text-[var(--text-muted)] py-6 text-center">Nenhum chamado.</p>}
       {lista.map((t: any) => (
         <div key={t.protocolo} className="glass-card px-4 py-3">

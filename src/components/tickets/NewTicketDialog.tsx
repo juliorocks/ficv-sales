@@ -108,10 +108,10 @@ export function NewTicketDialog({ onClose, onCreated, prefill }: { onClose: () =
         curso_nome: tipo === 'turma' ? turmaSel!.curso : null,
       })
       setResults(data.results ?? [])
-      showSuccess(`${data.created} chamado(s) aberto(s)${data.failed ? `, ${data.failed} falharam` : ''}.`)
+      showSuccess(`${data.created} atendimento(s) aberto(s)${data.failed ? `, ${data.failed} falharam` : ''}.`)
       onCreated?.()
     } catch (e: any) {
-      showError(e?.message ?? 'Erro ao abrir chamado(s).')
+      showError(e?.message ?? 'Erro ao abrir atendimento(s).')
     } finally {
       setSaving(false)
     }
@@ -122,7 +122,7 @@ export function NewTicketDialog({ onClose, onCreated, prefill }: { onClose: () =
       <DialogContent className="max-w-lg bg-[var(--bg-card)] border-[var(--border)] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-[var(--text-main)]">
-            {results ? 'Resultado' : 'Abrir chamado'}
+            {results ? 'Resultado' : 'Abrir atendimento'}
           </DialogTitle>
         </DialogHeader>
 
@@ -203,7 +203,7 @@ export function NewTicketDialog({ onClose, onCreated, prefill }: { onClose: () =
                     <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] px-1"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Buscando matriculados…</div>
                   ) : roster && (
                     <p className="text-xs text-[var(--text-muted)] px-1">
-                      {roster.length} aluno{roster.length === 1 ? '' : 's'} vai{roster.length === 1 ? '' : 'ão'} receber este chamado.
+                      {roster.length} aluno{roster.length === 1 ? '' : 's'} vai{roster.length === 1 ? '' : 'ão'} receber este atendimento.
                       {roster.length === 0 && ' Essa turma não tem matrícula ativa.'}
                     </p>
                   )}
@@ -233,16 +233,16 @@ export function NewTicketDialog({ onClose, onCreated, prefill }: { onClose: () =
 
             {/* Assunto / título / mensagem */}
             <Select value={categoria} onValueChange={setCategoria}>
-              <SelectTrigger><SelectValue placeholder="Assunto do chamado" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Assunto do atendimento" /></SelectTrigger>
               <SelectContent>
                 {CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Título do chamado" maxLength={120} />
+            <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Título do atendimento" maxLength={120} />
             <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Mensagem inicial — o que o aluno vai ler primeiro" rows={4} />
 
             <Button className="w-full" disabled={!podeSubmeter || saving} onClick={submit}>
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : tipo === 'turma' && roster ? `Abrir ${roster.length} chamado(s)` : 'Abrir chamado'}
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : tipo === 'turma' && roster ? `Abrir ${roster.length} atendimento(s)` : 'Abrir atendimento'}
             </Button>
           </div>
         )}

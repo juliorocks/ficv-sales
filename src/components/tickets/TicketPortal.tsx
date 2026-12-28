@@ -216,14 +216,14 @@ function NewTicketDialog({ alunoId, alunoNome, alunoEmail, onClose, onCreated, o
       if (mErr) throw mErr
 
       qc.invalidateQueries({ queryKey: ['tickets'] })
-      showSuccess(`Chamado ${ticketData.protocolo} aberto!`)
+      showSuccess(`Atendimento ${ticketData.protocolo} aberto!`)
       onClose()
       onCreated?.(ticketData as Ticket)
     } catch (e: any) {
       showError(/ASSUNTO_JA_ABERTO/.test(e?.message ?? '')
-        ? 'Você já tem um chamado aberto nesse assunto. Continue por ele.'
+        ? 'Você já tem um atendimento aberto nesse assunto. Continue por ele.'
         : /LIMITE_TICKETS_ABERTOS/.test(e?.message ?? '')
-        ? `Você já tem ${LIMITE_TICKETS_ABERTOS} chamados em aberto. Continue por um deles ou aguarde a resolução.`
+        ? `Você já tem ${LIMITE_TICKETS_ABERTOS} atendimentos em aberto. Continue por um deles ou aguarde a resolução.`
         : (e?.message ?? 'Erro ao abrir ticket.'))
     } finally {
       setSaving(false)
@@ -242,8 +242,8 @@ function NewTicketDialog({ alunoId, alunoNome, alunoEmail, onClose, onCreated, o
         {limiteAtingido ? (
           <div className="space-y-3 mt-2">
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
-              Você já tem {LIMITE_TICKETS_ABERTOS} chamados em aberto. Para a equipe conseguir acompanhar, só é possível abrir outro depois que um deles for resolvido.
-              Se o assunto for o mesmo ou estiver ligado a um deles, continue pelo chamado existente.
+              Você já tem {LIMITE_TICKETS_ABERTOS} atendimentos em aberto. Para a equipe conseguir acompanhar, só é possível abrir outro depois que um deles for resolvido.
+              Se o assunto for o mesmo ou estiver ligado a um deles, continue pelo atendimento existente.
             </div>
             {abertos.map(t => (
               <button key={t.id} onClick={() => { onClose(); onCreated?.(t) }}
@@ -264,7 +264,7 @@ function NewTicketDialog({ alunoId, alunoNome, alunoEmail, onClose, onCreated, o
                 <span className="text-2xl">📄</span>
                 <div className="flex-1">
                   <p className="text-sm font-medium text-[var(--primary)]">Declaração de Matrícula</p>
-                  <p className="text-xs text-[var(--text-muted)]">Emita agora, na hora, sem abrir chamado</p>
+                  <p className="text-xs text-[var(--text-muted)]">Emita agora, na hora, sem abrir atendimento</p>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[var(--primary)]" />
               </button>
@@ -373,13 +373,13 @@ function NewTicketDialog({ alunoId, alunoNome, alunoEmail, onClose, onCreated, o
             {duplicateTicket && (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm space-y-2">
                 <p className="text-amber-200">
-                  Você já tem o chamado <span className="font-mono">{duplicateTicket.protocolo}</span> aberto nesse mesmo assunto
+                  Você já tem o atendimento <span className="font-mono">{duplicateTicket.protocolo}</span> aberto nesse mesmo assunto
                   ("{duplicateTicket.titulo}", {STATUS_LABELS[duplicateTicket.status] ?? duplicateTicket.status}). Não é possível abrir outro
-                  nesse assunto: continue por esse chamado, que a equipe já está acompanhando.
+                  nesse assunto: continue por esse atendimento, que a equipe já está acompanhando.
                 </p>
                 <Button size="sm" variant="outline" className="w-full"
                   onClick={() => { onClose(); onCreated?.(duplicateTicket) }}>
-                  Continuar pelo chamado existente
+                  Continuar pelo atendimento existente
                 </Button>
               </div>
             )}
@@ -528,18 +528,18 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-[var(--text-main)]">{subChamados === 'chamados' ? 'Atendimento' : 'Documentos'}</h1>
-            <p className="text-sm text-[var(--text-muted)] mt-0.5">{subChamados === 'chamados' ? 'Abra solicitações e acompanhe o atendimento' : 'Emita na hora, sem abrir chamado'}</p>
+            <p className="text-sm text-[var(--text-muted)] mt-0.5">{subChamados === 'chamados' ? 'Abra solicitações e acompanhe o atendimento' : 'Emita na hora, sem abrir atendimento'}</p>
           </div>
           {subChamados === 'chamados' && (
             <Button onClick={() => setShowNew(true)} className="btn-primary gap-2 hidden sm:inline-flex">
-              <Plus className="w-4 h-4" /> Novo Chamado
+              <Plus className="w-4 h-4" /> Novo Atendimento
             </Button>
           )}
         </div>
 
         {/* Sub-abas */}
         <div className="flex gap-2">
-          {([['chamados', 'Chamados', TicketIcon], ['documentos', 'Documentos', FileText]] as const).map(([id, label, Icon]) => (
+          {([['chamados', 'Atendimentos', TicketIcon], ['documentos', 'Documentos', FileText]] as const).map(([id, label, Icon]) => (
             <button key={id} onClick={() => setSubChamados(id)}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors ${subChamados === id ? 'bg-[var(--primary)]/10 font-bold text-[var(--primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}`}>
               <Icon className="w-4 h-4" /> {label}
@@ -646,7 +646,7 @@ export function TicketPortal({ alunoId, alunoNome, alunoEmail, appInstalado, onL
       </div>}
 
       {/* Botão de chat (todas as abas): abre a solicitação de chamado */}
-      <button onClick={() => { setTab('chamados'); setSubChamados('chamados'); setShowNew(true) }} aria-label="Falar com a secretaria — abrir chamado" title="Abrir chamado"
+      <button onClick={() => { setTab('chamados'); setSubChamados('chamados'); setShowNew(true) }} aria-label="Falar com a secretaria — abrir atendimento" title="Abrir atendimento"
         className="fixed right-4 sm:right-6 z-40 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--primary)] text-white shadow-lg shadow-black/30 hover:scale-105 active:scale-95 transition-transform">
         <MessageCircle className="w-6 h-6" />
       </button>
