@@ -17,9 +17,10 @@
 //    Faculdade segue o fluxo acima; outra empresa recebe o número novo; sem assunto claro →
 //    a IA pergunta de forma natural (nunca um menu numerado).
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
-import { advanceAiStage, fillTemplate, findLeadByPhone, firstName, loadSettings, markAiHandedOff, markHumanReplied, parseWebhook, toZproNumber, zpro, zproErr } from "../_shared/vivaconnect.ts";
+import { advanceAiStage, fillTemplate, findLeadByPhone, firstName, loadSettings, markAiHandedOff, markHumanReplied, moveToEntradaFromAiAttending, parseWebhook, toZproNumber, zpro, zproErr } from "../_shared/vivaconnect.ts";
 import { getSecret } from "../_shared/secrets.ts";
 import { abrirAtendimentoDoAluno } from "../_shared/atendimentoAuto.ts";
+import { portalUrl } from "../_shared/email.ts";
 import { type HubMsg, loadDestinations, planejar } from "../_shared/hub.ts";
 
 // Bots de IA embutidos do Z-PRO que vêm LIGADOS por padrão em ticket novo
@@ -444,7 +445,29 @@ Deno.serve(async (req) => {
             const number = toZproNumber(m.number)!;
             const { data: recent } = await db.from("vivaconnect_outbox").select("id")
                 .eq("kind", "student_reply").eq("number", number).gte("created_at", since).limit(1).maybeSingle();
-            if (recent) return await done("stored:aluno (portal já enviado nas últimas 24h)", lead?.id ?? null);
+            if (recent) {
+                // reaberto pela mensagem do cliente e sem ninguém para responder: sai de IA Atendendo (caso Lorena, 2026-12-28)
+                if (lead?.id) {
+                    const { data: fresh } = await db.from("leads").select("stage_id").eq("id", lead.id).maybeSingle();
+                    if (fresh?.stage_id === 9) { await markAiHandedOff(db, lead.id, "Aluno: aviso do Portal já enviado, sem IA"); await moveToEntradaFromAiAttending(db, lead.id); }
+                    // já tem atendimento aberto no Portal: lembra o protocolo em vez de ficar mudo
+                    const { data: tk } = await db.from("tickets").select("protocolo").eq("lead_id", lead.id)
+                        .not("status", "in", "(resolvido,fechado)").order("created_at", { ascending: false }).limit(1).maybeSingle();
+                    if (tk?.protocolo && m.body) {
+                        const { data: lembrado } = await db.from("vivaconnect_outbox").select("id").eq("kind", "student_reply").eq("number", number)
+                            .like("body", `%Protocolo: *${tk.protocolo}*%lembrete%`).gte("created_at", since).limit(1).maybeSingle();
+                        if (!lembrado) {
+                            await db.from("vivaconnect_outbox").insert({
+                                lead_id: lead.id, channel_id: ch.id, kind: "student_reply", number,
+                                body: `Oi! 😊 Este é o atendimento comercial. O seu assunto já está com a Secretaria, no atendimento 📋 Protocolo: *${tk.protocolo}* (lembrete).\n\n` +
+                                    `👉 Acompanhe e responda pelo Portal do Aluno: ${await portalUrl()}\n🔑 Login: seu CPF.`,
+                            });
+                            return await done(`stored:aluno (lembrete do atendimento ${tk.protocolo})`, lead.id);
+                        }
+                    }
+                }
+                return await done("stored:aluno (portal já enviado nas últimas 24h)", lead?.id ?? null);
+            }
             await db.from("vivaconnect_outbox").insert({
                 lead_id: lead?.id ?? null, channel_id: ch.id, kind: "student_reply", number,
                 body: fillTemplate(settings.student_reply_template, { primeiro_nome: firstName(m.contactName ?? (aluno as any)?.aluno) || "tudo bem" }),
