@@ -188,7 +188,9 @@ async function boletimDaTurma(A: number, turma: number): Promise<Disciplina[]> {
         disciplina: d.nome, modulo: null, notas: [], media: null, faltas: null, situacao: null,
         avaliacoes: d.avaliacoes, exame_final: null,
     }));
-    return [...boletim.map((r) => {
+    const vistos = new Set<string>();
+    const unicos = boletim.filter((r) => { const k = [r.DisciplinaID, r.Disciplina, r.Modulo, r.Nota1, r.Nota2, r.Media, r.MediaFinal, r.TotalFaltas].join('|'); if (vistos.has(k)) return false; vistos.add(k); return true; });
+    return [...unicos.map((r) => {
         const notasRaw = [1, 2, 3, 4].map((i) => notaDe(r, i)).filter((v): v is string => !!v);
         // o Sponte da FICV não preenche Media/MediaFinal — com uma nota só, ela é o resultado
         const mediaRaw = n(r.MediaFinal) ?? n(r.Media) ?? (notasRaw.length === 1 ? notasRaw[0] : null);
@@ -208,6 +210,16 @@ async function boletimDaTurma(A: number, turma: number): Promise<Disciplina[]> {
             media = m.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
             notas = [media];
         }
+        // Turma Modular: o Sponte devolve Media/MediaFinal dividida por 5 (Nota1 10,0 com AV1 10 e AV2 10 vira 2,0) e marca
+        // Reprovado (2026-12-29, Monik, turma 1406). Com 1 nota consolidada que bate com a média das AV, vale a nota.
+        if (notasRaw.length === 1 && soAv.length >= 2 && soAv.length === avs.length && !exameRaw) {
+            const mAv = soAv.reduce((t, a) => t + brNum(a.nota), 0) / soAv.length;
+            const n1 = brNum(escala10(notasRaw[0])!);
+            if (Math.abs(mAv - n1) <= 0.06 && media && brNum(media) < n1 - 0.06) media = escala10(notasRaw[0]);
+        }
+        // nota 0,00 sem nenhuma avaliação lançada = disciplina ainda sem nota, não zero de verdade
+        const semLancamento = !avs.length && notasRaw.length >= 1 && notasRaw.every((v) => brNum(v) === 0) && !(exameRaw && brNum(exameRaw) > 0);
+        if (semLancamento) { notas = []; media = null; }
         return {
             disciplina: r.Disciplina, modulo: Number(r.Modulo) || null,
             notas, media,
