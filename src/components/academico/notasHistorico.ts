@@ -50,7 +50,14 @@ export function itensDeNotas(h: any[], moodle: any[], matriculas: any[]): ItemAg
   const itens: ItemAgr<TurmaNota>[] = []
   for (const [turma, ds] of porTurma) {
     const t = parteNome(turma)
-    const linhas = ds.map((x): LinhaNota => {
+    const linhas = ds.map((x0): LinhaNota => {
+      // Turma Modular vigente: o Sponte manda a média dividida por 5 (10,0 vira 2,0) e "Reprovado", e 0,00 para o que não foi lançado (2026-12-29)
+      const nv = (v: any) => Number(String(v ?? '').replace(',', '.'))
+      let x = x0
+      if (vigentePorTurma.has(x0.turma_id) && x0.nota1 && !x0.nota2 && !x0.nota3 && !x0.nota4 && !x0.exame_final) {
+        if (nv(x0.nota1) === 0) x = { ...x0, nota1: null, media: null, situacao: null }
+        else if (x0.media && Math.abs(nv(x0.media) * 5 - nv(x0.nota1)) < 0.06) x = { ...x0, media: x0.nota1, situacao: null }
+      }
       const k = `${t.curso.toLowerCase()}|${t.aba}|${t.semestre ?? ''}|${semAcento(x.disciplina)}`
       const sponteNotas = [x.nota1, x.nota2, x.nota3, x.nota4].filter(Boolean).map(escala10).join(' · ')
       const c = mo.get(k); usados.add(k)
